@@ -1,0 +1,113 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { ArrowLeft, Download, Grid3X3, Magnet, RotateCcw, Save } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ScaleBadge } from "./ScaleBadge";
+import { useSceneStore, type ViewMode } from "@/store/useSceneStore";
+
+interface ToolbarProps {
+  projectName: string;
+  saving: boolean;
+  onSave: () => void;
+  onExportGlb: () => void;
+}
+
+const VIEW_MODES: { value: ViewMode; label: string }[] = [
+  { value: "perspective", label: "3D" },
+  { value: "top", label: "Top" },
+  { value: "front", label: "Front" },
+];
+
+export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarProps) {
+  const dirty = useSceneStore((s) => s.dirty);
+  const viewMode = useSceneStore((s) => s.viewMode);
+  const setViewMode = useSceneStore((s) => s.setViewMode);
+  const snapSettings = useSceneStore((s) => s.snapSettings);
+  const toggleSnap = useSceneStore((s) => s.toggleSnap);
+  const resetScene = useSceneStore((s) => s.resetScene);
+
+  return (
+    <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Button variant="ghost" size="icon" asChild aria-label="Back to Dashboard">
+          <Link href="/dashboard">
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+        </Button>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold leading-tight">{projectName}</p>
+          <p className="text-[11px] text-muted-foreground">
+            {dirty ? "Unsaved changes" : "All changes saved"}
+          </p>
+        </div>
+      </div>
+
+      {/* View & Snap controls */}
+      <div className="hidden items-center gap-2 md:flex">
+        <div className="flex rounded-md border bg-background p-0.5">
+          {VIEW_MODES.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => setViewMode(m.value)}
+              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                viewMode === m.value
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <Button
+          size="sm"
+          variant={snapSettings.grid ? "secondary" : "ghost"}
+          onClick={() => toggleSnap("grid")}
+          className="h-8 gap-1.5 text-xs"
+          title="Grid snap (5 cm) — Hold Shift/Alt while dragging to bypass"
+        >
+          <Grid3X3 className="h-3.5 w-3.5" />
+          Grid
+        </Button>
+        <Button
+          size="sm"
+          variant={snapSettings.objects ? "secondary" : "ghost"}
+          onClick={() => toggleSnap("objects")}
+          className="h-8 gap-1.5 text-xs"
+          title="Object magnetic flush snap (12 cm)"
+        >
+          <Magnet className="h-3.5 w-3.5" />
+          Obj
+        </Button>
+        <Button
+          size="sm"
+          variant={snapSettings.walls ? "secondary" : "ghost"}
+          onClick={() => toggleSnap("walls")}
+          className="h-8 gap-1.5 text-xs"
+          title="Wall magnetic flush snap (15 cm)"
+        >
+          Wall
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <ScaleBadge />
+        <Button variant="ghost" size="icon" onClick={resetScene} title="Clear blank canvas">
+          <RotateCcw className="h-4 w-4" />
+        </Button>
+        <Button variant="outline" size="sm" onClick={onExportGlb} className="h-8 gap-1.5 text-xs">
+          <Download className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">.glb</span>
+        </Button>
+        <Button size="sm" onClick={onSave} disabled={saving} className="h-8 gap-1.5 text-xs">
+          <Save className="h-3.5 w-3.5" />
+          {saving ? "Saving..." : "Save"}
+        </Button>
+      </div>
+    </header>
+  );
+}

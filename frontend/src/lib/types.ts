@@ -1,0 +1,130 @@
+export type OpeningType = "door" | "window";
+export type FlooringPattern = "straight" | "herringbone" | "chevron" | "grid" | "brick";
+export type ScaleMode = "design" | "exact";
+
+export interface Opening {
+  id: string;
+  type: OpeningType;
+  offset_m: number;
+  width_m: number;
+  height_m: number;
+  sill_height_m: number;
+  flip_swing?: boolean;
+}
+
+export interface Wall {
+  id: string;
+  x1: number;
+  z1: number;
+  x2: number;
+  z2: number;
+  height_m: number;
+  thickness_m: number;
+  color: string;
+  openings: Opening[];
+}
+
+export interface Divider {
+  id: string;
+  x: number;
+  z: number;
+  width_m: number;
+  height_m: number;
+  thickness_m: number;
+  rotation_y_deg: number;
+  color: string;
+  opacity: number;
+  label: string;
+}
+
+export interface FurnitureItem {
+  id: string;
+  name: string;
+  source_url?: string | null;
+  image_url?: string | null;
+  model_url?: string | null;
+  price?: number | null;
+  currency?: string | null;
+  width_m: number;
+  depth_m: number;
+  height_m: number;
+  x: number;
+  y: number;
+  z: number;
+  rotation_y_deg: number;
+  flip_h: boolean;
+  flip_v: boolean;
+  color: string;
+  locked?: boolean;
+  category?: string;
+}
+
+export interface FlooringConfig {
+  id: string;
+  name: string;
+  source_url?: string | null;
+  pattern: FlooringPattern;
+  rotation_deg: number;
+  plank_width_m: number;
+  plank_length_m: number;
+  grout_width_m: number;
+  grout_color: string;
+  base_color: string;
+  albedo_url?: string | null;
+  normal_url?: string | null;
+  roughness_url?: string | null;
+  roughness: number;
+  metalness: number;
+}
+
+export interface CalibrationReference {
+  id: string;
+  label: string;
+  measured_m: number;
+  estimated_m?: number | null;
+  source: "auto_door" | "auto_socket" | "auto_counter" | "user_manual";
+}
+
+export interface SceneState {
+  walls: Wall[];
+  dividers: Divider[];
+  furniture: FurnitureItem[];
+  flooring: FlooringConfig | null;
+  scale_mode: ScaleMode;
+  scale_confidence_margin_pct: number | null;
+  calibration_references: CalibrationReference[];
+}
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  plan: string;
+  subscription_status: string;
+  stripe_customer_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Project {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string;
+  scene: SceneState;
+  thumbnail_url?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobStatus {
+  id: string;
+  job_type: string;
+  status: "queued" | "running" | "completed" | "failed" | "unavailable";
+  progress: number;
+  message: string;
+  result?: Record<string, unknown> | null;
+  error?: string | null;
+  created_at: string;
+  updated_at: string;
+}
