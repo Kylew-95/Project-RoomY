@@ -220,14 +220,95 @@ function WallMesh({ wall }: { wall: Wall }) {
     gl.domElement.style.cursor = "auto";
   };
 
+  const startEndpointDrag = (end: "start" | "end") => (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    select(wall.id, "wall");
+    setDraggingObject(true);
+    gl.domElement.style.cursor = "grabbing";
+    const onMove = (ev: PointerEvent) => {
+      // Project onto floor plane using normalized pointer coords via raycaster isn't directly on window;
+      // use R3F pointerMove handler below instead
+      void ev;
+    };
+    const onUp = () => {
+      endpointDragRef.current = null;
+      setDraggingObject(false);
+      gl.domElement.style.cursor = "auto";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    endpointDragRef.current = end;
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+
+  const endpointDragRef = React.useRef<"start" | "end" | null>(null);
+
   return (
-    <group
-      position={[midX, 0, midZ]}
-      rotation={[0, angleY, 0]}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-    >
+    <group>
+      {/* Seamless corner post caps at both wall endpoints (closes 90° outer corner notches!) */}
+      <mesh position={[wall.x1, wall.height_m / 2, wall.z1]} castShadow receiveShadow>
+        <boxGeometry args={[wall.thickness_m, wall.height_m, wall.thickness_m]} />
+        <meshStandardMaterial
+          color={isSelected ? "#d97706" : wall.color}
+          roughness={0.85}
+          metalness={0.02}
+        />
+      </mesh>
+      <mesh position={[wall.x2, wall.height_m / 2, wall.z2]} castShadow receiveShadow>
+        <boxGeometry args={[wall.thickness_m, wall.height_m, wall.thickness_m]} />
+        <meshStandardMaterial
+          color={isSelected ? "#d97706" : wall.color}
+          roughness={0.85}
+          metalness={0.02}
+        />
+      </mesh>
+
+      {/* One-side draggable endpoint handles when selected */}
+      {isSelected && (
+        <>
+          <mesh
+            position={[wall.x1, wall.height_m + 0.14, wall.z1]}
+            onPointerDown={startEndpointDrag("start")}
+            onPointerMove={(e) => {
+              if (endpointDragRef.current !== "start") return;
+              e.stopPropagation();
+              if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+              const nx = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.x) : hitPoint.x;
+              const nz = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.z) : hitPoint.z;
+              updateWall(wall.id, { x1: Math.max(-15, Math.min(15, nx)), z1: Math.max(-15, Math.min(15, nz)) });
+            }}
+          >
+            <sphereGeometry args={[0.13, 16, 16]} />
+            <meshBasicMaterial color="#7ee85a" />
+          </mesh>
+          <mesh
+            position={[wall.x2, wall.height_m + 0.14, wall.z2]}
+            onPointerDown={startEndpointDrag("end")}
+            onPointerMove={(e) => {
+              if (endpointDragRef.current !== "end") return;
+              e.stopPropagation();
+              if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+              const nx = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.x) : hitPoint.x;
+              const nz = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.z) : hitPoint.z;
+              updateWall(wall.id, { x2: Math.max(-15, Math.min(15, nx)), z2: Math.max(-15, Math.min(15, nz)) });
+            }}
+          >
+            <sphereGeometry args={[0.13, 16, 16]} />
+            <meshBasicMaterial color="#7ee85a" />
+          </mesh>
+        </>
+      )}
+
+      <group
+        position={[midX, 0, midZ]}
+        rotation={[0, angleY, 0]}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
       {blocks.map((b) => (
         <mesh key={b.key} position={[b.centerX, b.centerY, 0]} castShadow receiveShadow>
           <boxGeometry args={[b.width, b.height, wall.thickness_m]} />
@@ -259,6 +340,7 @@ function WallMesh({ wall }: { wall: Wall }) {
             </mesh>
           );
         })}
+      </group>
     </group>
   );
 }

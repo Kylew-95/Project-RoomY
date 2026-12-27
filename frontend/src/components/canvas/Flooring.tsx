@@ -263,8 +263,8 @@ export function Flooring() {
       maxZ = Math.max(maxZ, w.z1, w.z2);
     }
     return {
-      width: Math.max(1, maxX - minX + 0.5),
-      depth: Math.max(1, maxZ - minZ + 0.5),
+      width: Math.max(0.5, maxX - minX),
+      depth: Math.max(0.5, maxZ - minZ),
       centerX: (minX + maxX) / 2,
       centerZ: (minZ + maxZ) / 2,
     };
