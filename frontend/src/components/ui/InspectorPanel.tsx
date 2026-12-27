@@ -6,11 +6,13 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Grid3X3,
+  Link2,
   Lock,
   Magnet,
   RotateCcw,
   RotateCw,
   Trash2,
+  Unlink2,
   Unlock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -85,6 +87,7 @@ export function InspectorPanel() {
   const updateDivider = useSceneStore((s) => s.updateDivider);
   const removeDivider = useSceneStore((s) => s.removeDivider);
 
+  const [linkPlanks, setLinkPlanks] = React.useState(true);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const setFlooring = useSceneStore((s) => s.setFlooring);
 
@@ -746,9 +749,34 @@ export function InspectorPanel() {
             size="sm"
             variant="secondary"
             className="h-7 w-full text-[11px]"
-            onClick={() =>
-              updateFlooring({ x: undefined, z: undefined, width_m: undefined, depth_m: undefined })
-            }
+            onClick={() => {
+              if (scene.walls.length > 0) {
+                let minX = Infinity;
+                let maxX = -Infinity;
+                let minZ = Infinity;
+                let maxZ = -Infinity;
+                for (const w of scene.walls) {
+                  minX = Math.min(minX, w.x1, w.x2);
+                  maxX = Math.max(maxX, w.x1, w.x2);
+                  minZ = Math.min(minZ, w.z1, w.z2);
+                  maxZ = Math.max(maxZ, w.z1, w.z2);
+                }
+                const wallW = maxX - minX;
+                const wallD = maxZ - minZ;
+                updateFlooring({
+                  x: (minX + maxX) / 2,
+                  z: (minZ + maxZ) / 2,
+                  width_m: wallW > 0.5 ? Number(wallW.toFixed(2)) : scene.flooring?.width_m,
+                  depth_m: wallD > 0.5 ? Number(wallD.toFixed(2)) : scene.flooring?.depth_m,
+                });
+              } else {
+                // No walls yet — keep current size and snap center to grid lines
+                updateFlooring({
+                  x: Math.round((scene.flooring?.x ?? 0) / 0.5) * 0.5,
+                  z: Math.round((scene.flooring?.z ?? 0) / 0.5) * 0.5,
+                });
+              }
+            }}
           >
             Snap Floor to Walls
           </Button>
@@ -779,22 +807,112 @@ export function InspectorPanel() {
               </Button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <NumInput
-              label="Plank W (m)"
-              value={scene.flooring.plank_width_m}
-              step={0.02}
-              min={0.05}
-              onChange={(v) => updateFlooring({ plank_width_m: Math.max(0.05, v) })}
-            />
-            <NumInput
-              label="Plank L (m)"
-              value={scene.flooring.plank_length_m}
-              step={0.05}
-              min={0.1}
-              onChange={(v) => updateFlooring({ plank_length_m: Math.max(0.1, v) })}
-            />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Plank Size
+              </span>
+              <button
+                type="button"
+                onClick={() => setLinkPlanks((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${
+                  linkPlanks
+                    ? "border-[#7ee85a]/50 bg-[#7ee85a]/15 text-[#7ee85a]"
+                    : "border-white/10 text-muted-foreground"
+                }`}
+                title={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
+              >
+                {linkPlanks ? <Link2 className="h-3 w-3" /> : <Unlink2 className="h-3 w-3" />}
+                {linkPlanks ? "Linked" : "Free"}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <NumInput
+                label="Plank W (m)"
+                value={scene.flooring.plank_width_m}
+                step={0.02}
+                min={0.05}
+                onChange={(v) => {
+                  const nextW = Math.max(0.05, v);
+                  const cur = scene.flooring!;
+                  if (linkPlanks && cur.plank_width_m > 0) {
+                    const ratio = cur.plank_length_m / cur.plank_width_m;
+                    updateFlooring({
+                      plank_width_m: nextW,
+                      plank_length_m: Math.max(0.1, Number((nextW * ratio).toFixed(3))),
+                    });
+                  } else {
+                    updateFlooring({ plank_width_m: nextW });
+                  }
+                }}
+              />
+              <NumInput
+                label="Plank L (m)"
+                value={scene.flooring.plank_length_m}
+                step={0.05}
+                min={0.1}
+                onChange={(v) => {
+                  const nextL = Math.max(0.1, v);
+                  const cur = scene.flooring!;
+                  if (linkPlanks && cur.plank_length_m > 0) {
+                    const ratio = cur.plank_width_m / cur.plank_length_m;
+                    updateFlooring({
+                      plank_length_m: nextL,
+                      plank_width_m: Math.max(0.05, Number((nextL * ratio).toFixed(3))),
+                    });
+                  } else {
+                    updateFlooring({ plank_length_m: nextL });
+                  }
+                }}
+              />
+            </div>
           </div>
+
+          {/* Wood tone presets */}
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Wood Tones
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { label: "Oxi White", color: "#d8d1c5" },
+                { label: "Natural Oak", color: "#b8956a" },
+                { label: "Honey", color: "#c28f4d" },
+                { label: "Walnut", color: "#6d4c37" },
+                { label: "Smoked", color: "#4a433d" },
+                { label: "Ebony", color: "#262321" },
+              ].map((tone) => (
+                <button
+                  key={tone.label}
+                  type="button"
+                  title={tone.label}
+                  onClick={() => updateFlooring({ base_color: tone.color })}
+                  className={`h-6 w-6 rounded-full border transition ${
+                    scene.flooring?.base_color.toLowerCase() === tone.color
+                      ? "scale-110 border-[#7ee85a] ring-1 ring-[#7ee85a]"
+                      : "border-white/25"
+                  }`}
+                  style={{ backgroundColor: tone.color }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Direct browser texture upload (works even without backend) */}
+          <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 text-[11px] text-white/80 hover:bg-secondary">
+            Upload Custom Texture Image
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                const url = URL.createObjectURL(f);
+                updateFlooring({ albedo_url: url, name: f.name });
+              }}
+            />
+          </label>
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <label className="flex items-center justify-between">
               <span className="text-muted-foreground">Base</span>
