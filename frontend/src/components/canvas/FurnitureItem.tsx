@@ -247,23 +247,25 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
             </group>
           ) : item.shape === "stairs" ? (
             <group>
-              {Array.from({ length: 10 }).map((_, idx) => {
-                const steps = 10;
+              {(() => {
+                const steps = Math.max(2, Math.min(40, Math.round(item.stair_steps ?? 10)));
                 const stepH = item.height_m / steps;
                 const stepD = item.depth_m / steps;
-                const h = stepH * (idx + 1);
-                const z = -item.depth_m / 2 + stepD * (idx + 0.5);
-                return (
-                  <mesh key={idx} position={[0, h / 2, z]} castShadow receiveShadow>
-                    <boxGeometry args={[item.width_m, h, stepD]} />
-                    <meshStandardMaterial
-                      color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
-                      roughness={0.6}
-                      metalness={0.05}
-                    />
-                  </mesh>
-                );
-              })}
+                return Array.from({ length: steps }).map((_, idx) => {
+                  const h = stepH * (idx + 1);
+                  const z = -item.depth_m / 2 + stepD * (idx + 0.5);
+                  return (
+                    <mesh key={idx} position={[0, h / 2, z]} castShadow receiveShadow>
+                      <boxGeometry args={[item.width_m, h, stepD]} />
+                      <meshStandardMaterial
+                        color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                        roughness={0.6}
+                        metalness={0.05}
+                      />
+                    </mesh>
+                  );
+                });
+              })()}
             </group>
           ) : item.shape === "column" ? (
             <group>

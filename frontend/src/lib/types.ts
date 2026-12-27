@@ -81,8 +81,17 @@ export interface FurnitureItem {
   flip_v: boolean;
   color: string;
   shape?: FurnitureShape;
+  stair_steps?: number;
   locked?: boolean;
   category?: string;
+}
+
+export interface FloorCutout {
+  id: string;
+  x: number;
+  z: number;
+  width_m: number;
+  depth_m: number;
 }
 
 export interface FlooringConfig {
@@ -108,6 +117,7 @@ export interface FlooringConfig {
   width_m?: number;
   depth_m?: number;
   thickness_m?: number;
+  cutouts?: FloorCutout[];
 }
 
 export interface CalibrationReference {

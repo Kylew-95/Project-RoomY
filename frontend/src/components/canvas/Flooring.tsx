@@ -571,10 +571,49 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     [centerX - width / 2, centerZ + depth / 2],
   ];
 
-  const boxGeo = useMemo(
-    () => new THREE.BoxGeometry(width, thickness, depth),
-    [width, thickness, depth]
-  );
+  const boxGeo = useMemo<THREE.BufferGeometry>(() => {
+    const cutouts = floor.cutouts || [];
+    if (cutouts.length === 0) {
+      return new THREE.BoxGeometry(width, thickness, depth);
+    }
+    const hw = width / 2;
+    const hd = depth / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw, -hd);
+    shape.lineTo(hw, -hd);
+    shape.lineTo(hw, hd);
+    shape.lineTo(-hw, hd);
+    shape.closePath();
+
+    for (const c of cutouts) {
+      const chW = Math.max(0.15, Math.min(width - 0.1, c.width_m));
+      const chD = Math.max(0.15, Math.min(depth - 0.1, c.depth_m));
+      const cx = Math.max(-hw + chW / 2 + 0.05, Math.min(hw - chW / 2 - 0.05, c.x));
+      // Shape Y maps to -Z after rotateX(-Math.PI / 2)
+      const cy = Math.max(-hd + chD / 2 + 0.05, Math.min(hd - chD / 2 - 0.05, -c.z));
+      const hole = new THREE.Path();
+      hole.moveTo(cx - chW / 2, cy - chD / 2);
+      hole.lineTo(cx + chW / 2, cy - chD / 2);
+      hole.lineTo(cx + chW / 2, cy + chD / 2);
+      hole.lineTo(cx - chW / 2, cy + chD / 2);
+      hole.closePath();
+      shape.holes.push(hole);
+    }
+
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, -thickness / 2, 0);
+    // Normalize UVs to [0, 1] across width × depth so textures tile cleanly around holes
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const pz = pos.getZ(i);
+      uv.setXY(i, (px + hw) / width, (pz + hd) / depth);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  }, [width, thickness, depth, floor.cutouts]);
   const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
 
   useEffect(() => {

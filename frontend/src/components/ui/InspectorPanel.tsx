@@ -641,6 +641,26 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             />
           </div>
 
+          {selectedFurniture.shape === "stairs" && (
+            <label className="block space-y-1">
+              <div className="flex justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                <span>Steps</span>
+                <span>{Math.max(2, Math.min(40, Math.round(selectedFurniture.stair_steps ?? 10)))}</span>
+              </div>
+              <input
+                type="range"
+                min={3}
+                max={30}
+                step={1}
+                value={Math.max(2, Math.min(40, Math.round(selectedFurniture.stair_steps ?? 10)))}
+                onChange={(e) =>
+                  updateFurniture(selectedFurniture.id, { stair_steps: Number(e.target.value) })
+                }
+                className="w-full accent-[#7ee85a]"
+              />
+            </label>
+          )}
+
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Quick Scale</span>
             <div className="grid grid-cols-4 gap-1">
@@ -1517,6 +1537,107 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 onChange={(v) => updateActiveFloor({ y: v })}
               />
             </div>
+          </div>
+          <div className="space-y-2 border-t border-white/10 pt-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Floor Cutouts / Gaps
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const existing = activeFloor.cutouts || [];
+                  updateActiveFloor({
+                    cutouts: [
+                      ...existing,
+                      {
+                        id: `cut-${Date.now()}`,
+                        x: 0,
+                        z: 0,
+                        width_m: 1.2,
+                        depth_m: 2.8,
+                      },
+                    ],
+                  });
+                }}
+                className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:border-[#7ee85a]/60 hover:bg-[#7ee85a]/10"
+              >
+                + Cutout
+              </button>
+            </div>
+            {(activeFloor.cutouts || []).map((cut, idx) => (
+              <div key={cut.id} className="space-y-1.5 rounded border border-white/10 bg-background/50 p-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-medium text-foreground/80">Gap {idx + 1}</span>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete cutout"
+                    className="h-5 w-5 text-destructive"
+                    onClick={() =>
+                      updateActiveFloor({
+                        cutouts: (activeFloor.cutouts || []).filter((c) => c.id !== cut.id),
+                      })
+                    }
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <NumInput
+                    label="X"
+                    value={cut.x}
+                    step={0.1}
+                    onChange={(v) =>
+                      updateActiveFloor({
+                        cutouts: (activeFloor.cutouts || []).map((c) =>
+                          c.id === cut.id ? { ...c, x: v } : c
+                        ),
+                      })
+                    }
+                  />
+                  <NumInput
+                    label="Z"
+                    value={cut.z}
+                    step={0.1}
+                    onChange={(v) =>
+                      updateActiveFloor({
+                        cutouts: (activeFloor.cutouts || []).map((c) =>
+                          c.id === cut.id ? { ...c, z: v } : c
+                        ),
+                      })
+                    }
+                  />
+                  <NumInput
+                    label="Width"
+                    value={cut.width_m}
+                    step={0.1}
+                    min={0.2}
+                    onChange={(v) =>
+                      updateActiveFloor({
+                        cutouts: (activeFloor.cutouts || []).map((c) =>
+                          c.id === cut.id ? { ...c, width_m: Math.max(0.2, v) } : c
+                        ),
+                      })
+                    }
+                  />
+                  <NumInput
+                    label="Depth"
+                    value={cut.depth_m}
+                    step={0.1}
+                    min={0.2}
+                    onChange={(v) =>
+                      updateActiveFloor({
+                        cutouts: (activeFloor.cutouts || []).map((c) =>
+                          c.id === cut.id ? { ...c, depth_m: Math.max(0.2, v) } : c
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            ))}
           </div>
           <Button
             size="sm"
