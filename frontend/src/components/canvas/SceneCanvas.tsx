@@ -38,26 +38,56 @@ function SceneExporterHandle({
 
   useEffect(() => {
     onRegisterExport(() => {
-      const exporter = new GLTFExporter();
-      exporter.parse(
-        scene,
-        (result) => {
-          const blob =
-            result instanceof ArrayBuffer
-              ? new Blob([result], { type: "model/gltf-binary" })
-              : new Blob([JSON.stringify(result)], { type: "application/json" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "room-studio-scene.glb";
-          a.click();
-          URL.revokeObjectURL(url);
-        },
-        (err) => {
-          console.error("GLB export failed:", err);
-        },
-        { binary: true }
-      );
+      try {
+        const exportGroup = new THREE.Group();
+        exportGroup.name = "room-studio-export";
+
+        const targets: THREE.Object3D[] = [];
+        const arch = scene.getObjectByName("architecture");
+        const floor = scene.getObjectByName("flooring");
+        const furn = scene.getObjectByName("furniture-group");
+        if (floor) targets.push(floor);
+        if (arch) targets.push(arch);
+        if (furn) targets.push(furn);
+
+        if (targets.length === 0) {
+          console.warn("GLB export: scene has no walls, floor, or furniture to export.");
+          return;
+        }
+
+        // Clone only meshes with standard exportable materials (skip helper spheres / shaders)
+        for (const t of targets) {
+          exportGroup.add(t.clone(true));
+        }
+
+        const exporter = new GLTFExporter();
+        exporter.parse(
+          exportGroup,
+          (result) => {
+            const blob =
+              result instanceof ArrayBuffer
+                ? new Blob([result], { type: "model/gltf-binary" })
+                : new Blob([JSON.stringify(result)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.style.display = "none";
+            a.href = url;
+            a.download = "room-studio-scene.glb";
+            document.body.appendChild(a);
+            a.click();
+            window.setTimeout(() => {
+              a.remove();
+              URL.revokeObjectURL(url);
+            }, 1000);
+          },
+          (err) => {
+            console.error("GLB export failed:", err);
+          },
+          { binary: true, onlyVisible: true }
+        );
+      } catch (err) {
+        console.error("GLB export threw:", err);
+      }
     });
   }, [scene, onRegisterExport]);
 
@@ -138,9 +168,11 @@ export function SceneCanvas({
         <Flooring />
         <Architecture />
         <DistanceGuides />
-        {furniture.map((item) => (
-          <FurnitureItemMesh key={item.id} item={item} />
-        ))}
+        <group name="furniture-group">
+          {furniture.map((item) => (
+            <FurnitureItemMesh key={item.id} item={item} />
+          ))}
+        </group>
 
         <NonBlockingContactShadows />
         <OrbitControls
