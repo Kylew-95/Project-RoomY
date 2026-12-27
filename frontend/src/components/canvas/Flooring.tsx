@@ -263,6 +263,7 @@ export function Flooring() {
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const { albedo, normal, roughness } = usePbrTextures(flooring);
 
+  const meshRef = useRef<THREE.Mesh>(null);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
     offsetX: 0,
@@ -293,76 +294,104 @@ export function Flooring() {
     });
   }, [albedo, normal, roughness, width, depth, flooring]);
 
+  // Capture-phase listener guarantees right-click on the floor intercepts BEFORE OrbitControls pan!
+  useEffect(() => {
+    const dom = gl.domElement;
+    if (!flooring) return;
+
+    const projectClientToFloor = (clientX: number, clientY: number) => {
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (Math.abs(raycaster.ray.direction.y) < 0.04) return false;
+      return raycaster.ray.intersectPlane(FLOOR_PLANE, hitPoint) !== null;
+    };
+
+    const onCapturePointerDown = (ev: PointerEvent) => {
+      // Only intercept right-click (button 2) or Shift/Alt + left-click on the floor mesh
+      const isRightClick = ev.button === 2;
+      const isModLeft = ev.button === 0 && (ev.shiftKey || ev.altKey);
+      if (!isRightClick && !isModLeft) return;
+      if (!meshRef.current) return;
+
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+        -((ev.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(meshRef.current, false);
+      if (hits.length === 0) return;
+      if (!projectClientToFloor(ev.clientX, ev.clientY)) return;
+
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+
+      const cur = useSceneStore.getState().scene.flooring;
+      if (!cur) return;
+      const curX = cur.x ?? 0;
+      const curZ = cur.z ?? 0;
+
+      commitHistory();
+      dragRef.current = {
+        active: true,
+        offsetX: curX - hitPoint.x,
+        offsetZ: curZ - hitPoint.z,
+      };
+
+      const orbit = controls as { enabled?: boolean } | null;
+      if (orbit) orbit.enabled = false;
+      setDraggingObject(true);
+      dom.style.cursor = "grabbing";
+
+      const onMove = (moveEv: PointerEvent) => {
+        if (!dragRef.current.active) return;
+        if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
+        const nx = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
+        const nz = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
+        const bypass = moveEv.shiftKey || moveEv.altKey;
+        updateFlooring({
+          x: snapGrid && !bypass ? snapToGrid(nx) : nx,
+          z: snapGrid && !bypass ? snapToGrid(nz) : nz,
+        });
+      };
+
+      const stopDrag = () => {
+        dragRef.current.active = false;
+        if (orbit) orbit.enabled = true;
+        setDraggingObject(false);
+        dom.style.cursor = "auto";
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", stopDrag);
+        window.removeEventListener("pointercancel", stopDrag);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", stopDrag);
+      window.addEventListener("pointercancel", stopDrag);
+    };
+
+    dom.addEventListener("pointerdown", onCapturePointerDown, { capture: true });
+    return () => {
+      dom.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
+    };
+  }, [gl, camera, controls, flooring !== null, snapGrid, commitHistory, setDraggingObject, updateFlooring, hitPoint, raycaster, ndc]);
+
   // Blank canvas has no flooring until configured
   if (!flooring) return null;
-
-  const projectClientToFloor = (clientX: number, clientY: number) => {
-    const rect = gl.domElement.getBoundingClientRect();
-    ndc.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1
-    );
-    raycaster.setFromCamera(ndc, camera);
-    if (Math.abs(raycaster.ray.direction.y) < 0.04) return false;
-    return raycaster.ray.intersectPlane(FLOOR_PLANE, hitPoint) !== null;
-  };
-
-  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
-    // Left-click orbits the camera; right-click (or Shift/Alt + drag) moves the floor slab
-    const isRightClick = e.button === 2;
-    if (!isRightClick && !e.shiftKey && !e.altKey) return;
-    e.stopPropagation();
-    if (!projectClientToFloor(e.nativeEvent.clientX, e.nativeEvent.clientY)) return;
-    commitHistory();
-
-    dragRef.current = {
-      active: true,
-      offsetX: centerX - hitPoint.x,
-      offsetZ: centerZ - hitPoint.z,
-    };
-
-    // Synchronously lock OrbitControls BEFORE its native DOM listener pans the camera
-    const orbit = controls as { enabled?: boolean } | null;
-    if (orbit) orbit.enabled = false;
-    setDraggingObject(true);
-    gl.domElement.style.cursor = "grabbing";
-
-    const onMove = (ev: PointerEvent) => {
-      if (!dragRef.current.active) return;
-      if (!projectClientToFloor(ev.clientX, ev.clientY)) return;
-      const nx = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
-      const nz = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
-      const bypass = ev.shiftKey || ev.altKey;
-      updateFlooring({
-        x: snapGrid && !bypass ? snapToGrid(nx) : nx,
-        z: snapGrid && !bypass ? snapToGrid(nz) : nz,
-      });
-    };
-
-    const stopDrag = () => {
-      dragRef.current.active = false;
-      if (orbit) orbit.enabled = true;
-      setDraggingObject(false);
-      gl.domElement.style.cursor = "auto";
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", stopDrag);
-      window.removeEventListener("pointercancel", stopDrag);
-    };
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", stopDrag);
-    window.addEventListener("pointercancel", stopDrag);
-  };
 
   const thickness = Math.max(0.01, flooring.thickness_m ?? 0.04);
 
   return (
     <mesh
+      ref={meshRef}
       name="flooring"
       position={[centerX, -thickness / 2, centerZ]}
       receiveShadow
       castShadow
-      onPointerDown={handlePointerDown}
     >
       <boxGeometry args={[width, thickness, depth]} />
       <meshStandardMaterial
