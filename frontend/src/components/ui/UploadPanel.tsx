@@ -610,9 +610,6 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
             { name: "Spiral Stairs", shape: "stairs" as const, w: 1.4, d: 1.4, h: 2.7, color: "#8c7258", curve: 360 },
             { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
             { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
-            { name: "Island / Counter", shape: "box" as const, w: 2.0, d: 0.9, h: 0.9, color: "#6d7678", curve: 0 },
-            { name: "Round Table", shape: "cylinder" as const, w: 1.1, d: 1.1, h: 0.75, color: "#8c6d4e", curve: 0 },
-            { name: "L-Sofa", shape: "l_shape" as const, w: 2.4, d: 1.6, h: 0.8, color: "#5e6a6e", curve: 0 },
           ].map((preset) => (
             <Button
               key={preset.name}
