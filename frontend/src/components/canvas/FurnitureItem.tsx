@@ -116,6 +116,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    if (useSceneStore.getState().orbitMode) return;
     // Left-click drags MUST orbit the camera — never select/grab on pointerdown!
     if (e.button !== 2) return;
     e.stopPropagation();
@@ -177,6 +178,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
       position={[item.x, item.y, item.z]}
       rotation={[0, rotY, 0]}
       onClick={(e) => {
+        if (useSceneStore.getState().orbitMode) return;
         e.stopPropagation();
         if (e.delta <= 4) select(item.id, "furniture");
       }}

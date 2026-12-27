@@ -32,6 +32,7 @@ interface SceneStore {
   selectedId: string | null;
   selectedType: "wall" | "divider" | "furniture" | "floor" | null;
   isDraggingObject: boolean;
+  orbitMode: boolean;
   snapSettings: SnapSettings;
   viewMode: ViewMode;
   dirty: boolean;
@@ -46,6 +47,7 @@ interface SceneStore {
   bumpLibraryRevision: () => void;
   select: (id: string | null, type?: "wall" | "divider" | "furniture" | "floor" | null) => void;
   setDraggingObject: (dragging: boolean) => void;
+  toggleOrbitMode: () => void;
   setViewMode: (mode: ViewMode) => void;
   toggleSnap: (key: keyof SnapSettings) => void;
 
@@ -97,6 +99,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
   selectedId: null,
   selectedType: null,
   isDraggingObject: false,
+  orbitMode: false,
   snapSettings: {
     grid: true,
     objects: true,
@@ -148,6 +151,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
   bumpLibraryRevision: () => set((state) => ({ libraryRevision: state.libraryRevision + 1 })),
   select: (id, type = null) => set({ selectedId: id, selectedType: id ? type : null }),
   setDraggingObject: (isDraggingObject) => set({ isDraggingObject }),
+  toggleOrbitMode: () => set((state) => ({ orbitMode: !state.orbitMode, selectedId: !state.orbitMode ? null : state.selectedId, selectedType: !state.orbitMode ? null : state.selectedType })),
   setViewMode: (viewMode) => set({ viewMode }),
   toggleSnap: (key) =>
     set((state) => ({

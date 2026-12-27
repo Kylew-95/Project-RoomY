@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Grid3X3, Magnet, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Grid3X3, Magnet, Orbit, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScaleBadge } from "./ScaleBadge";
 import { useSceneStore, type ViewMode } from "@/store/useSceneStore";
@@ -24,6 +24,8 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
   const dirty = useSceneStore((s) => s.dirty);
   const viewMode = useSceneStore((s) => s.viewMode);
   const setViewMode = useSceneStore((s) => s.setViewMode);
+  const orbitMode = useSceneStore((s) => s.orbitMode);
+  const toggleOrbitMode = useSceneStore((s) => s.toggleOrbitMode);
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const toggleSnap = useSceneStore((s) => s.toggleSnap);
   const resetScene = useSceneStore((s) => s.resetScene);
@@ -38,11 +40,13 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
+      } else if (e.key === "Escape" && useSceneStore.getState().orbitMode) {
+        toggleOrbitMode();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo, redo]);
+  }, [undo, redo, toggleOrbitMode]);
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-3 sm:px-4">
@@ -81,6 +85,21 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
 
         <Button
           size="sm"
+          variant={orbitMode ? "default" : "outline"}
+          onClick={toggleOrbitMode}
+          className={`h-8 gap-1.5 text-xs ${
+            orbitMode
+              ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001] hover:bg-[#7ee85a]/90"
+              : "border-white/15 hover:border-[#7ee85a]/60 hover:text-[#7ee85a]"
+          }`}
+          title="Orbit Mode — lock all items so you can freely orbit, pan & zoom (Esc to exit)"
+        >
+          <Orbit className="h-3.5 w-3.5" />
+          {orbitMode ? "Orbit ON" : "Orbit"}
+        </Button>
+
+        <Button
+          size="sm"
           variant={snapSettings.grid ? "secondary" : "ghost"}
           onClick={() => toggleSnap("grid")}
           className="h-8 gap-1.5 text-xs"
@@ -94,7 +113,7 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
           variant={snapSettings.objects ? "secondary" : "ghost"}
           onClick={() => toggleSnap("objects")}
           className="h-8 gap-1.5 text-xs"
-          title="Object magnetic flush snap (12 cm)"
+          title="Object magnetic flush snap (9 cm)"
         >
           <Magnet className="h-3.5 w-3.5" />
           Obj
@@ -104,7 +123,7 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
           variant={snapSettings.walls ? "secondary" : "ghost"}
           onClick={() => toggleSnap("walls")}
           className="h-8 gap-1.5 text-xs"
-          title="Wall magnetic flush snap (15 cm)"
+          title="Wall magnetic flush snap (10 cm)"
         >
           Wall
         </Button>

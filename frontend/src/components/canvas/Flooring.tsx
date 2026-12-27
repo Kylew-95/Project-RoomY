@@ -325,6 +325,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     };
 
     const onCapturePointerDown = (ev: PointerEvent) => {
+      if (useSceneStore.getState().orbitMode) return;
       if (ev.button !== 0 && ev.button !== 2) return;
 
       const rect = dom.getBoundingClientRect();
@@ -633,6 +634,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         receiveShadow
         castShadow
         onClick={(e) => {
+          if (useSceneStore.getState().orbitMode) return;
           e.stopPropagation();
           if (e.delta <= 4) {
             select(isSelected ? null : floor.id, isSelected ? null : "floor");
