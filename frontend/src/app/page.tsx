@@ -59,17 +59,18 @@ export default function HomePage() {
     }
   }, [loading, user, router]);
 
-  // Avoid flashing the marketing landing page when signed in
-  if (user) {
-    return null;
-  }
-
   useEffect(() => {
+    if (user) return;
     const id = window.setInterval(() => {
       setSceneIdx((prev) => (prev + 1) % HERO_BACKDROPS.length);
     }, 5200);
     return () => window.clearInterval(id);
-  }, []);
+  }, [user]);
+
+  // Avoid flashing the marketing landing page when signed in
+  if (user) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col bg-[#050505] text-white">
