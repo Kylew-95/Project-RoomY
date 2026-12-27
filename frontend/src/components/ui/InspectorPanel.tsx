@@ -642,6 +642,70 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         }
                       />
                     )}
+                    {/* Arch toggle (doors & windows) */}
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => patchOpening({ arched: !op.arched })}
+                        className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
+                          op.arched
+                            ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                            : "border-white/10 text-muted-foreground hover:bg-secondary"
+                        }`}
+                      >
+                        {op.arched ? "Arched ✓" : "Arch Top"}
+                      </button>
+                      {op.type === "door" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchOpening({ has_door: op.has_door === false ? true : false })
+                            }
+                            className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
+                              op.has_door !== false
+                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                : "border-white/10 text-muted-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            {op.has_door !== false ? "Door Leaf ✓" : "Open Cutout"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => patchOpening({ flip_swing: !op.flip_swing })}
+                            className="flex h-7 px-2 items-center justify-center rounded border border-white/10 text-[10px] text-muted-foreground transition hover:bg-secondary"
+                            title="Flip hinge side"
+                          >
+                            Flip
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    {op.type === "door" && op.has_door !== false && (
+                      <div className="space-y-1.5 pt-0.5">
+                        <div className="flex justify-between text-[10px] text-muted-foreground">
+                          <span>Door Open</span>
+                          <span>{Math.round(op.door_open_deg ?? 0)}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={120}
+                          value={op.door_open_deg ?? 0}
+                          onChange={(e) => patchOpening({ door_open_deg: Number(e.target.value) })}
+                          className="w-full accent-[#7ee85a]"
+                        />
+                        <label className="flex items-center justify-between text-[10px]">
+                          <span className="text-muted-foreground">Door Color</span>
+                          <input
+                            type="color"
+                            value={op.door_color || "#8c6244"}
+                            onChange={(e) => patchOpening({ door_color: e.target.value })}
+                            className="h-5 w-8 cursor-pointer rounded border"
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
                 );
               })}

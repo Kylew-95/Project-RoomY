@@ -20,6 +20,10 @@ export interface Opening {
   height_m: number;
   sill_height_m: number;
   flip_swing?: boolean;
+  arched?: boolean;
+  has_door?: boolean;
+  door_open_deg?: number;
+  door_color?: string;
 }
 
 export interface Wall {

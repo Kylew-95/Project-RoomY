@@ -91,6 +91,94 @@ function buildWallBlocks(wall: Wall, length: number): WallBlock[] {
   return blocks;
 }
 
+function ArchSpandrel({
+  width,
+  thickness,
+  topY,
+  color,
+  isSelected,
+}: {
+  width: number;
+  thickness: number;
+  topY: number;
+  color: string;
+  isSelected: boolean;
+}) {
+  const geometry = useMemo(() => {
+    const r = width / 2;
+    const shape = new THREE.Shape();
+    // Outer top corners of the arch bounding box (from -r..r, 0..r)
+    shape.moveTo(-r, 0);
+    shape.lineTo(-r, r);
+    shape.lineTo(r, r);
+    shape.lineTo(r, 0);
+    // Cut downward semicircle arch
+    shape.absarc(0, 0, r, 0, Math.PI, false);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+    geo.translate(0, 0, -thickness / 2);
+    return geo;
+  }, [width, thickness]);
+
+  return (
+    <mesh position={[0, topY - width / 2, 0]} geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial
+        color={isSelected ? "#d97706" : color}
+        roughness={0.85}
+        metalness={0.02}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
+function HingedDoorLeaf({
+  opening,
+  centerX,
+  thickness,
+  onToggleOpen,
+}: {
+  opening: Opening;
+  centerX: number;
+  thickness: number;
+  onToggleOpen: () => void;
+}) {
+  const isLeftHinge = !opening.flip_swing;
+  const openRad = ((opening.door_open_deg ?? 0) * Math.PI) / 180;
+  const swingAngle = isLeftHinge ? -openRad : openRad;
+  const hingeX = isLeftHinge ? centerX - opening.width_m / 2 : centerX + opening.width_m / 2;
+  const leafOffsetX = isLeftHinge ? opening.width_m / 2 : -opening.width_m / 2;
+  const leafThickness = Math.max(0.035, Math.min(0.055, thickness * 0.45));
+  const handleX = isLeftHinge ? opening.width_m - 0.1 : -(opening.width_m - 0.1);
+  const doorHeight = opening.arched ? Math.max(0.4, opening.height_m - opening.width_m / 2) : opening.height_m;
+  const leafColor = opening.door_color || "#8c6244";
+
+  return (
+    <group position={[hingeX, 0, 0]} rotation={[0, swingAngle, 0]}>
+      <mesh
+        position={[leafOffsetX, doorHeight / 2, 0]}
+        castShadow
+        receiveShadow
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          onToggleOpen();
+        }}
+      >
+        <boxGeometry args={[Math.max(0.1, opening.width_m - 0.02), doorHeight - 0.01, leafThickness]} />
+        <meshStandardMaterial color={leafColor} roughness={0.62} metalness={0.05} />
+      </mesh>
+      {/* Door handle (front & back) */}
+      <mesh position={[handleX, Math.min(1.0, doorHeight * 0.48), leafThickness / 2 + 0.02]}>
+        <boxGeometry args={[0.11, 0.025, 0.035]} />
+        <meshStandardMaterial color="#d4d4d8" roughness={0.25} metalness={0.85} />
+      </mesh>
+      <mesh position={[handleX, Math.min(1.0, doorHeight * 0.48), -leafThickness / 2 - 0.02]}>
+        <boxGeometry args={[0.11, 0.025, 0.035]} />
+        <meshStandardMaterial color="#d4d4d8" roughness={0.25} metalness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
 function WallMesh({ wall }: { wall: Wall }) {
   const { gl } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
@@ -342,6 +430,49 @@ function WallMesh({ wall }: { wall: Wall }) {
           />
         </mesh>
       ))}
+
+      {/* Arched spandrels for arched openings */}
+      {wall.openings
+        .filter((o) => o.arched && o.width_m > 0.1)
+        .map((op) => {
+          const cx = op.offset_m + op.width_m / 2 - length / 2;
+          const sillH = op.type === "door" ? 0 : op.sill_height_m;
+          const topY = Math.min(wall.height_m, sillH + op.height_m);
+          return (
+            <group key={`${wall.id}-arch-${op.id}`} position={[cx, 0, 0]}>
+              <ArchSpandrel
+                width={op.width_m}
+                thickness={wall.thickness_m}
+                topY={topY}
+                color={wall.color}
+                isSelected={isSelected}
+              />
+            </group>
+          );
+        })}
+
+      {/* Hinged 3D door leaves (click door to swing open/closed!) */}
+      {wall.openings
+        .filter((o) => o.type === "door" && o.has_door !== false)
+        .map((op) => {
+          const cx = op.offset_m + op.width_m / 2 - length / 2;
+          return (
+            <HingedDoorLeaf
+              key={`${wall.id}-doorleaf-${op.id}`}
+              opening={op}
+              centerX={cx}
+              thickness={wall.thickness_m}
+              onToggleOpen={() => {
+                const nextDeg = (op.door_open_deg ?? 0) > 10 ? 0 : 75;
+                updateWall(wall.id, {
+                  openings: wall.openings.map((o) =>
+                    o.id === op.id ? { ...o, door_open_deg: nextDeg } : o
+                  ),
+                });
+              }}
+            />
+          );
+        })}
 
       {/* Subtle glass pane hint inside window openings */}
       {wall.openings
