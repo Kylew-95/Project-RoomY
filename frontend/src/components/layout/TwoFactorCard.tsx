@@ -50,7 +50,8 @@ export function TwoFactorCard() {
     try {
       const { data, error: enrollErr } = await supabase.auth.mfa.enroll({
         factorType: "totp",
-        friendlyName: "ROOMY Authenticator",
+        issuer: "ROOMY",
+        friendlyName: "ROOMY",
       });
       if (enrollErr) throw enrollErr;
       setEnrollingFactorId(data.id);
