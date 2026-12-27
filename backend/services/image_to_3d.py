@@ -84,16 +84,20 @@ async def _run_meshy(*, image_url: str, api_key: str, name: str) -> dict[str, An
 
 async def _run_tripo(*, image_url: str, api_key: str) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    body = {
+        "input": image_url,
+        "model": "v3.5-20261108",
+    }
+    print(f"[tripo] POST image-to-model image_url={image_url}", flush=True)
     async with httpx.AsyncClient(timeout=30.0) as client:
         res = await client.post(
             "https://openapi.tripo3d.ai/v3/generation/image-to-model",
             headers=headers,
-            json={
-                "input": image_url,
-                "model": "v3.5-20261108",
-            },
+            json=body,
         )
-        res.raise_for_status()
+        print(f"[tripo] create status={res.status_code} body={res.text[:500]}", flush=True)
+        if res.status_code >= 400:
+            raise RuntimeError(f"Tripo HTTP {res.status_code}: {res.text[:300]}")
         data = res.json()
         task_id = (data.get("data") or {}).get("task_id")
         if not task_id:

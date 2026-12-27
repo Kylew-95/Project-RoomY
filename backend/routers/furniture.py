@@ -16,10 +16,20 @@ class ScrapeFurnitureRequest(BaseModel):
 
 @router.post("/scrape-furniture")
 async def scrape_furniture(payload: ScrapeFurnitureRequest) -> dict:
+    url_str = str(payload.url)
+    print(f"[scrape-furniture] start url={url_str} generate_3d={payload.generate_3d}", flush=True)
     try:
-        product = await scrape_product_url(str(payload.url))
+        product = await scrape_product_url(url_str)
     except Exception as exc:
+        print(f"[scrape-furniture] scrape FAILED url={url_str} err={exc}", flush=True)
         raise HTTPException(status_code=502, detail=f"Failed to scrape product URL: {exc}") from exc
+
+    print(
+        f"[scrape-furniture] scraped name={product.get('name')!r} "
+        f"image_url={product.get('image_url')!r} "
+        f"dims=({product.get('width_m')}, {product.get('depth_m')}, {product.get('height_m')})",
+        flush=True,
+    )
 
     mesh_result = None
     if payload.generate_3d and product.get("image_url"):
@@ -27,6 +37,7 @@ async def scrape_furniture(payload: ScrapeFurnitureRequest) -> dict:
             image_url=product["image_url"],
             name=product.get("name") or "furniture",
         )
+        print(f"[scrape-furniture] mesh_result={mesh_result}", flush=True)
     elif payload.generate_3d:
         mesh_result = {
             "status": "unavailable",
@@ -34,6 +45,7 @@ async def scrape_furniture(payload: ScrapeFurnitureRequest) -> dict:
             "model_url": None,
             "message": "No product image was found on that page for Image-to-3D generation.",
         }
+        print(f"[scrape-furniture] no image_url found for {url_str}", flush=True)
 
     return {
         "product": product,
