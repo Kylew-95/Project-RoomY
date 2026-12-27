@@ -701,61 +701,115 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       />
                     </div>
                     {op.type === "window" && (
-                      <NumInput
-                        label="Sill Height (m)"
-                        value={op.sill_height_m}
-                        step={0.05}
-                        min={0}
-                        max={Math.max(0, selectedWall.height_m - op.height_m)}
-                        onChange={(v) =>
-                          patchOpening({
-                            sill_height_m: Math.max(
-                              0,
-                              Math.min(selectedWall.height_m - op.height_m, v)
-                            ),
-                          })
-                        }
-                      />
+                      <>
+                        <NumInput
+                          label="Sill Height (m)"
+                          value={op.sill_height_m}
+                          step={0.05}
+                          min={0}
+                          max={Math.max(0, selectedWall.height_m - op.height_m)}
+                          onChange={(v) =>
+                            patchOpening({
+                              sill_height_m: Math.max(
+                                0,
+                                Math.min(selectedWall.height_m - op.height_m, v)
+                              ),
+                            })
+                          }
+                        />
+                        <div className="space-y-1 pt-0.5">
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Window Grille
+                          </span>
+                          <div className="grid grid-cols-4 gap-1">
+                            {(
+                              [
+                                { id: "none", label: "None" },
+                                { id: "cross", label: "Cross" },
+                                { id: "grid", label: "Grid" },
+                                { id: "diagonal", label: "Crisscross" },
+                              ] as const
+                            ).map((g) => {
+                              const active = (op.grille || "none") === g.id;
+                              return (
+                                <button
+                                  key={g.id}
+                                  type="button"
+                                  onClick={() => patchOpening({ grille: g.id })}
+                                  className={`flex h-6 items-center justify-center rounded border text-[9px] font-medium transition ${
+                                    active
+                                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                      : "border-white/10 text-muted-foreground hover:bg-secondary"
+                                  }`}
+                                >
+                                  {g.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
                     )}
-                    {/* Arch toggle (doors & windows) */}
-                    <div className="flex items-center gap-1.5 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => patchOpening({ arched: !op.arched })}
-                        className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
-                          op.arched
-                            ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                            : "border-white/10 text-muted-foreground hover:bg-secondary"
-                        }`}
-                      >
-                        {op.arched ? "Arched ✓" : "Arch Top"}
-                      </button>
-                      {op.type === "door" && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              patchOpening({ has_door: op.has_door === false ? true : false })
-                            }
-                            className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
-                              op.has_door !== false
-                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                                : "border-white/10 text-muted-foreground hover:bg-secondary"
-                            }`}
-                          >
-                            {op.has_door !== false ? "Door Panel ✓" : "No Door"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => patchOpening({ flip_swing: !op.flip_swing })}
-                            className="flex h-7 px-2 items-center justify-center rounded border border-white/10 text-[10px] text-muted-foreground transition hover:bg-secondary"
-                            title="Flip hinge side"
-                          >
-                            Flip
-                          </button>
-                        </>
-                      )}
+                    {/* Opening Shape selector (doors & windows) */}
+                    <div className="space-y-1 pt-0.5">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                        Shape
+                      </span>
+                      <div className="grid grid-cols-4 gap-1">
+                        {(
+                          [
+                            { id: "rect", label: "Rect" },
+                            { id: "arch", label: "Arch" },
+                            { id: "circle", label: "Circle" },
+                            { id: "diamond", label: "Diamond" },
+                          ] as const
+                        ).map((s) => {
+                          const currentShape = op.shape || (op.arched ? "arch" : "rect");
+                          const active = currentShape === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() =>
+                                patchOpening({ shape: s.id, arched: s.id === "arch" })
+                              }
+                              className={`flex h-6 items-center justify-center rounded border text-[9px] font-medium transition ${
+                                active
+                                  ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                  : "border-white/10 text-muted-foreground hover:bg-secondary"
+                              }`}
+                            >
+                              {s.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
+                    {op.type === "door" && (
+                      <div className="flex items-center gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            patchOpening({ has_door: op.has_door === false ? true : false })
+                          }
+                          className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
+                            op.has_door !== false
+                              ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                              : "border-white/10 text-muted-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          {op.has_door !== false ? "Door Panel ✓" : "No Door"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => patchOpening({ flip_swing: !op.flip_swing })}
+                          className="flex h-7 px-2 items-center justify-center rounded border border-white/10 text-[10px] text-muted-foreground transition hover:bg-secondary"
+                          title="Flip hinge side"
+                        >
+                          Flip
+                        </button>
+                      </div>
+                    )}
                     {op.type === "door" && op.has_door !== false && (
                       <div className="space-y-1.5 pt-0.5">
                         <div className="grid grid-cols-2 gap-1">

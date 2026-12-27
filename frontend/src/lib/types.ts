@@ -1,4 +1,6 @@
 export type OpeningType = "door" | "window";
+export type OpeningShape = "rect" | "arch" | "circle" | "diamond";
+export type WindowGrille = "none" | "cross" | "grid" | "diagonal";
 export type FlooringPattern =
   | "straight"
   | "herringbone"
@@ -22,6 +24,8 @@ export interface Opening {
   flip_swing?: boolean;
   swing_out?: boolean;
   arched?: boolean;
+  shape?: OpeningShape;
+  grille?: WindowGrille;
   has_door?: boolean;
   door_open_deg?: number;
   door_color?: string;

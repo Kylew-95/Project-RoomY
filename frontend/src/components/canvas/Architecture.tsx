@@ -129,36 +129,60 @@ function buildWallBlocks(wall: Wall, length: number): WallBlock[] {
   return blocks;
 }
 
-function ArchSpandrel({
+function OpeningShapeSpandrel({
+  shape,
   width,
+  height,
   thickness,
-  topY,
+  bottomY,
   color,
   isSelected,
 }: {
+  shape: "arch" | "circle" | "diamond";
   width: number;
+  height: number;
   thickness: number;
-  topY: number;
+  bottomY: number;
   color: string;
   isSelected: boolean;
 }) {
   const geometry = useMemo(() => {
-    const r = width / 2;
-    const shape = new THREE.Shape();
-    // Outer top corners of the arch bounding box (from -r..r, 0..r)
-    shape.moveTo(-r, 0);
-    shape.lineTo(-r, r);
-    shape.lineTo(r, r);
-    shape.lineTo(r, 0);
-    // Cut downward semicircle arch
-    shape.absarc(0, 0, r, 0, Math.PI, false);
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+    const hw = width / 2;
+    const hh = height / 2;
+    const outer = new THREE.Shape();
+    outer.moveTo(-hw, 0);
+    outer.lineTo(hw, 0);
+    outer.lineTo(hw, height);
+    outer.lineTo(-hw, height);
+    outer.closePath();
+
+    const hole = new THREE.Path();
+    if (shape === "arch") {
+      const r = Math.min(hw, height - 0.05);
+      const straightH = Math.max(0.05, height - r);
+      hole.moveTo(-hw, 0);
+      hole.lineTo(hw, 0);
+      hole.lineTo(hw, straightH);
+      hole.absarc(0, straightH, r, 0, Math.PI, false);
+      hole.closePath();
+    } else if (shape === "circle") {
+      hole.absellipse(0, hh, hw, hh, 0, Math.PI * 2, false, 0);
+    } else {
+      // Diamond cutout
+      hole.moveTo(0, 0);
+      hole.lineTo(hw, hh);
+      hole.lineTo(0, height);
+      hole.lineTo(-hw, hh);
+      hole.closePath();
+    }
+    outer.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(outer, { depth: thickness, bevelEnabled: false });
     geo.translate(0, 0, -thickness / 2);
     return geo;
-  }, [width, thickness]);
+  }, [shape, width, height, thickness]);
 
   return (
-    <mesh position={[0, topY - width / 2, 0]} geometry={geometry} castShadow receiveShadow>
+    <mesh position={[0, bottomY, 0]} geometry={geometry} castShadow receiveShadow>
       <meshStandardMaterial
         color={isSelected ? "#d97706" : color}
         roughness={0.85}
@@ -345,9 +369,9 @@ function WallMesh({ wall }: { wall: Wall }) {
     let nextX2 = dragRef.current.origX2 + dx;
     let nextZ2 = dragRef.current.origZ2 + dz;
 
-    // Magnetic wall-to-wall corner snapping (0.35 m) to eliminate gaps
+    // Magnetic wall-to-wall corner snapping (0.22 m) to eliminate gaps
     if (snapWalls && !e.shiftKey && !e.altKey) {
-      const CORNER_SNAP_M = 0.35;
+      const CORNER_SNAP_M = 0.22;
       let bestDist = CORNER_SNAP_M;
       let snapDx = 0;
       let snapDz = 0;
@@ -535,19 +559,21 @@ function WallMesh({ wall }: { wall: Wall }) {
         </mesh>
       ))}
 
-      {/* Arched spandrels for arched openings */}
+      {/* Shaped opening cutouts (arch, circle/oval, diamond) */}
       {wall.openings
-        .filter((o) => o.arched && o.width_m > 0.1)
+        .filter((o) => (o.shape && o.shape !== "rect") || o.arched)
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
           const sillH = op.type === "door" ? 0 : op.sill_height_m;
-          const topY = Math.min(wall.height_m, sillH + op.height_m);
+          const effShape = op.shape && op.shape !== "rect" ? op.shape : "arch";
           return (
-            <group key={`${wall.id}-arch-${op.id}`} position={[cx, 0, 0]}>
-              <ArchSpandrel
+            <group key={`${wall.id}-shape-${op.id}`} position={[cx, 0, 0]}>
+              <OpeningShapeSpandrel
+                shape={effShape}
                 width={op.width_m}
+                height={Math.min(wall.height_m - sillH, op.height_m)}
                 thickness={wall.thickness_m}
-                topY={topY}
+                bottomY={sillH}
                 color={wall.color}
                 isSelected={isSelected}
               />
@@ -578,23 +604,69 @@ function WallMesh({ wall }: { wall: Wall }) {
           );
         })}
 
-      {/* Subtle glass pane hint inside window openings */}
+      {/* Subtle glass pane + optional crisscross / grid mullions inside window openings */}
       {wall.openings
         .filter((o) => o.type === "window")
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
           const cy = op.sill_height_m + op.height_m / 2;
+          const barThick = Math.min(0.035, Math.max(0.02, wall.thickness_m * 0.25));
+          const barDepth = Math.min(0.04, wall.thickness_m * 0.45);
+          const diagLen = Math.hypot(op.width_m, op.height_m);
+          const diagAngle = Math.atan2(op.height_m, op.width_m);
           return (
-            <mesh key={`${wall.id}-glass-${op.id}`} position={[cx, cy, 0]}>
-              <boxGeometry args={[op.width_m, op.height_m, Math.min(0.02, wall.thickness_m * 0.25)]} />
-              <meshStandardMaterial
-                color="#bae6fd"
-                transparent
-                opacity={0.35}
-                roughness={0.08}
-                metalness={0.1}
-              />
-            </mesh>
+            <group key={`${wall.id}-glass-${op.id}`} position={[cx, cy, 0]}>
+              <mesh>
+                <boxGeometry args={[op.width_m, op.height_m, Math.min(0.02, wall.thickness_m * 0.25)]} />
+                <meshStandardMaterial
+                  color="#bae6fd"
+                  transparent
+                  opacity={0.35}
+                  roughness={0.08}
+                  metalness={0.1}
+                />
+              </mesh>
+              {op.grille === "cross" && (
+                <>
+                  <mesh>
+                    <boxGeometry args={[op.width_m, barThick, barDepth]} />
+                    <meshStandardMaterial color="#f5f5f4" roughness={0.5} />
+                  </mesh>
+                  <mesh>
+                    <boxGeometry args={[barThick, op.height_m, barDepth]} />
+                    <meshStandardMaterial color="#f5f5f4" roughness={0.5} />
+                  </mesh>
+                </>
+              )}
+              {op.grille === "grid" && (
+                <>
+                  {[-op.width_m / 6, op.width_m / 6].map((x) => (
+                    <mesh key={`v-${x}`} position={[x, 0, 0]}>
+                      <boxGeometry args={[barThick, op.height_m, barDepth]} />
+                      <meshStandardMaterial color="#f5f5f4" roughness={0.5} />
+                    </mesh>
+                  ))}
+                  {[-op.height_m / 6, op.height_m / 6].map((y) => (
+                    <mesh key={`h-${y}`} position={[0, y, 0]}>
+                      <boxGeometry args={[op.width_m, barThick, barDepth]} />
+                      <meshStandardMaterial color="#f5f5f4" roughness={0.5} />
+                    </mesh>
+                  ))}
+                </>
+              )}
+              {op.grille === "diagonal" && (
+                <>
+                  <mesh rotation={[0, 0, diagAngle]}>
+                    <boxGeometry args={[diagLen, barThick, barDepth]} />
+                    <meshStandardMaterial color="#f5f5f4" roughness={0.5} />
+                  </mesh>
+                  <mesh rotation={[0, 0, -diagAngle]}>
+                    <boxGeometry args={[diagLen, barThick, barDepth]} />
+                    <meshStandardMaterial color="#f5f5f4" roughness={0.5} />
+                  </mesh>
+                </>
+              )}
+            </group>
           );
         })}
       </group>
