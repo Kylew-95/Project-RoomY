@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -30,24 +30,30 @@ const SLIDES = [
 function TileGridOverlay({ driftX }: { driftX: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {/* Subtle architectural dot matrix */}
       <div
-        className="absolute inset-y-0 -left-[10%] grid w-[120%] grid-cols-4 grid-rows-4"
+        className="absolute inset-0 opacity-25"
+        style={{
+          backgroundImage: "radial-gradient(rgba(255,255,255,0.28) 1px, transparent 1px)",
+          backgroundSize: "30px 30px",
+        }}
+      />
+      {/* Drifting blueprint floorplan lines */}
+      <div
+        className="absolute inset-y-0 -left-[10%] flex w-[120%] items-center justify-center gap-5"
         style={{
           transform: `translate3d(${driftX}, 0, 0)`,
           transition: `transform 1100ms ${EASE_OUT}`,
           willChange: "transform",
-          backgroundImage:
-            "linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)",
-          backgroundSize: "25% 25%",
         }}
       >
-        <div className="col-start-2 row-start-2 flex flex-col justify-between bg-[#d2e6d1]/15 p-3 backdrop-blur-[2px]">
-          <Plus className="ml-auto h-3.5 w-3.5 text-white/50" />
-          <span className="text-[11px] font-medium text-white/80">Exact Fit</span>
+        <div className="flex h-28 w-36 -translate-y-8 flex-col justify-between rounded-xl border border-white/15 bg-white/[0.06] p-3.5 backdrop-blur-sm">
+          <span className="font-mono text-[10px] text-white/50">01 / FIT</span>
+          <span className="text-xs font-medium text-white/90">Exact Scale</span>
         </div>
-        <div className="col-start-3 row-start-3 flex flex-col justify-between bg-[#7ee85a]/85 p-3 text-[#0c1714]">
-          <Plus className="ml-auto h-3.5 w-3.5 opacity-60" />
-          <span className="text-[11px] font-semibold">Live PBR</span>
+        <div className="flex h-32 w-40 translate-y-6 flex-col justify-between rounded-xl bg-[#7ee85a]/90 p-3.5 text-[#000001] shadow-xl">
+          <span className="font-mono text-[10px] font-semibold opacity-70">02 / PBR</span>
+          <span className="text-xs font-bold">Live Flooring</span>
         </div>
       </div>
     </div>
@@ -132,9 +138,9 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
           <div className="relative z-10 flex items-center justify-between">
             <Link
               href="/"
-              className="text-lg font-bold tracking-[0.12em] text-white transition-opacity hover:opacity-85"
+              className="text-lg font-bold tracking-[0.18em] text-white transition-opacity hover:opacity-85"
             >
-              RoomY
+              ROOMY
             </Link>
             <Link
               href="/"

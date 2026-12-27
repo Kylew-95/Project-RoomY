@@ -164,7 +164,7 @@ export default function SignupPage() {
           <button
             type="submit"
             disabled={submitting || googleLoading}
-            className="mt-1 h-12 w-full rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#0c1714] transition hover:bg-[#94f073] disabled:opacity-60"
+            className="mt-1 h-12 w-full rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#000001] transition hover:bg-[#94f073] disabled:opacity-60"
           >
             {submitting ? "Creating account..." : "Create account"}
           </button>

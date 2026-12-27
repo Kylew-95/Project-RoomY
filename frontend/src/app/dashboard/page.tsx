@@ -1,37 +1,128 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Box, Plus, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ArrowUpRight,
+  Box,
+  Check,
+  FolderKanban,
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Plus,
+  Ruler,
+  ScanLine,
+  Search,
+  Settings,
+  Sofa,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useAuth } from "@/components/layout/AuthProvider";
-import { api } from "@/lib/api";
-import type { Project } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
+
+interface DashboardProject {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+  current_step: string;
+  completion_pct: number;
+  updated_at: string;
+}
+
+const SIDEBAR_ITEMS = [
+  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard", active: true },
+  { icon: FolderKanban, label: "Projects", href: "/dashboard" },
+  { icon: Sofa, label: "Assets", href: "/dashboard" },
+  { icon: Layers, label: "Materials", href: "/dashboard" },
+  { icon: Settings, label: "Settings", href: "/profile" },
+];
+
+const WORKFLOW_STEPS = [
+  {
+    key: "architecture",
+    icon: Box,
+    title: "Walls & structure",
+    desc: "Draw walls or upload a 2D floorplan in meters.",
+  },
+  {
+    key: "flooring",
+    icon: Layers,
+    title: "Live PBR flooring",
+    desc: "Apply seamless oak, tile, herringbone, or chevron.",
+  },
+  {
+    key: "furniture",
+    icon: Sofa,
+    title: "Furniture & assets",
+    desc: "Import product URLs or drop .glb meshes on canvas.",
+  },
+  {
+    key: "calibration",
+    icon: Ruler,
+    title: "Exact Fit calibration",
+    desc: "Verify real-world measurements for tight clearances.",
+  },
+  {
+    key: "export",
+    icon: ScanLine,
+    title: "Review & export .glb",
+    desc: "Download your verified 3D room bundle anytime.",
+  },
+];
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
-  const [projects, setProjects] = useState<Project[]>([]);
+  const { user, loading: authLoading, logout } = useAuth();
+  const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [search, setSearch] = useState("");
+  const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
+  const [creating, setCreating] = useState(false);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
+    if (!supabase || !user) {
+      setProjects([]);
+      setLoading(false);
+      return;
+    }
     try {
-      const list = await api.listProjects();
-      setProjects(list);
+      const { data, error: sbErr } = await supabase
+        .from("projects")
+        .select("id, name, description, status, current_step, completion_pct, updated_at")
+        .is("deleted_at", null)
+        .order("updated_at", { ascending: false });
+
+      if (sbErr) throw sbErr;
+      setProjects(
+        (data || []).map((row) => ({
+          id: row.id,
+          name: row.name,
+          description: row.description || "",
+          status: row.status || "in_progress",
+          current_step: row.current_step || "architecture",
+          completion_pct: row.completion_pct ?? 0,
+          updated_at: row.updated_at,
+        }))
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load projects.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not load projects from Supabase. Run supabase/schema.sql in your SQL Editor."
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -44,168 +135,400 @@ export default function DashboardPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
+    if (!newName.trim() || !supabase || !user) return;
     setCreating(true);
     setError(null);
     try {
-      const project = await api.createProject({
-        name: newName.trim(),
-        description: newDesc.trim(),
-      });
-      router.push(`/studio/${project.id}`);
+      const { data, error: insertErr } = await supabase
+        .from("projects")
+        .insert({
+          user_id: user.id,
+          name: newName.trim(),
+          description: newDesc.trim(),
+          status: "in_progress",
+          current_step: "architecture",
+          completion_pct: 20,
+        })
+        .select("id")
+        .single();
+
+      if (insertErr) throw insertErr;
+      setNewName("");
+      setNewDesc("");
+      setShowCreate(false);
+      router.push(`/studio/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create project.");
       setCreating(false);
     }
   };
 
-  const handleDelete = async (projectId: string) => {
+  const handleSoftDelete = async (projectId: string) => {
+    if (!supabase) return;
+    setError(null);
     try {
-      await api.deleteProject(projectId);
+      const { error: delErr } = await supabase
+        .from("projects")
+        .update({ deleted_at: new Date().toISOString() })
+        .eq("id", projectId);
+      if (delErr) throw delErr;
       setProjects((prev) => prev.filter((p) => p.id !== projectId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete project.");
+      setError(err instanceof Error ? err.message : "Failed to move project to trash.");
     }
   };
 
+  const filteredProjects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter(
+      (p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
+    );
+  }, [projects, search]);
+
+  const firstName = user?.full_name?.split(" ")[0] || "Designer";
+  const initials = (user?.full_name || "R")
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const activeProject = projects[0] || null;
+  const activeStepIndex = activeProject
+    ? Math.max(
+        0,
+        WORKFLOW_STEPS.findIndex((s) => s.key === activeProject.current_step)
+      )
+    : 0;
+
   if (!authLoading && !user) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="text-2xl font-bold">Sign in to view your dashboard</h1>
-        <p className="mt-2 text-muted-foreground">
-          Create and save blank-canvas 3D room projects tied to your account.
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-center text-white">
+        <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
+        <h1 className="mt-4 text-2xl font-semibold">Sign in to open your workspace</h1>
+        <p className="mt-2 max-w-sm text-sm text-white/60">
+          Track saved rooms, progress checklists, flooring swatches, and 3D layouts securely in Supabase.
         </p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Button asChild>
-            <Link href="/auth/login">Sign in</Link>
-          </Button>
-          <Button variant="outline" asChild>
-            <Link href="/auth/signup">Create account</Link>
-          </Button>
+        <div className="mt-6 flex gap-3">
+          <Link
+            href="/auth/login"
+            className="inline-flex h-10 items-center rounded-md bg-[#7ee85a] px-5 text-sm font-semibold text-[#000001] hover:bg-[#94f073]"
+          >
+            Log in
+          </Link>
+          <Link
+            href="/auth/signup"
+            className="inline-flex h-10 items-center rounded-md border border-white/20 px-5 text-sm font-medium text-white hover:bg-white/10"
+          >
+            Create account
+          </Link>
         </div>
       </div>
     );
   }
 
-  const totalWalls = projects.reduce((acc, p) => acc + p.scene.walls.length, 0);
-  const totalFurniture = projects.reduce((acc, p) => acc + p.scene.furniture.length, 0);
-
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+    <div className="flex min-h-screen bg-[#050505] text-white">
+      {/* Left sidebar */}
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0a0a0a] p-5 lg:flex">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage your saved 3D room projects or launch a fresh blank canvas.
-          </p>
-        </div>
-        <div className="flex gap-4 text-sm">
-          <div className="rounded-lg border bg-card px-4 py-2">
-            <span className="text-muted-foreground">Projects</span>
-            <p className="text-xl font-semibold">{projects.length}</p>
-          </div>
-          <div className="rounded-lg border bg-card px-4 py-2">
-            <span className="text-muted-foreground">Walls</span>
-            <p className="text-xl font-semibold">{totalWalls}</p>
-          </div>
-          <div className="rounded-lg border bg-card px-4 py-2">
-            <span className="text-muted-foreground">Furniture</span>
-            <p className="text-xl font-semibold">{totalFurniture}</p>
-          </div>
-        </div>
-      </div>
-
-      {error && (
-        <div className="mt-5 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-          {error}
-        </div>
-      )}
-
-      {/* Quick create */}
-      <Card className="mt-6">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Plus className="h-4 w-4" />
-            New Blank-Canvas Project
-          </CardTitle>
-        </CardHeader>
-        <form onSubmit={handleCreate} className="flex flex-col gap-3 px-6 pb-6 sm:flex-row">
-          <input
-            type="text"
-            required
-            placeholder="Project name (e.g. Living Room Renovation)"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-          />
-          <input
-            type="text"
-            placeholder="Optional notes"
-            value={newDesc}
-            onChange={(e) => setNewDesc(e.target.value)}
-            className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-          />
-          <Button type="submit" disabled={creating || !newName.trim()}>
-            {creating ? "Creating..." : "Create & Open Studio"}
-          </Button>
-        </form>
-      </Card>
-
-      {/* Projects grid */}
-      <div className="mt-8">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Loading projects...</p>
-        ) : projects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-center">
-            <Box className="h-8 w-8 text-muted-foreground" />
-            <h2 className="mt-3 text-lg font-medium">No rooms yet</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Create your first project above to open the blank-canvas 3D studio.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
-              <Card key={project.id} className="flex flex-col">
-                <CardHeader>
-                  <CardTitle className="truncate">{project.name}</CardTitle>
-                  <CardDescription className="line-clamp-2 min-h-[2.5rem]">
-                    {project.description || "Blank-canvas room studio project"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex-1 text-xs text-muted-foreground">
-                  <div className="flex flex-wrap gap-2">
-                    <span className="rounded bg-secondary px-2 py-1">
-                      {project.scene.walls.length} walls
-                    </span>
-                    <span className="rounded bg-secondary px-2 py-1">
-                      {project.scene.furniture.length} items
-                    </span>
-                    <span className="rounded bg-secondary px-2 py-1 capitalize">
-                      {project.scene.scale_mode} mode
-                    </span>
-                  </div>
-                </CardContent>
-                <CardFooter className="justify-between gap-2">
-                  <Button size="sm" asChild>
-                    <Link href={`/studio/${project.id}`}>
-                      Open Studio
-                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label="Delete project"
-                    onClick={() => handleDelete(project.id)}
-                  >
-                    <Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" />
-                  </Button>
-                </CardFooter>
-              </Card>
+          <Link href="/" className="block px-2 text-lg font-bold tracking-[0.2em] text-white">
+            ROOMY
+          </Link>
+          <nav className="mt-8 space-y-1">
+            {SIDEBAR_ITEMS.map(({ icon: Icon, label, href, active }) => (
+              <Link
+                key={label}
+                href={href}
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+                  active
+                    ? "bg-white/[0.08] font-medium text-white"
+                    : "text-white/55 hover:bg-white/[0.04] hover:text-white"
+                }`}
+              >
+                <Icon className={`h-4 w-4 ${active ? "text-[#7ee85a]" : ""}`} />
+                <span>{label}</span>
+              </Link>
             ))}
+          </nav>
+        </div>
+
+        {/* Bottom promo / plan card */}
+        <div className="space-y-3">
+          <div className="rounded-xl bg-[#7ee85a] p-4 text-[#000001]">
+            <div className="mb-3 flex h-8 w-8 items-center justify-center rounded-full bg-[#000001]/10">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <p className="text-sm font-bold leading-snug">Level up your studio</p>
+            <p className="mt-1 text-xs opacity-75">Unlock video-to-3D &amp; unlimited rooms.</p>
+            <Link
+              href="/pricing"
+              className="mt-3 flex h-8 items-center justify-between rounded-md bg-[#000001] px-3 text-xs font-semibold text-white transition hover:bg-[#1a1a1a]"
+            >
+              View Plans
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={() => {
+              void logout();
+              router.push("/");
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-white/50 hover:bg-white/5 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      {/* Main area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top bar */}
+        <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#080808] px-4 sm:px-8">
+          <div className="relative w-full max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search your rooms, notes, or drafts..."
+              className="h-9 w-full rounded-lg border border-white/10 bg-[#121212] pl-9 pr-3 text-xs text-white placeholder-white/40 outline-none focus:border-[#7ee85a]"
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="hidden rounded-full border border-white/10 bg-[#121212] px-3 py-1 text-xs text-white/80 sm:inline-flex">
+              {projects.length} Rooms
+            </span>
+            <Link
+              href="/profile"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d2e6d1] text-xs font-bold text-[#000001]"
+              title={user?.full_name || "Profile"}
+            >
+              {initials}
+            </Link>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-8">
+          {error && (
+            <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-200">
+              {error}
+            </div>
+          )}
+
+          {/* Hero welcome banner with 3 numbered quick-action cards */}
+          <section className="grid gap-6 rounded-2xl border border-white/10 bg-[#101010] p-6 xl:grid-cols-[1.05fr_1.2fr] xl:p-8">
+            <div className="flex flex-col justify-between gap-6">
+              <div>
+                <p className="text-sm text-white/60">Welcome back, {firstName}</p>
+                <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                  You have {projects.length} saved{" "}
+                  {projects.length === 1 ? "room" : "rooms"} ready
+                </h1>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCreate((v) => !v)}
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-[#7ee85a] px-5 text-xs font-semibold text-[#000001] transition hover:bg-[#94f073]"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Blank Room
+                </button>
+                <Link
+                  href="/profile"
+                  className="inline-flex h-10 items-center gap-2 rounded-md border border-white/15 px-4 text-xs font-medium text-white/80 hover:bg-white/5"
+                >
+                  Account Settings
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            {/* 3 numbered quick-start cards */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className="group flex min-h-[156px] flex-col justify-between rounded-xl border border-white/10 bg-[#171717] p-4 text-left transition hover:border-white/30"
+              >
+                <span className="font-mono text-xs text-white/50">01</span>
+                <div>
+                  <p className="text-sm font-semibold text-white">Blank canvas</p>
+                  <p className="mt-1 text-[11px] text-white/55">Start from zero in meters.</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className="group flex min-h-[156px] flex-col justify-between rounded-xl bg-[#7ee85a] p-4 text-left text-[#000001] transition hover:bg-[#94f073]"
+              >
+                <span className="font-mono text-xs font-semibold opacity-70">02</span>
+                <div>
+                  <p className="text-sm font-bold">Floorplan to 3D</p>
+                  <p className="mt-1 text-[11px] opacity-80">Upload a plan &amp; extrude walls.</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowCreate(true)}
+                className="group flex min-h-[156px] flex-col justify-between rounded-xl bg-[#d2e6d1] p-4 text-left text-[#000001] transition hover:bg-[#e1f0e0]"
+              >
+                <span className="font-mono text-xs font-semibold opacity-65">03</span>
+                <div>
+                  <p className="text-sm font-bold">Import furniture</p>
+                  <p className="mt-1 text-[11px] opacity-75">Paste URLs or drop .glb files.</p>
+                </div>
+              </button>
+            </div>
+          </section>
+
+          {/* Inline quick-create drawer */}
+          {showCreate && (
+            <form
+              onSubmit={handleCreate}
+              className="flex flex-col gap-3 rounded-xl border border-[#7ee85a]/40 bg-[#111111] p-4 sm:flex-row sm:items-center"
+            >
+              <input
+                type="text"
+                required
+                autoFocus
+                placeholder="Room name (e.g. Living Room)"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                className="h-10 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-sm text-white outline-none focus:border-[#7ee85a]"
+              />
+              <input
+                type="text"
+                placeholder="Optional note"
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                className="h-10 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-sm text-white outline-none focus:border-[#7ee85a]"
+              />
+              <button
+                type="submit"
+                disabled={creating || !newName.trim()}
+                className="h-10 rounded-md bg-[#7ee85a] px-5 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+              >
+                {creating ? "Creating..." : "Create & Open"}
+              </button>
+            </form>
+          )}
+
+          {/* Bottom 2-column split: Progress timeline + Saved rooms list */}
+          <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
+            {/* Progress checklist */}
+            <section className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+                <div>
+                  <p className="text-xs text-white/50">
+                    {activeProject ? "Active room progress" : "Studio workflow"}
+                  </p>
+                  <h2 className="mt-1 text-lg font-semibold">
+                    {activeProject ? activeProject.name : "Create a room to start tracking"}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="h-2 w-28 overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full rounded-full bg-[#7ee85a] transition-all"
+                      style={{ width: `${activeProject?.completion_pct ?? 0}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-xs text-white/70">
+                    {activeProject?.completion_pct ?? 0}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-5">
+                {WORKFLOW_STEPS.map(({ key, icon: Icon, title, desc }, idx) => {
+                  const done = Boolean(activeProject && idx < activeStepIndex);
+                  const current = Boolean(activeProject && idx === activeStepIndex);
+                  return (
+                    <div key={key} className="grid grid-cols-[auto_1fr] gap-4 sm:grid-cols-[auto_1fr_1fr]">
+                      <div className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#151515]">
+                        <Icon className="h-4 w-4 text-white/80" />
+                        {done && (
+                          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#7ee85a] text-[#000001]">
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center">
+                        <span className={`text-sm font-medium ${current ? "text-[#7ee85a]" : "text-white"}`}>
+                          {title}
+                        </span>
+                      </div>
+                      <p className="col-start-2 text-xs leading-relaxed text-white/50 sm:col-start-3 sm:self-center">
+                        {desc}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Saved rooms list */}
+            <section className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
+              <div className="flex items-center justify-between pb-4">
+                <h2 className="text-lg font-semibold">Saved Rooms</h2>
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(true)}
+                  className="text-xs text-[#7ee85a] hover:underline"
+                >
+                  + New
+                </button>
+              </div>
+
+              {loading ? (
+                <p className="py-8 text-center text-xs text-white/50">Loading rooms...</p>
+              ) : filteredProjects.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/15 py-12 text-center">
+                  <p className="text-sm font-medium text-white/80">No rooms yet</p>
+                  <p className="mt-1 text-xs text-white/45">
+                    Click &ldquo;New Blank Room&rdquo; above to begin.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredProjects.map((project) => (
+                    <div
+                      key={project.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#141414] p-4 transition hover:border-white/25"
+                    >
+                      <Link href={`/studio/${project.id}`} className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-white">{project.name}</p>
+                        <p className="mt-0.5 truncate text-xs text-white/50">
+                          {project.description || "Blank-canvas 3D room"}
+                        </p>
+                      </Link>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
+                          {project.status.replace("_", " ")}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Move to trash"
+                          onClick={() => handleSoftDelete(project.id)}
+                          className="rounded p-1 text-white/40 transition hover:bg-white/10 hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        </main>
       </div>
     </div>
   );

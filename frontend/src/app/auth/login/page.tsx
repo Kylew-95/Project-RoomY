@@ -112,7 +112,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting || googleLoading}
-            className="mt-2 h-12 w-full rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#0c1714] transition hover:bg-[#94f073] disabled:opacity-60"
+            className="mt-2 h-12 w-full rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#000001] transition hover:bg-[#94f073] disabled:opacity-60"
           >
             {submitting ? "Signing in..." : "Log in"}
           </button>

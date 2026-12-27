@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, Box, ChevronDown, LayoutDashboard, LogOut, Menu, User as UserIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, LayoutDashboard, LogOut, Menu, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   NavigationMenu,
@@ -33,8 +33,12 @@ export function Navbar() {
   const router = useRouter();
   const { user, logout } = useAuth();
 
-  // Keep studio viewport and full-screen auth cards clean without top navbar
-  if (pathname?.startsWith("/studio/") || pathname?.startsWith("/auth/")) {
+  // Keep studio viewport, full-screen auth cards, and sidebar dashboard clean without top navbar
+  if (
+    pathname?.startsWith("/studio/") ||
+    pathname?.startsWith("/auth/") ||
+    pathname === "/dashboard"
+  ) {
     return null;
   }
 
@@ -46,11 +50,8 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-[#050505]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
-        <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-white">
-          <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-[#7ee85a] text-[#0c1714]">
-            <Box className="h-4 w-4" />
-          </span>
-          <span className="text-base tracking-wide">RoomY</span>
+        <Link href="/" className="text-base font-bold tracking-[0.18em] text-white transition-opacity hover:opacity-85">
+          ROOMY
         </Link>
 
         {/* Centered nav links */}
@@ -111,7 +112,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/auth/signup"
-                className="inline-flex h-9 items-center gap-2 rounded-sm bg-[#7ee85a] px-4 text-xs font-semibold uppercase tracking-wider text-[#0c1714] transition hover:bg-[#94f073]"
+                className="inline-flex h-9 items-center gap-2 rounded-sm bg-[#7ee85a] px-4 text-xs font-semibold uppercase tracking-wider text-[#000001] transition hover:bg-[#94f073]"
               >
                 Start a Room
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -169,7 +170,7 @@ export function Navbar() {
                   <SheetClose asChild>
                     <Link
                       href="/auth/signup"
-                      className="flex h-10 items-center justify-center rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#0c1714]"
+                      className="flex h-10 items-center justify-center rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#000001]"
                     >
                       Start a Room
                     </Link>

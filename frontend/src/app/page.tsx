@@ -71,7 +71,7 @@ export default function HomePage() {
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/auth/signup"
-              className="inline-flex h-11 items-center gap-2 rounded-sm bg-[#7ee85a] px-6 text-xs font-semibold uppercase tracking-wider text-[#0c1714] transition hover:bg-[#94f073]"
+              className="inline-flex h-11 items-center gap-2 rounded-sm bg-[#7ee85a] px-6 text-xs font-semibold uppercase tracking-wider text-[#000001] transition hover:bg-[#94f073]"
             >
               Open Blank Studio
               <ArrowRight className="h-4 w-4" />
@@ -85,7 +85,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Signature architectural tile-grid mosaic with floating sage/lime tiles */}
+        {/* Original ROOMY architectural viewport showcase */}
         <div className="relative mt-14 h-[360px] w-full overflow-hidden border-t border-white/15 sm:h-[430px] lg:h-[480px]">
           {HERO_BACKDROPS.map((bg, idx) => (
             <div
@@ -115,58 +115,66 @@ export default function HomePage() {
             }}
           />
 
-          {/* Hairline tile grid overlay */}
+          {/* Blueprint dot matrix & architectural dimension rails */}
           <div
-            className="relative grid h-full w-full grid-cols-3 grid-rows-3 sm:grid-cols-5 lg:grid-cols-7"
+            className="pointer-events-none absolute inset-0 opacity-30"
             style={{
-              backgroundImage:
-                "linear-gradient(to right, rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.12) 1px, transparent 1px)",
-              backgroundSize: "calc(100% / 7) calc(100% / 3)",
+              backgroundImage: "radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)",
+              backgroundSize: "36px 36px",
             }}
-          >
-            {/* Subtle dimmed architectural cells */}
-            <div className="col-start-1 row-start-1 hidden bg-[#050505]/45 lg:block" />
-            <div className="col-start-4 row-start-1 hidden bg-[#050505]/30 lg:block" />
-            <div className="col-start-7 row-start-2 hidden bg-[#050505]/40 lg:block" />
-            <div className="col-start-2 row-start-3 hidden bg-[#050505]/50 lg:block" />
+          />
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-white/10" />
+          <div className="pointer-events-none absolute inset-y-0 left-[22%] hidden w-px border-l border-dashed border-white/15 lg:block" />
+          <div className="pointer-events-none absolute inset-y-0 right-[22%] hidden w-px border-l border-dashed border-white/15 lg:block" />
+          <span className="pointer-events-none absolute left-6 top-5 hidden font-mono text-[10px] tracking-widest text-white/35 sm:block">
+            W · 4.80 M — H · 2.70 M
+          </span>
+          <span className="pointer-events-none absolute bottom-5 left-6 hidden font-mono text-[10px] tracking-widest text-white/35 sm:block">
+            BLANK CANVAS · METRIC MODE
+          </span>
 
-            {/* Floating Tile 1 — Soft Sage */}
+          {/* Original floating numbered architectural callout cards */}
+          <div className="relative mx-auto flex h-full max-w-5xl flex-col items-center justify-center gap-4 px-5 sm:flex-row sm:gap-6">
             <div
-              className="group relative col-start-1 row-start-1 flex flex-col justify-between bg-[#d2e6d1]/90 p-4 text-[#0c1714] backdrop-blur-sm transition-transform hover:-translate-y-0.5 sm:col-start-2 lg:col-start-2"
-              style={{ transition: `transform 500ms ${EASE_OUT}` }}
+              className="group flex w-full max-w-[260px] flex-col justify-between rounded-xl bg-[#d2e6d1] p-5 text-[#000001] shadow-2xl sm:-translate-y-7"
+              style={{ transition: `transform 600ms ${EASE_OUT}` }}
             >
-              <Plus className="ml-auto h-4 w-4 opacity-60 transition-transform group-hover:rotate-90" />
-              <span className="text-sm font-medium leading-tight sm:text-base">
-                Precision
-                <br />
-                Scaling
-              </span>
+              <div className="flex items-center justify-between font-mono text-[11px] font-semibold opacity-70">
+                <span>01 / SCALE</span>
+                <ArrowRight className="h-3.5 w-3.5 -rotate-45 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+              <div className="mt-8">
+                <p className="text-lg font-semibold leading-tight">Exact Fit Lock</p>
+                <p className="mt-1 text-xs opacity-75">Verify clearances before you buy.</p>
+              </div>
             </div>
 
-            {/* Floating Tile 2 — Signature Electric Lime */}
             <div
-              className="group relative col-start-2 row-start-3 flex flex-col justify-between bg-[#7ee85a] p-4 text-[#0c1714] transition-transform hover:-translate-y-0.5 sm:col-start-3 lg:col-start-3"
-              style={{ transition: `transform 500ms ${EASE_OUT}` }}
+              className="group flex w-full max-w-[280px] flex-col justify-between rounded-xl bg-[#7ee85a] p-5 text-[#000001] shadow-2xl sm:translate-y-6"
+              style={{ transition: `transform 600ms ${EASE_OUT}` }}
             >
-              <Plus className="ml-auto h-4 w-4 opacity-70 transition-transform group-hover:rotate-90" />
-              <span className="text-sm font-semibold leading-tight sm:text-base">
-                Live PBR
-                <br />
-                Flooring
-              </span>
+              <div className="flex items-center justify-between font-mono text-[11px] font-semibold opacity-75">
+                <span>02 / MATERIAL</span>
+                <ArrowRight className="h-3.5 w-3.5 -rotate-45 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+              <div className="mt-10">
+                <p className="text-xl font-bold leading-tight">Live PBR Flooring</p>
+                <p className="mt-1 text-xs opacity-80">Herringbone, chevron, brick &amp; grid.</p>
+              </div>
             </div>
 
-            {/* Floating Tile 3 — Soft Sage */}
             <div
-              className="group relative col-start-3 row-start-2 flex flex-col justify-between bg-[#d2e6d1]/88 p-4 text-[#0c1714] backdrop-blur-sm transition-transform hover:-translate-y-0.5 sm:col-start-4 lg:col-start-5"
-              style={{ transition: `transform 500ms ${EASE_OUT}` }}
+              className="group flex w-full max-w-[260px] flex-col justify-between rounded-xl border border-white/15 bg-[#121212]/90 p-5 text-white shadow-2xl backdrop-blur-md sm:-translate-y-3"
+              style={{ transition: `transform 600ms ${EASE_OUT}` }}
             >
-              <Plus className="ml-auto h-4 w-4 opacity-60 transition-transform group-hover:rotate-90" />
-              <span className="text-sm font-medium leading-tight sm:text-base">
-                URL-to-3D
-                <br />
-                Importing
-              </span>
+              <div className="flex items-center justify-between font-mono text-[11px] text-[#7ee85a]">
+                <span>03 / ASSETS</span>
+                <ArrowRight className="h-3.5 w-3.5 -rotate-45 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </div>
+              <div className="mt-8">
+                <p className="text-lg font-semibold leading-tight">URL → .GLB Studio</p>
+                <p className="mt-1 text-xs text-white/60">Scrape real specs into 3D space.</p>
+              </div>
             </div>
           </div>
 
@@ -224,12 +232,12 @@ export default function HomePage() {
           ))}
           <Link
             href="/auth/signup"
-            className="flex flex-col justify-between bg-[#7ee85a] p-7 text-[#0c1714] transition hover:bg-[#94f073]"
+            className="flex flex-col justify-between bg-[#7ee85a] p-7 text-[#000001] transition hover:bg-[#94f073]"
           >
             <Plus className="ml-auto h-6 w-6 opacity-75" />
             <div>
               <h3 className="text-xl font-semibold">Start your first room</h3>
-              <p className="mt-1 text-sm text-[#0c1714]/80">
+              <p className="mt-1 text-sm text-[#000001]/80">
                 Create an account and open the blank-canvas 3D studio.
               </p>
             </div>
