@@ -255,7 +255,7 @@ function usePbrTextures(flooring: FlooringConfig | null) {
 }
 
 function FloorSlab({ floor }: { floor: FlooringConfig }) {
-  const { gl, camera, controls } = useThree();
+  const { gl, camera, controls, scene } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
   const updateFloorById = useSceneStore((s) => s.updateFloorById);
@@ -433,6 +433,37 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       if (!meshRef.current) return;
       const hits = raycaster.intersectObject(meshRef.current, false);
       if (hits.length === 0) return;
+
+      // Do NOT hijack right-clicks that hit furniture, stock assets, walls, dividers, or a closer floor slab!
+      const floorDist = hits[0].distance;
+      const furnGroup = scene.getObjectByName("furniture-group");
+      if (furnGroup) {
+        const furnHits = raycaster.intersectObject(furnGroup, true);
+        if (furnHits.length > 0 && furnHits[0].distance < floorDist - 0.005) {
+          return;
+        }
+      }
+      const archGroup = scene.getObjectByName("architecture");
+      if (archGroup) {
+        const archHits = raycaster.intersectObject(archGroup, true);
+        if (archHits.length > 0 && archHits[0].distance < floorDist - 0.005) {
+          return;
+        }
+      }
+      const floorGroup = scene.getObjectByName("flooring-group");
+      if (floorGroup) {
+        const allFloorHits = raycaster.intersectObject(floorGroup, true);
+        const closerOther = allFloorHits.find(
+          (h) =>
+            h.object !== meshRef.current &&
+            h.object.name.startsWith("flooring-") &&
+            h.distance < floorDist - 0.005
+        );
+        if (closerOther) {
+          return;
+        }
+      }
+
       if (!projectClientToSlab(ev.clientX, ev.clientY)) return;
 
       ev.preventDefault();
@@ -531,7 +562,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       dom.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
       dom.removeEventListener("mousedown", onCaptureMouseDown, { capture: true });
     };
-  }, [gl, camera, controls, floor.id, slabPlane, commitHistory, setDraggingObject, select, updateFloorById, hitPoint, raycaster, ndc]);
+  }, [gl, camera, controls, scene, floor.id, slabPlane, commitHistory, setDraggingObject, select, updateFloorById, hitPoint, raycaster, ndc]);
 
   const corners: [number, number][] = [
     [centerX - width / 2, centerZ - depth / 2],

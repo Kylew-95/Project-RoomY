@@ -93,6 +93,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const ndc = useMemo(() => new THREE.Vector2(), []);
 
+  const itemPlane = useMemo(
+    () => new THREE.Plane(new THREE.Vector3(0, 1, 0), -item.y),
+    [item.y]
+  );
+
   const projectClientToFloor = (clientX: number, clientY: number) => {
     const rect = gl.domElement.getBoundingClientRect();
     ndc.set(
@@ -101,7 +106,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     );
     raycaster.setFromCamera(ndc, camera);
     if (Math.abs(raycaster.ray.direction.y) < 0.04) return false;
-    return raycaster.ray.intersectPlane(FLOOR_PLANE, hitPoint) !== null;
+    return raycaster.ray.intersectPlane(itemPlane, hitPoint) !== null;
   };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
