@@ -9,13 +9,25 @@ import { useAuth } from "@/components/layout/AuthProvider";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { signup, supabaseConfigured } = useAuth();
+  const { signup, loginWithGoogle, supabaseConfigured } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirmationMsg, setConfirmationMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const handleGoogle = async () => {
+    setError(null);
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google sign-in failed.");
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,8 +125,17 @@ export default function SignupPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col gap-3">
-            <Button type="submit" className="w-full" disabled={submitting}>
+            <Button type="submit" className="w-full" disabled={submitting || googleLoading}>
               {submitting ? "Creating account..." : "Create account"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={googleLoading || submitting}
+              onClick={handleGoogle}
+            >
+              {googleLoading ? "Redirecting to Google..." : "Continue with Google"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
               Already have an account?{" "}
