@@ -83,7 +83,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [assets, setAssets] = useState<
-    { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string; model_url?: string | null }[]
+    { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string; model_url?: string | null; image_url?: string | null }[]
   >([]);
   const [materials, setMaterials] = useState<
     { id: string; name: string; pattern: string; base_color: string; albedo_url?: string | null }[]
@@ -129,7 +129,7 @@ export default function DashboardPage() {
 
       // Load saved libraries quietly
       const [{ data: assetRows }, { data: matRows }] = await Promise.all([
-        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category, model_url").order("created_at", { ascending: false }),
+        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category, model_url, image_url").order("created_at", { ascending: false }),
         supabase.from("flooring_materials").select("id, name, pattern, base_color, albedo_url").order("created_at", { ascending: false }),
       ]);
       setAssets(assetRows || []);
@@ -243,13 +243,14 @@ export default function DashboardPage() {
           user_id: user.id,
           name,
           model_url: finalModelUrl,
+          image_url: poll.image_url || null,
           width_m: 2.0,
           depth_m: 1.2,
           height_m: 0.9,
           color: "#7c8e94",
           category: "imported",
         })
-        .select("id, name, width_m, depth_m, height_m, category")
+        .select("id, name, width_m, depth_m, height_m, category, model_url, image_url")
         .single();
       if (dbErr) throw dbErr;
       if (inserted) setAssets((prev) => [inserted, ...prev]);
@@ -590,13 +591,26 @@ export default function DashboardPage() {
                   {assets.map((a) => (
                     <div
                       key={a.id}
-                      className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-[#101010] p-4"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{a.name}</p>
-                        <p className="mt-1 text-xs text-white/50">
-                          {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
-                        </p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        {a.image_url ? (
+                          <img
+                            src={a.image_url}
+                            alt={a.name}
+                            className="h-12 w-12 shrink-0 rounded-md border border-white/15 bg-black/40 object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.04]">
+                            <Box className="h-5 w-5 text-[#7ee85a]/80" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">{a.name}</p>
+                          <p className="mt-1 text-xs text-white/50">
+                            {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
+                          </p>
+                        </div>
                       </div>
                       <button
                         type="button"

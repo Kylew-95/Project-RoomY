@@ -179,13 +179,16 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
     progress = int(task.get("progress") or 0)
 
     if status == "success":
-        remote_glb = (task.get("output") or {}).get("model_url")
+        output = task.get("output") or {}
+        remote_glb = output.get("model_url")
+        rendered_img = output.get("rendered_image_url")
         if not remote_glb:
             return {
                 "status": "failed",
                 "progress": progress,
                 "model_url": None,
-                "message": f"Tripo task succeeded but returned no model_url. output={task.get('output')}",
+                "image_url": rendered_img,
+                "message": f"Tripo task succeeded but returned no model_url. output={output}",
             }
         # Download locally so the short-lived signed URL doesn't expire
         async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
@@ -196,6 +199,7 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
             "status": "completed",
             "progress": 100,
             "model_url": local_url,
+            "image_url": rendered_img,
             "message": "3D mesh generated and loaded!",
         }
 

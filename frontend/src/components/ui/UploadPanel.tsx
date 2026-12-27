@@ -797,7 +797,15 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                   onClick={() => handlePlaceSavedAsset(a)}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
-                  <Box className="h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
+                  {a.image_url ? (
+                    <img
+                      src={a.image_url}
+                      alt={a.name}
+                      className="h-6 w-6 shrink-0 rounded border border-white/20 bg-black/40 object-cover"
+                    />
+                  ) : (
+                    <Box className="h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
+                  )}
                   <span className="flex-1 truncate">{a.name}</span>
                   <span className="text-[9px] text-muted-foreground">+ Place</span>
                 </button>

@@ -151,6 +151,7 @@ export const api = {
       status: "running" | "completed" | "failed" | "unavailable";
       progress: number;
       model_url: string | null;
+      image_url?: string | null;
       message: string;
     }>(`/api/furniture/tripo-task/${encodeURIComponent(taskId)}`),
   flooringFromSource: (params: { file?: File; source_url?: string; name?: string }) => {
