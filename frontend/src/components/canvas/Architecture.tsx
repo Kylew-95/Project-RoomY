@@ -129,6 +129,12 @@ function WallMesh({ wall }: { wall: Wall }) {
     e.stopPropagation();
     select(wall.id, "wall");
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    if (Math.abs(e.ray.direction.y) < 0.04) return;
+    try {
+      (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore if pointer capture isn't supported
+    }
     dragRef.current = {
       active: true,
       startX: hitPoint.x,
@@ -154,9 +160,10 @@ function WallMesh({ wall }: { wall: Wall }) {
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (!dragRef.current.active) return;
     e.stopPropagation();
+    if (Math.abs(e.ray.direction.y) < 0.04) return;
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
-    const clampedX = Math.max(-15, Math.min(15, hitPoint.x));
-    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z));
+    const clampedX = Math.max(-12, Math.min(12, hitPoint.x));
+    const clampedZ = Math.max(-12, Math.min(12, hitPoint.z));
     let dx = clampedX - dragRef.current.startX;
     let dz = clampedZ - dragRef.current.startZ;
     if (snapGrid && !e.shiftKey && !e.altKey) {
@@ -223,23 +230,21 @@ function WallMesh({ wall }: { wall: Wall }) {
   const startEndpointDrag = (end: "start" | "end") => (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(wall.id, "wall");
+    try {
+      (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore if pointer capture isn't supported
+    }
     setDraggingObject(true);
     gl.domElement.style.cursor = "grabbing";
-    const onMove = (ev: PointerEvent) => {
-      // Project onto floor plane using normalized pointer coords via raycaster isn't directly on window;
-      // use R3F pointerMove handler below instead
-      void ev;
-    };
     const onUp = () => {
       endpointDragRef.current = null;
       setDraggingObject(false);
       gl.domElement.style.cursor = "auto";
-      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
     endpointDragRef.current = end;
-    window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
   };
@@ -249,7 +254,14 @@ function WallMesh({ wall }: { wall: Wall }) {
   return (
     <group>
       {/* Seamless corner post caps at both wall endpoints (closes 90° outer corner notches!) */}
-      <mesh position={[wall.x1, wall.height_m / 2, wall.z1]} castShadow receiveShadow>
+      <mesh
+        position={[wall.x1, wall.height_m / 2, wall.z1]}
+        castShadow
+        receiveShadow
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
         <boxGeometry args={[wall.thickness_m, wall.height_m, wall.thickness_m]} />
         <meshStandardMaterial
           color={isSelected ? "#d97706" : wall.color}
@@ -257,7 +269,14 @@ function WallMesh({ wall }: { wall: Wall }) {
           metalness={0.02}
         />
       </mesh>
-      <mesh position={[wall.x2, wall.height_m / 2, wall.z2]} castShadow receiveShadow>
+      <mesh
+        position={[wall.x2, wall.height_m / 2, wall.z2]}
+        castShadow
+        receiveShadow
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
         <boxGeometry args={[wall.thickness_m, wall.height_m, wall.thickness_m]} />
         <meshStandardMaterial
           color={isSelected ? "#d97706" : wall.color}
