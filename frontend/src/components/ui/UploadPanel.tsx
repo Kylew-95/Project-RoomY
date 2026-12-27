@@ -501,9 +501,13 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
               const baseFloor = all[all.length - 1];
               const id = `floor-lvl-${Date.now()}`;
               const nextY = Number((maxElev + 2.7).toFixed(2));
+              // Pick the lowest unused Level number (Level 2, Level 3, ...) so it never skips!
+              const usedNames = new Set(all.map((f) => (f.name || "").trim().toLowerCase()));
+              let lvlNum = 2;
+              while (usedNames.has(`level ${lvlNum}`)) lvlNum++;
               const upperSlab = {
                 id,
-                name: `Level ${all.length + 1}`,
+                name: all.length === 0 ? "Level 1" : `Level ${lvlNum}`,
                 pattern: (baseFloor?.pattern || "herringbone") as FlooringPattern,
                 rotation_deg: 0,
                 plank_width_m: baseFloor?.plank_width_m ?? 0.16,

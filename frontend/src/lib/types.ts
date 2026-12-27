@@ -119,6 +119,7 @@ export interface FlooringConfig {
   width_m?: number;
   depth_m?: number;
   thickness_m?: number;
+  hidden?: boolean;
   cutouts?: FloorCutout[];
 }
 

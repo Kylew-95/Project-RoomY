@@ -689,7 +689,7 @@ export function Flooring() {
         }
       }
     }
-    return list;
+    return list.filter((f) => !f.hidden);
   }, [flooring, floorings]);
 
   // Blank canvas has no flooring until the user explicitly adds one

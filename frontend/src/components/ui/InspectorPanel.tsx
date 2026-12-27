@@ -3,6 +3,8 @@
 import React from "react";
 import {
   Copy,
+  Eye,
+  EyeOff,
   FlipHorizontal2,
   FlipVertical2,
   Grid3X3,
@@ -447,13 +449,25 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
                       style={{ backgroundColor: fl.base_color || "#b8956a" }}
                     />
-                    <span className="truncate">{fl.name || `Floor ${idx + 1}`}</span>
+                    <span className={`truncate ${fl.hidden ? "line-through opacity-50" : ""}`}>
+                      {fl.name || `Floor ${idx + 1}`}
+                    </span>
                     {(fl.y ?? 0) !== 0 && (
                       <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] text-muted-foreground">
                         {(fl.y ?? 0).toFixed(1)}m
                       </span>
                     )}
                   </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={fl.hidden ? "Show floor" : "Hide floor"}
+                    className={`h-6 w-6 shrink-0 ${fl.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                    onClick={() => updateFloorById(fl.id, { hidden: !fl.hidden })}
+                  >
+                    {fl.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
                   <Button
                     type="button"
                     size="icon"
@@ -1607,11 +1621,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               className="h-7 w-full border-[#7ee85a]/40 text-[11px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
               onClick={() => {
                 const nextY = Number(((activeFloor.y ?? 0) + 2.7).toFixed(2));
+                const usedNames = new Set(allFloors.map((f) => (f.name || "").trim().toLowerCase()));
+                let lvlNum = 2;
+                while (usedNames.has(`level ${lvlNum}`)) lvlNum++;
                 addExtraFloor({
                   ...activeFloor,
                   id: `floor-lvl-${Date.now()}`,
-                  name: `Level ${allFloors.length + 1}`,
+                  name: `Level ${lvlNum}`,
                   y: nextY,
+                  hidden: false,
                   cutouts: [],
                 });
               }}
