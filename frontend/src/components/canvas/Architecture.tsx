@@ -409,7 +409,10 @@ function WallMesh({ wall }: { wall: Wall }) {
 
     const stateNow = useSceneStore.getState();
     const curWall = stateNow.scene.walls.find((w) => w.id === wall.id);
-    const parentGrp = (stateNow.scene.groups || []).find((g) => g.memberIds.includes(wall.id));
+    const singleOnly = e.altKey || e.ctrlKey || e.metaKey;
+    const parentGrp = !singleOnly
+      ? (stateNow.scene.groups || []).find((g) => g.memberIds.includes(wall.id))
+      : undefined;
     if (parentGrp && curWall) {
       stateNow.moveGroupLive(parentGrp.id, nextX1 - curWall.x1, nextZ1 - curWall.z1);
     } else {
@@ -815,7 +818,10 @@ function DividerMesh({ divider }: { divider: Divider }) {
     const nextDz = snapGrid && !bypass ? snapToGrid(clampedZ) : clampedZ;
     const stateNow = useSceneStore.getState();
     const curDiv = stateNow.scene.dividers.find((d) => d.id === divider.id);
-    const parentGrp = (stateNow.scene.groups || []).find((g) => g.memberIds.includes(divider.id));
+    const singleOnly = e.altKey || e.ctrlKey || e.metaKey;
+    const parentGrp = !singleOnly
+      ? (stateNow.scene.groups || []).find((g) => g.memberIds.includes(divider.id))
+      : undefined;
     if (parentGrp && curDiv) {
       stateNow.moveGroupLive(parentGrp.id, nextDx - curDiv.x, nextDz - curDiv.z);
     } else {

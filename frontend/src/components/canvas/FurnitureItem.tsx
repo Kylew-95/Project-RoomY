@@ -153,7 +153,10 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
         bypass
       );
       const curItem = state.scene.furniture.find((f) => f.id === item.id);
-      const parentGrp = (state.scene.groups || []).find((g) => g.memberIds.includes(item.id));
+      const singleOnly = moveEv.altKey || moveEv.ctrlKey || moveEv.metaKey;
+      const parentGrp = !singleOnly
+        ? (state.scene.groups || []).find((g) => g.memberIds.includes(item.id))
+        : undefined;
       if (parentGrp && curItem) {
         state.moveGroupLive(parentGrp.id, snapped.x - curItem.x, snapped.z - curItem.z);
       } else {

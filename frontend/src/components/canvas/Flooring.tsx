@@ -533,7 +533,10 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         const nextFx = Number(fx.toFixed(3));
         const nextFz = Number(fz.toFixed(3));
         const stateNow = useSceneStore.getState();
-        const parentGrp = (stateNow.scene.groups || []).find((g) => g.memberIds.includes(floor.id));
+        const singleOnly = moveEv.altKey || moveEv.ctrlKey || moveEv.metaKey;
+        const parentGrp = !singleOnly
+          ? (stateNow.scene.groups || []).find((g) => g.memberIds.includes(floor.id))
+          : undefined;
         if (parentGrp && curLive) {
           stateNow.moveGroupLive(
             parentGrp.id,
