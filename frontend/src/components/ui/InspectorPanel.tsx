@@ -1375,8 +1375,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         </p>
       )}
 
-      {/* Live Flooring controls — operates on whichever floor slab is selected */}
-      {activeFloor && (
+      {/* Live Flooring controls — ONLY shown when a floor layer is selected */}
+      {selectedFloor && (
         <CollapsibleSection
           title={`Floor · ${activeFloor.name || "Floor"}`}
           defaultOpen
