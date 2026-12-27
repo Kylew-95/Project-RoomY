@@ -6,6 +6,7 @@ import type { Divider, Opening, Wall } from "@/lib/types";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { resolveAssetUrl } from "@/lib/api";
 import { snapToGrid } from "@/lib/snapping";
+import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
 import { useSceneStore } from "@/store/useSceneStore";
 
 function useOptionalTexture(url: string | null | undefined) {
@@ -861,15 +862,26 @@ function DividerMesh({ divider }: { divider: Divider }) {
 export function Architecture() {
   const walls = useSceneStore((s) => s.scene.walls);
   const dividers = useSceneStore((s) => s.scene.dividers);
+  const flooring = useSceneStore((s) => s.scene.flooring);
+  const floorings = useSceneStore((s) => s.scene.floorings);
+
+  const sortedFloors = useMemo(
+    () => getSortedFloors(flooring, floorings),
+    [flooring, floorings]
+  );
 
   return (
     <group name="architecture">
-      {walls.map((wall) => (
-        <WallMesh key={wall.id} wall={wall} />
-      ))}
-      {dividers.map((divider) => (
-        <DividerMesh key={divider.id} divider={divider} />
-      ))}
+      {walls
+        .filter((wall) => !isHiddenByLevel(wall.y ?? 0, sortedFloors))
+        .map((wall) => (
+          <WallMesh key={wall.id} wall={wall} />
+        ))}
+      {dividers
+        .filter((divider) => !isHiddenByLevel(divider.y ?? 0, sortedFloors))
+        .map((divider) => (
+          <DividerMesh key={divider.id} divider={divider} />
+        ))}
     </group>
   );
 }

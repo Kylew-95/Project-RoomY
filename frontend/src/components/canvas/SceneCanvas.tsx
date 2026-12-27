@@ -9,6 +9,7 @@ import { Architecture } from "./Architecture";
 import { DistanceGuides } from "./DistanceGuides";
 import { Flooring } from "./Flooring";
 import { FurnitureItemMesh } from "./FurnitureItem";
+import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
 import { useSceneStore } from "@/store/useSceneStore";
 
 function CameraController() {
@@ -190,16 +191,10 @@ export function SceneCanvas({
   const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
 
-  const allFloors = React.useMemo(() => {
-    const list = [];
-    if (flooring) list.push(flooring);
-    if (floorings && floorings.length > 0) {
-      for (const f of floorings) {
-        if (!list.some((existing) => existing.id === f.id)) list.push(f);
-      }
-    }
-    return list.sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
-  }, [flooring, floorings]);
+  const allFloors = React.useMemo(
+    () => getSortedFloors(flooring, floorings),
+    [flooring, floorings]
+  );
 
   const activeFloorLabel =
     selectedType === "floor"
@@ -287,9 +282,11 @@ export function SceneCanvas({
         <Architecture />
         <DistanceGuides />
         <group name="furniture-group">
-          {furniture.map((item) => (
-            <FurnitureItemMesh key={item.id} item={item} />
-          ))}
+          {furniture
+            .filter((item) => !isHiddenByLevel(item.y ?? 0, allFloors))
+            .map((item) => (
+              <FurnitureItemMesh key={item.id} item={item} />
+            ))}
         </group>
 
         <NonBlockingContactShadows />
