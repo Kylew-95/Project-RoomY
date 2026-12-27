@@ -36,6 +36,10 @@ export interface Wall {
   height_m: number;
   thickness_m: number;
   color: string;
+  inner_color?: string;
+  outer_color?: string;
+  inner_texture_url?: string | null;
+  outer_texture_url?: string | null;
   openings: Opening[];
 }
 

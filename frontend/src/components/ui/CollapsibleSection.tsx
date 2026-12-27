@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 interface CollapsibleSectionProps {
   title: React.ReactNode;
+  storageKey?: string;
   icon?: React.ReactNode;
   defaultOpen?: boolean;
   badge?: React.ReactNode;
@@ -15,6 +16,7 @@ interface CollapsibleSectionProps {
 
 export function CollapsibleSection({
   title,
+  storageKey,
   icon,
   defaultOpen = true,
   badge,
@@ -22,14 +24,43 @@ export function CollapsibleSection({
   className = "",
   children,
 }: CollapsibleSectionProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const key =
+    storageKey ||
+    (typeof title === "string" ? `roomy_section_${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}` : undefined);
+
+  const [open, setOpen] = useState<boolean>(defaultOpen);
+
+  useEffect(() => {
+    if (!key || typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem(key);
+      if (saved === "0") setOpen(false);
+      else if (saved === "1") setOpen(true);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [key]);
+
+  const toggle = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (key && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(key, next ? "1" : "0");
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return next;
+    });
+  };
 
   return (
     <section className={`rounded-lg border border-white/10 bg-background/40 ${className}`}>
       <div className="flex items-center justify-between gap-2 px-2.5 py-2">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={toggle}
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground/90 transition-colors duration-200 hover:text-[#7ee85a]"
         >

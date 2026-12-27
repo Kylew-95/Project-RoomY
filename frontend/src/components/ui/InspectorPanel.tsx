@@ -485,7 +485,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
 
           <label className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">Wall Color</span>
+            <span className="text-muted-foreground">Edge / Trim Color</span>
             <input
               type="color"
               value={selectedWall.color}
@@ -493,6 +493,77 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               className="h-6 w-10 cursor-pointer rounded border"
             />
           </label>
+
+          {/* Independent Inside / Outside colors & textures */}
+          <div className="space-y-2 rounded-md border border-white/10 bg-background/50 p-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Wall Surfaces
+            </span>
+            {(["inner", "outer"] as const).map((side) => {
+              const label = side === "inner" ? "Inside" : "Outside";
+              const colorKey = side === "inner" ? "inner_color" : "outer_color";
+              const texKey = side === "inner" ? "inner_texture_url" : "outer_texture_url";
+              const currentColor = selectedWall[colorKey] || selectedWall.color;
+              const currentTex = selectedWall[texKey];
+              return (
+                <div key={side} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-foreground/85">{label}</span>
+                    <input
+                      type="color"
+                      value={currentColor}
+                      onChange={(e) => updateWall(selectedWall.id, { [colorKey]: e.target.value })}
+                      className="h-5 w-8 cursor-pointer rounded border"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <label className="flex h-7 flex-1 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 px-2 text-[10px] text-white/80 hover:bg-secondary">
+                      {currentTex ? `Change ${label} Texture` : `Upload ${label} Texture`}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const localUrl = URL.createObjectURL(f);
+                          updateWall(selectedWall.id, { [texKey]: localUrl });
+                          if (!supabase || !user) return;
+                          try {
+                            const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+                            const storagePath = `${user.id}/walls/${Date.now()}_${safeName}`;
+                            const { error: upErr } = await supabase.storage
+                              .from("room-media")
+                              .upload(storagePath, f, { upsert: true, contentType: f.type });
+                            if (upErr) throw upErr;
+                            const { data: signed, error: signErr } = await supabase.storage
+                              .from("room-media")
+                              .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
+                            if (signErr || !signed?.signedUrl) throw signErr || new Error("Signed URL failed");
+                            updateWall(selectedWall.id, { [texKey]: signed.signedUrl });
+                          } catch (err) {
+                            setTexStatus(err instanceof Error ? `Upload failed: ${err.message}` : "Wall texture upload failed.");
+                          }
+                        }}
+                      />
+                    </label>
+                    {currentTex && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title={`Remove ${label} texture`}
+                        className="h-7 w-7 shrink-0 text-destructive"
+                        onClick={() => updateWall(selectedWall.id, { [texKey]: null })}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
           <div className="grid grid-cols-2 gap-1.5">
             <Button
@@ -922,7 +993,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Floor Position
               </span>
-              <span className="text-[9px] text-muted-foreground">Shift/Alt + drag in 3D</span>
+              <span className="text-[9px] text-muted-foreground">Left-click drag in 3D</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <NumInput

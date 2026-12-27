@@ -1,11 +1,49 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import type { Divider, Opening, Wall } from "@/lib/types";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { resolveAssetUrl } from "@/lib/api";
 import { snapToGrid } from "@/lib/snapping";
 import { useSceneStore } from "@/store/useSceneStore";
+
+function useOptionalTexture(url: string | null | undefined) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    if (!url) {
+      setTex(null);
+      return;
+    }
+    const resolved = resolveAssetUrl(url);
+    if (!resolved) {
+      setTex(null);
+      return;
+    }
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    let cancelled = false;
+    loader.load(
+      resolved,
+      (t) => {
+        if (cancelled) return;
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        setTex(t);
+      },
+      undefined,
+      () => {
+        if (!cancelled) setTex(null);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return tex;
+}
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
@@ -224,6 +262,11 @@ function WallMesh({ wall }: { wall: Wall }) {
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === wall.id;
+  const innerTex = useOptionalTexture(wall.inner_texture_url);
+  const outerTex = useOptionalTexture(wall.outer_texture_url);
+  const innerColor = isSelected ? "#d97706" : wall.inner_color || wall.color;
+  const outerColor = isSelected ? "#d97706" : wall.outer_color || wall.color;
+  const edgeColor = isSelected ? "#d97706" : wall.color;
   const dragRef = React.useRef<{
     active: boolean;
     startX: number;
@@ -378,7 +421,7 @@ function WallMesh({ wall }: { wall: Wall }) {
 
   return (
     <group>
-      {/* Seamless corner post caps at both wall endpoints (closes 90° outer corner notches!) */}
+      {/* Seamless corner post caps at both wall endpoints (polygonOffset prevents clipping/z-fighting) */}
       <mesh
         position={[wall.x1, wall.height_m / 2, wall.z1]}
         castShadow
@@ -387,11 +430,13 @@ function WallMesh({ wall }: { wall: Wall }) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <boxGeometry args={[wall.thickness_m, wall.height_m, wall.thickness_m]} />
+        <boxGeometry args={[wall.thickness_m - 0.002, wall.height_m - 0.002, wall.thickness_m - 0.002]} />
         <meshStandardMaterial
-          color={isSelected ? "#d97706" : wall.color}
+          color={edgeColor}
           roughness={0.85}
           metalness={0.02}
+          polygonOffset
+          polygonOffsetFactor={1}
         />
       </mesh>
       <mesh
@@ -402,11 +447,13 @@ function WallMesh({ wall }: { wall: Wall }) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <boxGeometry args={[wall.thickness_m, wall.height_m, wall.thickness_m]} />
+        <boxGeometry args={[wall.thickness_m - 0.002, wall.height_m - 0.002, wall.thickness_m - 0.002]} />
         <meshStandardMaterial
-          color={isSelected ? "#d97706" : wall.color}
+          color={edgeColor}
           roughness={0.85}
           metalness={0.02}
+          polygonOffset
+          polygonOffsetFactor={1}
         />
       </mesh>
 
@@ -456,11 +503,23 @@ function WallMesh({ wall }: { wall: Wall }) {
       {blocks.map((b) => (
         <mesh key={b.key} position={[b.centerX, b.centerY, 0]} castShadow receiveShadow>
           <boxGeometry args={[b.width, b.height, wall.thickness_m]} />
+          <meshStandardMaterial attach="material-0" color={edgeColor} roughness={0.85} metalness={0.02} />
+          <meshStandardMaterial attach="material-1" color={edgeColor} roughness={0.85} metalness={0.02} />
+          <meshStandardMaterial attach="material-2" color={edgeColor} roughness={0.85} metalness={0.02} />
+          <meshStandardMaterial attach="material-3" color={edgeColor} roughness={0.85} metalness={0.02} />
           <meshStandardMaterial
-            color={isSelected ? "#d97706" : wall.color}
+            attach="material-4"
+            color={innerTex && !isSelected ? "#ffffff" : innerColor}
+            map={innerTex || undefined}
             roughness={0.85}
             metalness={0.02}
-            side={THREE.DoubleSide}
+          />
+          <meshStandardMaterial
+            attach="material-5"
+            color={outerTex && !isSelected ? "#ffffff" : outerColor}
+            map={outerTex || undefined}
+            roughness={0.85}
+            metalness={0.02}
           />
         </mesh>
       ))}

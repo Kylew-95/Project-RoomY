@@ -310,10 +310,8 @@ export function Flooring() {
     };
 
     const onCapturePointerDown = (ev: PointerEvent) => {
-      // Intercept right-click (button 2) or Shift/Alt/Ctrl + left-click on the floor mesh
-      const isRightClick = ev.button === 2;
-      const isModLeft = ev.button === 0 && (ev.shiftKey || ev.altKey || ev.ctrlKey);
-      if (!isRightClick && !isModLeft) return;
+      // Left-click drag on the floor moves the floor; left-click on background orbits; right-click pans
+      if (ev.button !== 0) return;
       if (!meshRef.current) return;
 
       const rect = dom.getBoundingClientRect();
