@@ -263,6 +263,7 @@ export function Flooring() {
   const { albedo, normal, roughness } = usePbrTextures(flooring);
 
   const meshRef = useRef<THREE.Mesh>(null);
+  const cornerRefs = useRef<(THREE.Mesh | null)[]>([null, null, null, null]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
     offsetX: 0,
@@ -310,9 +311,9 @@ export function Flooring() {
     };
 
     const onCapturePointerDown = (ev: PointerEvent) => {
-      // Left-click drag on the floor moves the floor; left-click on background orbits; right-click pans
+      // Left-click drag on floor corners resizes (keeping opposite corner anchored);
+      // left-click drag on floor slab moves it; left-click on background orbits; right-click pans
       if (ev.button !== 0) return;
-      if (!meshRef.current) return;
 
       const rect = dom.getBoundingClientRect();
       ndc.set(
@@ -320,17 +321,86 @@ export function Flooring() {
         -((ev.clientY - rect.top) / rect.height) * 2 + 1
       );
       raycaster.setFromCamera(ndc, camera);
+
+      const cur = useSceneStore.getState().scene.flooring;
+      if (!cur) return;
+      const curX = cur.x ?? 0;
+      const curZ = cur.z ?? 0;
+      const curW = cur.width_m ?? 8;
+      const curD = cur.depth_m ?? 8;
+
+      // 1) Check the 4 draggable corner handles first
+      const activeCorners = cornerRefs.current.filter((m): m is THREE.Mesh => m !== null);
+      if (activeCorners.length > 0) {
+        const cornerHits = raycaster.intersectObjects(activeCorners, false);
+        if (cornerHits.length > 0 && projectClientToFloor(ev.clientX, ev.clientY)) {
+          const hitObj = cornerHits[0].object as THREE.Mesh;
+          const cornerIdx = cornerRefs.current.indexOf(hitObj);
+          if (cornerIdx >= 0) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+
+            // Anchor opposite corner in world X/Z so only the dragged side moves
+            const sx = cornerIdx === 0 || cornerIdx === 3 ? -1 : 1; // 0:(-,-), 1:(+,-), 2:(+,+), 3:(-,+)
+            const sz = cornerIdx === 0 || cornerIdx === 1 ? -1 : 1;
+            const anchorX = curX - sx * (curW / 2);
+            const anchorZ = curZ - sz * (curD / 2);
+
+            commitHistory();
+            dragRef.current = { active: true, offsetX: 0, offsetZ: 0 };
+            const orbit = controls as { enabled?: boolean } | null;
+            if (orbit) orbit.enabled = false;
+            setDraggingObject(true);
+            dom.style.cursor = "nwse-resize";
+
+            const onCornerMove = (moveEv: PointerEvent) => {
+              if (!dragRef.current.active) return;
+              if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
+              const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
+              const gridOn = useSceneStore.getState().snapSettings.grid;
+              const rawX = Math.max(-15, Math.min(15, hitPoint.x));
+              const rawZ = Math.max(-15, Math.min(15, hitPoint.z));
+              const cx = gridOn && !bypass ? snapToGrid(rawX) : rawX;
+              const cz = gridOn && !bypass ? snapToGrid(rawZ) : rawZ;
+
+              const nextW = Math.max(0.5, Math.abs(cx - anchorX));
+              const nextD = Math.max(0.5, Math.abs(cz - anchorZ));
+              const dirX = cx >= anchorX ? 1 : -1;
+              const dirZ = cz >= anchorZ ? 1 : -1;
+              updateFlooring({
+                width_m: Number(nextW.toFixed(2)),
+                depth_m: Number(nextD.toFixed(2)),
+                x: Number((anchorX + (dirX * nextW) / 2).toFixed(2)),
+                z: Number((anchorZ + (dirZ * nextD) / 2).toFixed(2)),
+              });
+            };
+
+            const stopCorner = () => {
+              dragRef.current.active = false;
+              if (orbit) orbit.enabled = true;
+              setDraggingObject(false);
+              dom.style.cursor = "auto";
+              window.removeEventListener("pointermove", onCornerMove);
+              window.removeEventListener("pointerup", stopCorner);
+              window.removeEventListener("pointercancel", stopCorner);
+            };
+
+            window.addEventListener("pointermove", onCornerMove);
+            window.addEventListener("pointerup", stopCorner);
+            window.addEventListener("pointercancel", stopCorner);
+            return;
+          }
+        }
+      }
+
+      // 2) Otherwise check floor slab move
+      if (!meshRef.current) return;
       const hits = raycaster.intersectObject(meshRef.current, false);
       if (hits.length === 0) return;
       if (!projectClientToFloor(ev.clientX, ev.clientY)) return;
 
       ev.preventDefault();
       ev.stopImmediatePropagation();
-
-      const cur = useSceneStore.getState().scene.flooring;
-      if (!cur) return;
-      const curX = cur.x ?? 0;
-      const curZ = cur.z ?? 0;
 
       commitHistory();
       dragRef.current = {
@@ -392,23 +462,44 @@ export function Flooring() {
 
   const thickness = Math.max(0.01, flooring.thickness_m ?? 0.04);
 
+  const corners: [number, number][] = [
+    [centerX - width / 2, centerZ - depth / 2],
+    [centerX + width / 2, centerZ - depth / 2],
+    [centerX + width / 2, centerZ + depth / 2],
+    [centerX - width / 2, centerZ + depth / 2],
+  ];
+
   return (
-    <mesh
-      ref={meshRef}
-      name="flooring"
-      position={[centerX, -thickness / 2, centerZ]}
-      receiveShadow
-      castShadow
-    >
-      <boxGeometry args={[width, thickness, depth]} />
-      <meshStandardMaterial
-        map={albedo || undefined}
-        normalMap={normal || undefined}
-        roughnessMap={roughness || undefined}
-        color={flooring.albedo_url ? flooring.base_color : (albedo ? "#ffffff" : flooring.base_color)}
-        roughness={flooring.roughness}
-        metalness={flooring.metalness}
-      />
-    </mesh>
+    <group>
+      <mesh
+        ref={meshRef}
+        name="flooring"
+        position={[centerX, -thickness / 2, centerZ]}
+        receiveShadow
+        castShadow
+      >
+        <boxGeometry args={[width, thickness, depth]} />
+        <meshStandardMaterial
+          map={albedo || undefined}
+          normalMap={normal || undefined}
+          roughnessMap={roughness || undefined}
+          color={flooring.albedo_url ? flooring.base_color : (albedo ? "#ffffff" : flooring.base_color)}
+          roughness={flooring.roughness}
+          metalness={flooring.metalness}
+        />
+      </mesh>
+      {corners.map(([cx, cz], idx) => (
+        <mesh
+          key={`floor-corner-${idx}`}
+          ref={(el) => {
+            cornerRefs.current[idx] = el;
+          }}
+          position={[cx, 0.06, cz]}
+        >
+          <sphereGeometry args={[0.11, 16, 16]} />
+          <meshBasicMaterial color="#7ee85a" />
+        </mesh>
+      ))}
+    </group>
   );
 }

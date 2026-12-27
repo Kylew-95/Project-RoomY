@@ -1,8 +1,8 @@
 import type { FurnitureItem, Wall } from "./types";
 
-export const GRID_SNAP_M = 0.5; // matches visible 0.5 m grid lines in SceneCanvas
-export const OBJECT_SNAP_THRESHOLD_M = 0.28; // 28 cm magnetic flush pull
-export const WALL_SNAP_THRESHOLD_M = 0.35; // 35 cm magnetic flush pull
+export const GRID_SNAP_M = 0.05; // 5 cm fine snap (hits every 0.5 m grid line cleanly)
+export const OBJECT_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic flush pull
+export const WALL_SNAP_THRESHOLD_M = 0.15; // 15 cm magnetic flush pull
 
 export interface SnapSettings {
   grid: boolean;
@@ -60,11 +60,10 @@ export function snapToObjects(
     if (other.id === item.id) continue;
     const otherFp = effectiveFootprint(other);
 
-    // Flush X candidates (left/right edge matching)
+    // Flush X candidates (edge-to-edge only — never pull centers on top of each other)
     const xCandidates = [
       other.x - otherFp.halfX - selfFp.halfX,
       other.x + otherFp.halfX + selfFp.halfX,
-      other.x,
     ];
     for (const cx of xCandidates) {
       const dx = Math.abs(x - cx);
@@ -75,11 +74,10 @@ export function snapToObjects(
       }
     }
 
-    // Flush Z candidates (front/back edge matching)
+    // Flush Z candidates (edge-to-edge only — never pull centers on top of each other)
     const zCandidates = [
       other.z - otherFp.halfZ - selfFp.halfZ,
       other.z + otherFp.halfZ + selfFp.halfZ,
-      other.z,
     ];
     for (const cz of zCandidates) {
       const dz = Math.abs(z - cz);
