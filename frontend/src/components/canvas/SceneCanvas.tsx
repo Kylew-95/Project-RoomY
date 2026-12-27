@@ -129,7 +129,7 @@ export function SceneCanvas({
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
       <Canvas
         shadows
-        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.02, far: 300 }}
+        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.08, far: 300 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -164,7 +164,7 @@ export function SceneCanvas({
           sectionColor="#b5ada0"
           fadeDistance={55}
           fadeStrength={1}
-          position={[0, -0.005, 0]}
+          position={[0, -0.05, 0]}
         />
 
         <Flooring />
