@@ -681,6 +681,157 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
               <meshBasicMaterial color="#7ee85a" />
             </mesh>
           ))}
+          {(floor.cutouts || []).map((cut) => {
+            const cutCorners: [number, number][] = [
+              [-1, -1],
+              [1, -1],
+              [1, 1],
+              [-1, 1],
+            ];
+            return (
+              <group key={`cutout-group-${cut.id}`}>
+                <mesh
+                  position={[centerX + cut.x, elevY + 0.015, centerZ + cut.z]}
+                  rotation={[-Math.PI / 2, 0, 0]}
+                  onPointerDown={(e) => {
+                    if (useSceneStore.getState().orbitMode) return;
+                    if (e.button !== 2) return;
+                    e.stopPropagation();
+                    commitHistory();
+                    const orbit = controls as { enabled?: boolean } | null;
+                    if (orbit) orbit.enabled = false;
+                    setDraggingObject(true);
+                    gl.domElement.style.cursor = "grabbing";
+                    const startHit = new THREE.Vector3();
+                    if (!e.ray.intersectPlane(slabPlane, startHit)) return;
+                    const offX = cut.x - (startHit.x - centerX);
+                    const offZ = cut.z - (startHit.z - centerZ);
+
+                    const onMove = (moveEv: PointerEvent) => {
+                      const rect = gl.domElement.getBoundingClientRect();
+                      ndc.set(
+                        ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+                        -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+                      );
+                      raycaster.setFromCamera(ndc, camera);
+                      if (Math.abs(raycaster.ray.direction.y) < 0.04) return;
+                      if (!raycaster.ray.intersectPlane(slabPlane, hitPoint)) return;
+                      const bypass = moveEv.shiftKey || moveEv.altKey;
+                      const rawX = hitPoint.x - centerX + offX;
+                      const rawZ = hitPoint.z - centerZ + offZ;
+                      const hw = width / 2;
+                      const hd = depth / 2;
+                      const maxX = Math.max(0, hw - cut.width_m / 2 - 0.05);
+                      const maxZ = Math.max(0, hd - cut.depth_m / 2 - 0.05);
+                      const nx = Math.max(-maxX, Math.min(maxX, snapToGrid(rawX, bypass ? 0.01 : 0.05)));
+                      const nz = Math.max(-maxZ, Math.min(maxZ, snapToGrid(rawZ, bypass ? 0.01 : 0.05)));
+                      updateFloorById(floor.id, {
+                        cutouts: (floor.cutouts || []).map((c) =>
+                          c.id === cut.id ? { ...c, x: Number(nx.toFixed(3)), z: Number(nz.toFixed(3)) } : c
+                        ),
+                      });
+                    };
+
+                    const stop = () => {
+                      if (orbit) orbit.enabled = true;
+                      setDraggingObject(false);
+                      gl.domElement.style.cursor = "auto";
+                      window.removeEventListener("pointermove", onMove);
+                      window.removeEventListener("pointerup", stop);
+                      window.removeEventListener("pointercancel", stop);
+                    };
+
+                    window.addEventListener("pointermove", onMove);
+                    window.addEventListener("pointerup", stop);
+                    window.addEventListener("pointercancel", stop);
+                  }}
+                >
+                  <planeGeometry args={[cut.width_m, cut.depth_m]} />
+                  <meshBasicMaterial
+                    color="#7ee85a"
+                    transparent
+                    opacity={0.18}
+                    side={THREE.DoubleSide}
+                    depthWrite={false}
+                  />
+                </mesh>
+                {cutCorners.map(([sx, sz], cIdx) => (
+                  <mesh
+                    key={`cutout-corner-${cut.id}-${cIdx}`}
+                    position={[
+                      centerX + cut.x + sx * (cut.width_m / 2),
+                      elevY + 0.055,
+                      centerZ + cut.z + sz * (cut.depth_m / 2),
+                    ]}
+                    onPointerDown={(e) => {
+                      if (useSceneStore.getState().orbitMode) return;
+                      if (e.button !== 0 && e.button !== 2) return;
+                      e.stopPropagation();
+                      commitHistory();
+                      // Anchor opposite corner in floor-local X/Z so only the dragged side moves
+                      const anchorX = cut.x - sx * (cut.width_m / 2);
+                      const anchorZ = cut.z - sz * (cut.depth_m / 2);
+                      const orbit = controls as { enabled?: boolean } | null;
+                      if (orbit) orbit.enabled = false;
+                      setDraggingObject(true);
+                      gl.domElement.style.cursor = "nwse-resize";
+
+                      const onMove = (moveEv: PointerEvent) => {
+                        const rect = gl.domElement.getBoundingClientRect();
+                        ndc.set(
+                          ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+                          -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+                        );
+                        raycaster.setFromCamera(ndc, camera);
+                        if (Math.abs(raycaster.ray.direction.y) < 0.04) return;
+                        if (!raycaster.ray.intersectPlane(slabPlane, hitPoint)) return;
+                        const bypass = moveEv.shiftKey || moveEv.altKey;
+                        const hw = width / 2 - 0.05;
+                        const hd = depth / 2 - 0.05;
+                        const localX = Math.max(-hw, Math.min(hw, snapToGrid(hitPoint.x - centerX, bypass ? 0.01 : 0.05)));
+                        const localZ = Math.max(-hd, Math.min(hd, snapToGrid(hitPoint.z - centerZ, bypass ? 0.01 : 0.05)));
+                        const nextW = Math.max(0.2, Math.abs(localX - anchorX));
+                        const nextD = Math.max(0.2, Math.abs(localZ - anchorZ));
+                        const dirX = localX >= anchorX ? 1 : -1;
+                        const dirZ = localZ >= anchorZ ? 1 : -1;
+                        const nextCx = anchorX + (dirX * nextW) / 2;
+                        const nextCz = anchorZ + (dirZ * nextD) / 2;
+                        updateFloorById(floor.id, {
+                          cutouts: (floor.cutouts || []).map((c) =>
+                            c.id === cut.id
+                              ? {
+                                  ...c,
+                                  width_m: Number(nextW.toFixed(3)),
+                                  depth_m: Number(nextD.toFixed(3)),
+                                  x: Number(nextCx.toFixed(3)),
+                                  z: Number(nextCz.toFixed(3)),
+                                }
+                              : c
+                          ),
+                        });
+                      };
+
+                      const stop = () => {
+                        if (orbit) orbit.enabled = true;
+                        setDraggingObject(false);
+                        gl.domElement.style.cursor = "auto";
+                        window.removeEventListener("pointermove", onMove);
+                        window.removeEventListener("pointerup", stop);
+                        window.removeEventListener("pointercancel", stop);
+                      };
+
+                      window.addEventListener("pointermove", onMove);
+                      window.addEventListener("pointerup", stop);
+                      window.addEventListener("pointercancel", stop);
+                    }}
+                  >
+                    <sphereGeometry args={[0.085, 14, 14]} />
+                    <meshBasicMaterial color="#7ee85a" />
+                  </mesh>
+                ))}
+              </group>
+            );
+          })}
         </>
       )}
     </group>
