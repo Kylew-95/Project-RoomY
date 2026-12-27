@@ -98,9 +98,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const [linkPlanks, setLinkPlanks] = React.useState(true);
   const [linkFloor, setLinkFloor] = React.useState(true);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const updateFloorById = useSceneStore((s) => s.updateFloorById);
   const setFlooring = useSceneStore((s) => s.setFlooring);
   const addExtraFloor = useSceneStore((s) => s.addExtraFloor);
   const removeExtraFloor = useSceneStore((s) => s.removeExtraFloor);
+  const removeFloorById = useSceneStore((s) => s.removeFloorById);
   const bumpLibraryRevision = useSceneStore((s) => s.bumpLibraryRevision);
   const addGroup = useSceneStore((s) => s.addGroup);
   const renameGroup = useSceneStore((s) => s.renameGroup);
@@ -109,6 +111,25 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const moveGroup = useSceneStore((s) => s.moveGroup);
   const duplicateGroup = useSceneStore((s) => s.duplicateGroup);
   const [expandedGroupId, setExpandedGroupId] = React.useState<string | null>(null);
+
+  const allFloors = React.useMemo(() => {
+    const list = [];
+    if (scene.flooring) list.push(scene.flooring);
+    if (scene.floorings && scene.floorings.length > 0) {
+      for (const f of scene.floorings) {
+        if (!list.some((existing) => existing.id === f.id)) list.push(f);
+      }
+    }
+    return list;
+  }, [scene.flooring, scene.floorings]);
+
+  const selectedFloor =
+    selectedType === "floor" ? allFloors.find((f) => f.id === selectedId) ?? null : null;
+  const activeFloor = selectedFloor ?? scene.flooring ?? allFloors[0] ?? null;
+  const updateActiveFloor = (patch: Partial<NonNullable<typeof activeFloor>>) => {
+    if (!activeFloor) return;
+    updateFloorById(activeFloor.id, patch);
+  };
 
   const selectedFurniture =
     selectedType === "furniture" ? scene.furniture.find((f) => f.id === selectedId) : null;
@@ -287,7 +308,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
       {(scene.walls.length > 0 ||
         scene.dividers.length > 0 ||
         scene.furniture.length > 0 ||
-        scene.flooring !== null) && (
+        allFloors.length > 0) && (
         <CollapsibleSection
           title="Layers"
           defaultOpen
@@ -296,7 +317,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               {scene.walls.length +
                 scene.dividers.length +
                 scene.furniture.length +
-                (scene.flooring ? 1 : 0)}
+                allFloors.length}
             </span>
           }
         >
@@ -406,25 +427,41 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </div>
               );
             })}
-            {scene.flooring && (
-              <div className="flex items-center gap-1.5 rounded border border-white/10 bg-background/50 px-2 py-1 text-[11px]">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
-                  style={{ backgroundColor: scene.flooring.base_color }}
-                />
-                <span className="flex-1 truncate">Floor · {scene.flooring.name}</span>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  title="Delete flooring"
-                  className="h-6 w-6 shrink-0 text-destructive"
-                  onClick={() => setFlooring(null)}
+            {allFloors.map((fl, idx) => {
+              const active = selectedType === "floor" && selectedId === fl.id;
+              return (
+                <div
+                  key={fl.id}
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                      : "border-white/10 bg-background/50 hover:bg-secondary"
+                  }`}
                 >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              </div>
-            )}
+                  <button
+                    type="button"
+                    onClick={() => select(fl.id, "floor")}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
+                      style={{ backgroundColor: fl.base_color || "#b8956a" }}
+                    />
+                    <span className="truncate">{fl.name || `Floor ${idx + 1}`}</span>
+                  </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete floor"
+                    className="h-6 w-6 shrink-0 text-destructive"
+                    onClick={() => removeFloorById(fl.id)}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         </CollapsibleSection>
       )}
@@ -535,13 +572,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Shape</span>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-3 gap-1">
               {(
                 [
                   { id: "box", label: "Box" },
                   { id: "cylinder", label: "Cylinder" },
                   { id: "l_shape", label: "L-Shape" },
-                  { id: "arch_block", label: "Block" },
+                  { id: "arch_block", label: "Arch" },
+                  { id: "stairs", label: "Stairs" },
+                  { id: "column", label: "Column" },
                 ] as const
               ).map((sh) => {
                 const active = (selectedFurniture.shape || "box") === sh.id;
@@ -1305,38 +1344,47 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         </div>
       )}
 
-      {!selectedFurniture && !selectedWall && !selectedDivider && (
+      {!selectedFurniture && !selectedWall && !selectedDivider && !selectedFloor && (
         <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-relaxed text-muted-foreground">
-          Click any wall, divider, or furniture piece in the 3D scene to transform its position, size,
-          rotation, cutouts, or mirroring.
+          Click any floor, wall, divider, or furniture piece in the 3D scene (or in Layers) to edit its
+          position, size, rotation, materials, or cutouts.
         </p>
       )}
 
-      {/* Live Flooring controls */}
-      {scene.flooring && (
+      {/* Live Flooring controls — operates on whichever floor slab is selected */}
+      {activeFloor && (
         <CollapsibleSection
-          title="Flooring"
+          title={`Floor · ${activeFloor.name || "Floor"}`}
           defaultOpen
           headerAction={
             <Button
               size="icon"
               variant="ghost"
               className="h-7 w-7 text-destructive"
-              title="Delete flooring"
-              onClick={() => setFlooring(null)}
+              title="Delete this floor"
+              onClick={() => removeFloorById(activeFloor.id)}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           }
         >
+          <label className="block space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Name</span>
+            <input
+              type="text"
+              value={activeFloor.name}
+              onChange={(e) => updateActiveFloor({ name: e.target.value })}
+              className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
+            />
+          </label>
           <div className="grid grid-cols-3 gap-1">
             {PATTERNS.map((p) => (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => updateFlooring({ pattern: p.id })}
+                onClick={() => updateActiveFloor({ pattern: p.id })}
                 className={`rounded border px-1.5 py-1 text-[10px] ${
-                  scene.flooring?.pattern === p.id
+                  activeFloor.pattern === p.id
                     ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001]"
                     : "border-white/10 hover:bg-secondary"
                 }`}
@@ -1345,7 +1393,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </button>
             ))}
           </div>
-          {/* Floor Position (drag with Shift/Alt in 3D, or adjust precisely here) */}
+          {/* Floor Position */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -1356,43 +1404,42 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             <div className="grid grid-cols-2 gap-2">
               <NumInput
                 label="X (m)"
-                value={scene.flooring.x ?? 0}
+                value={activeFloor.x ?? 0}
                 step={0.1}
-                onChange={(v) => updateFlooring({ x: v })}
+                onChange={(v) => updateActiveFloor({ x: v })}
               />
               <NumInput
                 label="Z (m)"
-                value={scene.flooring.z ?? 0}
+                value={activeFloor.z ?? 0}
                 step={0.1}
-                onChange={(v) => updateFlooring({ z: v })}
+                onChange={(v) => updateActiveFloor({ z: v })}
               />
             </div>
           </div>
 
-          {/* Floor Width [link icon] Floor Length + Thickness */}
+          {/* Floor Width [link icon] Floor Length + Thickness + Height */}
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Floor Size
+              Floor Size &amp; Height
             </span>
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
               <NumInput
                 label="Width (m)"
-                value={scene.flooring.width_m ?? 8}
+                value={activeFloor.width_m ?? 8}
                 step={0.1}
                 min={0.5}
                 onChange={(v) => {
                   const nextW = Math.max(0.5, v);
-                  const cur = scene.flooring!;
-                  const curW = cur.width_m ?? 8;
-                  const curD = cur.depth_m ?? 8;
+                  const curW = activeFloor.width_m ?? 8;
+                  const curD = activeFloor.depth_m ?? 8;
                   if (linkFloor && curW > 0) {
                     const ratio = curD / curW;
-                    updateFlooring({
+                    updateActiveFloor({
                       width_m: nextW,
                       depth_m: Math.max(0.5, Number((nextW * ratio).toFixed(2))),
                     });
                   } else {
-                    updateFlooring({ width_m: nextW });
+                    updateActiveFloor({ width_m: nextW });
                   }
                 }}
               />
@@ -1411,22 +1458,21 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </button>
               <NumInput
                 label="Length (m)"
-                value={scene.flooring.depth_m ?? 8}
+                value={activeFloor.depth_m ?? 8}
                 step={0.1}
                 min={0.5}
                 onChange={(v) => {
                   const nextD = Math.max(0.5, v);
-                  const cur = scene.flooring!;
-                  const curW = cur.width_m ?? 8;
-                  const curD = cur.depth_m ?? 8;
+                  const curW = activeFloor.width_m ?? 8;
+                  const curD = activeFloor.depth_m ?? 8;
                   if (linkFloor && curD > 0) {
                     const ratio = curW / curD;
-                    updateFlooring({
+                    updateActiveFloor({
                       depth_m: nextD,
                       width_m: Math.max(0.5, Number((nextD * ratio).toFixed(2))),
                     });
                   } else {
-                    updateFlooring({ depth_m: nextD });
+                    updateActiveFloor({ depth_m: nextD });
                   }
                 }}
               />
@@ -1434,64 +1480,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             <div className="grid grid-cols-2 gap-2">
               <NumInput
                 label="Thickness (m)"
-                value={scene.flooring.thickness_m ?? 0.04}
+                value={activeFloor.thickness_m ?? 0.04}
                 step={0.01}
                 min={0.01}
                 max={0.5}
-                onChange={(v) => updateFlooring({ thickness_m: Math.max(0.01, v) })}
+                onChange={(v) => updateActiveFloor({ thickness_m: Math.max(0.01, v) })}
               />
               <NumInput
-                label="Elevation Y (m)"
-                value={scene.flooring.y ?? 0}
+                label="Height / Elevation (m)"
+                value={activeFloor.y ?? 0}
                 step={0.1}
-                onChange={(v) => updateFlooring({ y: v })}
+                onChange={(v) => updateActiveFloor({ y: v })}
               />
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 w-full text-[11px]"
-              onClick={() => {
-                const existing = scene.floorings || [];
-                const nextLevel = existing.length + 2;
-                addExtraFloor({
-                  ...scene.flooring!,
-                  id: `floor-lvl-${Date.now()}`,
-                  name: `Level ${nextLevel}`,
-                  y: Number((((existing.length + 1) * 2.8)).toFixed(2)),
-                  albedo_url: null,
-                  normal_url: null,
-                  roughness_url: null,
-                });
-              }}
-            >
-              + Add Floor Level
-            </Button>
-            {(scene.floorings || []).length > 0 && (
-              <div className="space-y-1 pt-1">
-                {(scene.floorings || []).map((ef) => (
-                  <div
-                    key={ef.id}
-                    className="flex items-center justify-between rounded border border-white/10 bg-background/50 px-2 py-1 text-[10px]"
-                  >
-                    <span className="truncate">
-                      {ef.name} · y={(ef.y ?? 2.8).toFixed(1)} m
-                    </span>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-5 w-5 text-destructive"
-                      title="Delete floor level"
-                      onClick={() => removeExtraFloor(ef.id)}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
           <Button
             size="sm"
@@ -1512,17 +1513,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 }
                 const wallW = maxX - minX;
                 const wallD = maxZ - minZ;
-                updateFlooring({
+                updateActiveFloor({
                   x: Number(((minX + maxX) / 2).toFixed(3)),
                   z: Number(((minZ + maxZ) / 2).toFixed(3)),
-                  width_m: wallW > 0.5 ? Number(wallW.toFixed(3)) : scene.flooring?.width_m,
-                  depth_m: wallD > 0.5 ? Number(wallD.toFixed(3)) : scene.flooring?.depth_m,
+                  width_m: wallW > 0.5 ? Number(wallW.toFixed(3)) : activeFloor.width_m,
+                  depth_m: wallD > 0.5 ? Number(wallD.toFixed(3)) : activeFloor.depth_m,
                 });
               } else {
-                // No walls yet — keep current size and snap center to grid lines
-                updateFlooring({
-                  x: Math.round((scene.flooring?.x ?? 0) / 0.5) * 0.5,
-                  z: Math.round((scene.flooring?.z ?? 0) / 0.5) * 0.5,
+                updateActiveFloor({
+                  x: Math.round((activeFloor.x ?? 0) / 0.5) * 0.5,
+                  z: Math.round((activeFloor.z ?? 0) / 0.5) * 0.5,
                 });
               }
             }}
@@ -1532,14 +1532,14 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           <label className="block space-y-1">
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <span>Rotation</span>
-              <span>{scene.flooring.rotation_deg}°</span>
+              <span>{activeFloor.rotation_deg}°</span>
             </div>
             <input
               type="range"
               min={0}
               max={360}
-              value={scene.flooring.rotation_deg}
-              onChange={(e) => updateFlooring({ rotation_deg: Number(e.target.value) })}
+              value={activeFloor.rotation_deg}
+              onChange={(e) => updateActiveFloor({ rotation_deg: Number(e.target.value) })}
               className="w-full accent-[#7ee85a]"
             />
           </label>
@@ -1550,7 +1550,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 size="sm"
                 variant="outline"
                 className="h-6 px-1 text-[10px]"
-                onClick={() => updateFlooring({ rotation_deg: deg })}
+                onClick={() => updateActiveFloor({ rotation_deg: deg })}
               >
                 {deg}°
               </Button>
@@ -1564,20 +1564,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
               <NumInput
                 label="Width (m)"
-                value={scene.flooring.plank_width_m}
+                value={activeFloor.plank_width_m}
                 step={0.02}
                 min={0.05}
                 onChange={(v) => {
                   const nextW = Math.max(0.05, v);
-                  const cur = scene.flooring!;
-                  if (linkPlanks && cur.plank_width_m > 0) {
-                    const ratio = cur.plank_length_m / cur.plank_width_m;
-                    updateFlooring({
+                  if (linkPlanks && activeFloor.plank_width_m > 0) {
+                    const ratio = activeFloor.plank_length_m / activeFloor.plank_width_m;
+                    updateActiveFloor({
                       plank_width_m: nextW,
                       plank_length_m: Math.max(0.1, Number((nextW * ratio).toFixed(3))),
                     });
                   } else {
-                    updateFlooring({ plank_width_m: nextW });
+                    updateActiveFloor({ plank_width_m: nextW });
                   }
                 }}
               />
@@ -1596,20 +1595,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </button>
               <NumInput
                 label="Length (m)"
-                value={scene.flooring.plank_length_m}
+                value={activeFloor.plank_length_m}
                 step={0.05}
                 min={0.1}
                 onChange={(v) => {
                   const nextL = Math.max(0.1, v);
-                  const cur = scene.flooring!;
-                  if (linkPlanks && cur.plank_length_m > 0) {
-                    const ratio = cur.plank_width_m / cur.plank_length_m;
-                    updateFlooring({
+                  if (linkPlanks && activeFloor.plank_length_m > 0) {
+                    const ratio = activeFloor.plank_width_m / activeFloor.plank_length_m;
+                    updateActiveFloor({
                       plank_length_m: nextL,
                       plank_width_m: Math.max(0.05, Number((nextL * ratio).toFixed(3))),
                     });
                   } else {
-                    updateFlooring({ plank_length_m: nextL });
+                    updateActiveFloor({ plank_length_m: nextL });
                   }
                 }}
               />
@@ -1635,9 +1633,9 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   key={tone.label}
                   type="button"
                   title={tone.label}
-                  onClick={() => updateFlooring({ base_color: tone.color })}
+                  onClick={() => updateActiveFloor({ base_color: tone.color })}
                   className={`relative h-6 w-6 rounded-full border transition ${
-                    scene.flooring?.base_color.toLowerCase() === tone.color
+                    activeFloor.base_color.toLowerCase() === tone.color
                       ? "scale-110 border-[#7ee85a] ring-1 ring-[#7ee85a]"
                       : "border-white/25"
                   }`}
@@ -1652,15 +1650,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
 
           {/* Active texture preview label above upload control */}
-          {scene.flooring.albedo_url && (
+          {activeFloor.albedo_url && (
             <div className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-[11px]">
               <img
-                src={scene.flooring.albedo_url}
-                alt={scene.flooring.name}
+                src={activeFloor.albedo_url}
+                alt={activeFloor.name}
                 className="h-6 w-6 shrink-0 rounded border border-white/20 object-cover"
               />
               <span className="min-w-0 flex-1 truncate text-foreground/90">
-                {scene.flooring.name}
+                {activeFloor.name}
               </span>
             </div>
           )}
@@ -1676,9 +1674,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (!f) return;
-                  // Show immediately in viewport at true original colors (Default tint)
                   const localUrl = URL.createObjectURL(f);
-                  updateFlooring({ albedo_url: localUrl, name: f.name, base_color: "#ffffff" });
+                  updateActiveFloor({ albedo_url: localUrl, name: f.name, base_color: "#ffffff" });
 
                   if (!supabase || !user) {
                     setTexStatus("Previewing locally (sign in to save permanently).");
@@ -1704,16 +1701,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     const { error: matErr } = await supabase.from("flooring_materials").insert({
                       user_id: user.id,
                       name: f.name.replace(/\.[^.]+$/, ""),
-                      pattern: scene.flooring?.pattern || "straight",
+                      pattern: activeFloor.pattern || "straight",
                       base_color: "#ffffff",
-                      grout_color: scene.flooring?.grout_color || "#5b554c",
-                      plank_width_m: scene.flooring?.plank_width_m || 0.18,
-                      plank_length_m: scene.flooring?.plank_length_m || 1.2,
+                      grout_color: activeFloor.grout_color || "#5b554c",
+                      plank_width_m: activeFloor.plank_width_m || 0.18,
+                      plank_length_m: activeFloor.plank_length_m || 1.2,
                       albedo_url: persistentUrl,
                     });
                     if (matErr) throw matErr;
 
-                    updateFlooring({ albedo_url: persistentUrl, name: f.name, base_color: "#ffffff" });
+                    updateActiveFloor({ albedo_url: persistentUrl, name: f.name, base_color: "#ffffff" });
                     bumpLibraryRevision();
                     setTexStatus("Saved to Materials library ✓");
                   } catch (err) {
@@ -1724,19 +1721,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 }}
               />
             </label>
-            {scene.flooring.albedo_url && (
+            {activeFloor.albedo_url && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 title="Remove custom texture"
                 onClick={() => {
-                  const curBase = scene.flooring?.base_color?.toLowerCase();
-                  updateFlooring({
+                  const curBase = activeFloor.base_color?.toLowerCase();
+                  updateActiveFloor({
                     albedo_url: null,
                     normal_url: null,
                     roughness_url: null,
-                    base_color: !curBase || curBase === "#ffffff" ? "#b8956a" : scene.flooring?.base_color,
+                    base_color: !curBase || curBase === "#ffffff" ? "#b8956a" : activeFloor.base_color,
                   });
                   setTexStatus("Custom texture removed.");
                 }}
@@ -1762,8 +1759,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <span className="text-muted-foreground">Base</span>
               <input
                 type="color"
-                value={scene.flooring.base_color}
-                onChange={(e) => updateFlooring({ base_color: e.target.value })}
+                value={activeFloor.base_color}
+                onChange={(e) => updateActiveFloor({ base_color: e.target.value })}
                 className="h-6 w-8 cursor-pointer rounded border"
               />
             </label>
@@ -1771,8 +1768,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <span className="text-muted-foreground">Grout</span>
               <input
                 type="color"
-                value={scene.flooring.grout_color}
-                onChange={(e) => updateFlooring({ grout_color: e.target.value })}
+                value={activeFloor.grout_color}
+                onChange={(e) => updateActiveFloor({ grout_color: e.target.value })}
                 className="h-6 w-8 cursor-pointer rounded border"
               />
             </label>

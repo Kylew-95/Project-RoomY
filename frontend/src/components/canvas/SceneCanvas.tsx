@@ -44,9 +44,11 @@ function SceneExporterHandle({
 
         const targets: THREE.Object3D[] = [];
         const arch = scene.getObjectByName("architecture");
+        const floorGroup = scene.getObjectByName("flooring-group");
         const floor = scene.getObjectByName("flooring");
         const furn = scene.getObjectByName("furniture-group");
-        if (floor) targets.push(floor);
+        if (floorGroup) targets.push(floorGroup);
+        else if (floor) targets.push(floor);
         if (arch) targets.push(arch);
         if (furn) targets.push(furn);
 
@@ -127,7 +129,7 @@ export function SceneCanvas({
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
       <Canvas
         shadows
-        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.05, far: 200 }}
+        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.05, far: 300 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -153,14 +155,14 @@ export function SceneCanvas({
         <SceneExporterHandle onRegisterExport={onRegisterExport} />
 
         <Grid
-          args={[24, 24]}
+          args={[60, 60]}
           cellSize={0.5}
           cellThickness={0.6}
           cellColor="#d6d0c4"
           sectionSize={1}
           sectionThickness={1.1}
           sectionColor="#b5ada0"
-          fadeDistance={24}
+          fadeDistance={55}
           fadeStrength={1}
           position={[0, -0.005, 0]}
         />
@@ -181,8 +183,8 @@ export function SceneCanvas({
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
-          minDistance={1.5}
-          maxDistance={30}
+          minDistance={0.35}
+          maxDistance={80}
           minPolarAngle={0.05}
           maxPolarAngle={Math.PI - 0.05}
         />

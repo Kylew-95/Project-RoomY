@@ -60,7 +60,7 @@ export interface Divider {
   label: string;
 }
 
-export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block";
+export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block" | "stairs" | "column";
 
 export interface FurnitureItem {
   id: string;

@@ -43,7 +43,10 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const addFurniture = useSceneStore((s) => s.addFurniture);
   const setFlooring = useSceneStore((s) => s.setFlooring);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const addExtraFloor = useSceneStore((s) => s.addExtraFloor);
+  const select = useSceneStore((s) => s.select);
   const currentFlooring = useSceneStore((s) => s.scene.flooring);
+  const extraFloors = useSceneStore((s) => s.scene.floorings);
   const setScaleMode = useSceneStore((s) => s.setScaleMode);
   const libraryRevision = useSceneStore((s) => s.libraryRevision);
 
@@ -447,11 +450,13 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              setFlooring({
-                id: `floor-${Date.now()}`,
-                name: "Natural Oak",
-                pattern: "herringbone",
+            onClick={() => {
+              const id = `floor-${Date.now()}`;
+              const existingCount = (currentFlooring ? 1 : 0) + (extraFloors?.length || 0);
+              const newSlab = {
+                id,
+                name: existingCount === 0 ? "Floor 1" : `Floor ${existingCount + 1}`,
+                pattern: "herringbone" as FlooringPattern,
                 rotation_deg: 0,
                 plank_width_m: 0.16,
                 plank_length_m: 0.9,
@@ -460,13 +465,20 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                 base_color: "#b8956a",
                 roughness: 0.65,
                 metalness: 0.0,
-                width_m: 8,
-                depth_m: 8,
+                width_m: 6,
+                depth_m: 6,
                 thickness_m: 0.04,
-                x: 0,
+                x: existingCount * 1.2,
+                y: 0,
                 z: 0,
-              })
-            }
+              };
+              if (!currentFlooring) {
+                setFlooring(newSlab);
+                select(id, "floor");
+              } else {
+                addExtraFloor(newSlab);
+              }
+            }}
             className="h-8 gap-1 px-1.5 text-[11px]"
           >
             <Plus className="h-3 w-3" /> Floor
@@ -477,6 +489,48 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           <Button variant="outline" size="sm" onClick={handleQuickAddFurniture} className="h-8 gap-1 px-1.5 text-[11px]">
             <Plus className="h-3 w-3" /> Block
           </Button>
+        </div>
+      </CollapsibleSection>
+
+      <CollapsibleSection title="Stock Assets" icon={<Box className="h-3.5 w-3.5" />} defaultOpen>
+        <div className="grid grid-cols-2 gap-1.5">
+          {[
+            { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266" },
+            { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7" },
+            { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7" },
+            { name: "Island / Counter", shape: "box" as const, w: 2.0, d: 0.9, h: 0.9, color: "#6d7678" },
+            { name: "Round Table", shape: "cylinder" as const, w: 1.1, d: 1.1, h: 0.75, color: "#8c6d4e" },
+            { name: "L-Sofa", shape: "l_shape" as const, w: 2.4, d: 1.6, h: 0.8, color: "#5e6a6e" },
+          ].map((preset) => (
+            <Button
+              key={preset.name}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 justify-start gap-1.5 px-2 text-[10px]"
+              onClick={() =>
+                addFurniture({
+                  id: `${preset.shape}-${Date.now()}`,
+                  name: preset.name,
+                  shape: preset.shape,
+                  width_m: preset.w,
+                  depth_m: preset.d,
+                  height_m: preset.h,
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                  rotation_y_deg: 0,
+                  flip_h: false,
+                  flip_v: false,
+                  color: preset.color,
+                  category: "stock",
+                })
+              }
+            >
+              <Plus className="h-3 w-3 shrink-0 text-[#7ee85a]" />
+              <span className="truncate">{preset.name}</span>
+            </Button>
+          ))}
         </div>
       </CollapsibleSection>
 

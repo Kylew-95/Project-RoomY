@@ -214,15 +214,86 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               </mesh>
             </group>
           ) : item.shape === "arch_block" ? (
-            <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
-              <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />
-              <meshStandardMaterial
-                color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
-                roughness={0.55}
-                metalness={0.05}
-                side={THREE.DoubleSide}
-              />
-            </mesh>
+            <group>
+              <mesh position={[0, (item.height_m * 0.65) / 2, 0]} castShadow receiveShadow>
+                <boxGeometry args={[item.width_m, item.height_m * 0.65, item.depth_m]} />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.55}
+                  metalness={0.05}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
+              <mesh
+                position={[0, item.height_m * 0.65, 0]}
+                rotation={[Math.PI / 2, 0, 0]}
+                scale={[1, 1, (item.height_m * 0.35) / Math.max(0.01, item.width_m / 2)]}
+                castShadow
+                receiveShadow
+              >
+                <cylinderGeometry args={[item.width_m / 2, item.width_m / 2, item.depth_m, 24, 1, false, 0, Math.PI]} />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.55}
+                  metalness={0.05}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
+            </group>
+          ) : item.shape === "stairs" ? (
+            <group>
+              {Array.from({ length: 10 }).map((_, idx) => {
+                const steps = 10;
+                const stepH = item.height_m / steps;
+                const stepD = item.depth_m / steps;
+                const h = stepH * (idx + 1);
+                const z = -item.depth_m / 2 + stepD * (idx + 0.5);
+                return (
+                  <mesh key={idx} position={[0, h / 2, z]} castShadow receiveShadow>
+                    <boxGeometry args={[item.width_m, h, stepD]} />
+                    <meshStandardMaterial
+                      color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                      roughness={0.6}
+                      metalness={0.05}
+                    />
+                  </mesh>
+                );
+              })}
+            </group>
+          ) : item.shape === "column" ? (
+            <group>
+              <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
+                <boxGeometry args={[item.width_m, 0.12, item.depth_m]} />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.5}
+                  metalness={0.05}
+                />
+              </mesh>
+              <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
+                <cylinderGeometry
+                  args={[
+                    Math.min(item.width_m, item.depth_m) * 0.42,
+                    Math.min(item.width_m, item.depth_m) * 0.42,
+                    Math.max(0.1, item.height_m - 0.24),
+                    28,
+                  ]}
+                />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.5}
+                  metalness={0.05}
+                />
+              </mesh>
+              <mesh position={[0, item.height_m - 0.06, 0]} castShadow receiveShadow>
+                <boxGeometry args={[item.width_m, 0.12, item.depth_m]} />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.5}
+                  metalness={0.05}
+                />
+              </mesh>
+            </group>
           ) : (
             <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
               <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />

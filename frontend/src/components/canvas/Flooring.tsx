@@ -254,14 +254,17 @@ function usePbrTextures(flooring: FlooringConfig | null) {
   };
 }
 
-export function Flooring() {
+function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const { gl, camera, controls } = useThree();
-  const flooring = useSceneStore((s) => s.scene.flooring);
-  const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const selectedId = useSceneStore((s) => s.selectedId);
+  const selectedType = useSceneStore((s) => s.selectedType);
+  const updateFloorById = useSceneStore((s) => s.updateFloorById);
   const select = useSceneStore((s) => s.select);
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
-  const { albedo, normal, roughness } = usePbrTextures(flooring);
+  const { albedo, normal, roughness } = usePbrTextures(floor);
+
+  const isSelected = selectedType === "floor" && selectedId === floor.id;
 
   const meshRef = useRef<THREE.Mesh>(null);
   const cornerRefs = useRef<(THREE.Mesh | null)[]>([null, null, null, null]);
@@ -274,18 +277,23 @@ export function Flooring() {
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const ndc = useMemo(() => new THREE.Vector2(), []);
 
-  // Floor is an independent object — never auto-shrink/reposition when walls are added or removed.
-  // Use the "Snap Floor to Walls" button in Inspector when you want to fit it to walls.
-  const width = flooring?.width_m ?? 8;
-  const depth = flooring?.depth_m ?? 8;
-  const centerX = flooring?.x ?? 0;
-  const centerZ = flooring?.z ?? 0;
+  const width = floor.width_m ?? 8;
+  const depth = floor.depth_m ?? 8;
+  const centerX = floor.x ?? 0;
+  const centerZ = floor.z ?? 0;
+  const elevY = floor.y ?? 0;
+  const thickness = Math.max(0.01, floor.thickness_m ?? 0.04);
+
+  // Use a horizontal drag plane matching THIS slab's elevation Y
+  const slabPlane = useMemo(
+    () => new THREE.Plane(new THREE.Vector3(0, 1, 0), -elevY),
+    [elevY]
+  );
 
   useEffect(() => {
-    if (!flooring) return;
-    const repeatX = width / Math.max(0.25, flooring.plank_length_m);
-    const repeatY = depth / Math.max(0.25, flooring.plank_width_m * 4);
-    const rotRad = (flooring.rotation_deg * Math.PI) / 180;
+    const repeatX = width / Math.max(0.25, floor.plank_length_m);
+    const repeatY = depth / Math.max(0.25, floor.plank_width_m * 4);
+    const rotRad = (floor.rotation_deg * Math.PI) / 180;
     [albedo, normal, roughness].forEach((tex) => {
       if (!tex) return;
       tex.repeat.set(repeatX, repeatY);
@@ -293,14 +301,13 @@ export function Flooring() {
       tex.center.set(0.5, 0.5);
       tex.needsUpdate = true;
     });
-  }, [albedo, normal, roughness, width, depth, flooring]);
+  }, [albedo, normal, roughness, width, depth, floor.plank_length_m, floor.plank_width_m, floor.rotation_deg]);
 
-  // Capture-phase listener guarantees right-click on the floor intercepts BEFORE OrbitControls pan!
+  // Capture-phase listener guarantees right-click drag / corner resize intercepts BEFORE OrbitControls pan!
   useEffect(() => {
     const dom = gl.domElement;
-    if (!flooring) return;
 
-    const projectClientToFloor = (clientX: number, clientY: number) => {
+    const projectClientToSlab = (clientX: number, clientY: number) => {
       const rect = dom.getBoundingClientRect();
       ndc.set(
         ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -308,13 +315,16 @@ export function Flooring() {
       );
       raycaster.setFromCamera(ndc, camera);
       if (Math.abs(raycaster.ray.direction.y) < 0.04) return false;
-      return raycaster.ray.intersectPlane(FLOOR_PLANE, hitPoint) !== null;
+      return raycaster.ray.intersectPlane(slabPlane, hitPoint) !== null;
+    };
+
+    const getCurrentSlab = (): FlooringConfig | null => {
+      const s = useSceneStore.getState().scene;
+      if (s.flooring?.id === floor.id) return s.flooring;
+      return (s.floorings || []).find((f) => f.id === floor.id) ?? null;
     };
 
     const onCapturePointerDown = (ev: PointerEvent) => {
-      // Left-click drag on floor corner spheres resizes;
-      // right-click drag (button 2) on floor slab moves it;
-      // left-click drag anywhere on the floor orbits the camera (and quick click deselects!)
       if (ev.button !== 0 && ev.button !== 2) return;
 
       const rect = dom.getBoundingClientRect();
@@ -324,26 +334,25 @@ export function Flooring() {
       );
       raycaster.setFromCamera(ndc, camera);
 
-      const cur = useSceneStore.getState().scene.flooring;
+      const cur = getCurrentSlab();
       if (!cur) return;
       const curX = cur.x ?? 0;
       const curZ = cur.z ?? 0;
       const curW = cur.width_m ?? 8;
       const curD = cur.depth_m ?? 8;
 
-      // 1) Check the 4 draggable corner handles first (left or right click)
+      // 1) Check the 4 draggable corner handles first (only mounted when selected)
       const activeCorners = cornerRefs.current.filter((m): m is THREE.Mesh => m !== null);
       if (activeCorners.length > 0) {
         const cornerHits = raycaster.intersectObjects(activeCorners, false);
-        if (cornerHits.length > 0 && projectClientToFloor(ev.clientX, ev.clientY)) {
+        if (cornerHits.length > 0 && projectClientToSlab(ev.clientX, ev.clientY)) {
           const hitObj = cornerHits[0].object as THREE.Mesh;
           const cornerIdx = cornerRefs.current.indexOf(hitObj);
           if (cornerIdx >= 0) {
             ev.preventDefault();
             ev.stopImmediatePropagation();
 
-            // Anchor opposite corner in world X/Z so only the dragged side moves
-            const sx = cornerIdx === 0 || cornerIdx === 3 ? -1 : 1; // 0:(-,-), 1:(+,-), 2:(+,+), 3:(-,+)
+            const sx = cornerIdx === 0 || cornerIdx === 3 ? -1 : 1;
             const sz = cornerIdx === 0 || cornerIdx === 1 ? -1 : 1;
             const anchorX = curX - sx * (curW / 2);
             const anchorZ = curZ - sz * (curD / 2);
@@ -357,16 +366,15 @@ export function Flooring() {
 
             const onCornerMove = (moveEv: PointerEvent) => {
               if (!dragRef.current.active) return;
-              if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
+              if (!projectClientToSlab(moveEv.clientX, moveEv.clientY)) return;
               const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
               const { grid: gridOn, walls: wallsOn } = useSceneStore.getState().snapSettings;
               const sceneWalls = useSceneStore.getState().scene.walls;
-              const rawX = Math.max(-15, Math.min(15, hitPoint.x));
-              const rawZ = Math.max(-15, Math.min(15, hitPoint.z));
+              const rawX = Math.max(-25, Math.min(25, hitPoint.x));
+              const rawZ = Math.max(-25, Math.min(25, hitPoint.z));
               let cx = gridOn && !bypass ? snapToGrid(rawX) : rawX;
               let cz = gridOn && !bypass ? snapToGrid(rawZ) : rawZ;
 
-              // Magnetically snap floor corner to nearest wall outer/inner edge (0.18 m)
               if (wallsOn && !bypass && sceneWalls.length > 0) {
                 const WALL_EDGE_SNAP = 0.18;
                 let bestDx = WALL_EDGE_SNAP;
@@ -394,7 +402,7 @@ export function Flooring() {
               const nextD = Math.max(0.5, Math.abs(cz - anchorZ));
               const dirX = cx >= anchorX ? 1 : -1;
               const dirZ = cz >= anchorZ ? 1 : -1;
-              updateFlooring({
+              updateFloorById(floor.id, {
                 width_m: Number(nextW.toFixed(3)),
                 depth_m: Number(nextD.toFixed(3)),
                 x: Number((anchorX + (dirX * nextW) / 2).toFixed(3)),
@@ -420,16 +428,17 @@ export function Flooring() {
         }
       }
 
-      // 2) Only RIGHT-CLICK (button 2) drags the floor slab itself — left-click orbits the camera
+      // 2) Only RIGHT-CLICK (button 2) drags the floor slab itself — left-click selects/orbits
       if (ev.button !== 2) return;
       if (!meshRef.current) return;
       const hits = raycaster.intersectObject(meshRef.current, false);
       if (hits.length === 0) return;
-      if (!projectClientToFloor(ev.clientX, ev.clientY)) return;
+      if (!projectClientToSlab(ev.clientX, ev.clientY)) return;
 
       ev.preventDefault();
       ev.stopImmediatePropagation();
 
+      select(floor.id, "floor");
       commitHistory();
       dragRef.current = {
         active: true,
@@ -444,16 +453,15 @@ export function Flooring() {
 
       const onMove = (moveEv: PointerEvent) => {
         if (!dragRef.current.active) return;
-        if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
-        const nx = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
-        const nz = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
+        if (!projectClientToSlab(moveEv.clientX, moveEv.clientY)) return;
+        const nx = Math.max(-25, Math.min(25, hitPoint.x + dragRef.current.offsetX));
+        const nz = Math.max(-25, Math.min(25, hitPoint.z + dragRef.current.offsetZ));
         const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
         const { grid: gridOn, walls: wallsOn } = useSceneStore.getState().snapSettings;
         const sceneWalls = useSceneStore.getState().scene.walls;
         let fx = gridOn && !bypass ? snapToGrid(nx) : nx;
         let fz = gridOn && !bypass ? snapToGrid(nz) : nz;
 
-        // Magnetically snap floor slab edges flush to wall outer/inner edges (0.18 m)
         if (wallsOn && !bypass && sceneWalls.length > 0) {
           const WALL_EDGE_SNAP = 0.18;
           const hw = curW / 2;
@@ -489,7 +497,7 @@ export function Flooring() {
           }
         }
 
-        updateFlooring({
+        updateFloorById(floor.id, {
           x: Number(fx.toFixed(3)),
           z: Number(fz.toFixed(3)),
         });
@@ -523,14 +531,7 @@ export function Flooring() {
       dom.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
       dom.removeEventListener("mousedown", onCaptureMouseDown, { capture: true });
     };
-  }, [gl, camera, controls, flooring !== null, commitHistory, setDraggingObject, updateFlooring, hitPoint, raycaster, ndc]);
-
-  // Blank canvas has no flooring until configured
-  if (!flooring) return null;
-
-  const thickness = Math.max(0.01, flooring.thickness_m ?? 0.04);
-  const elevY = flooring.y ?? 0;
-  const extraFloors = useSceneStore.getState().scene.floorings || [];
+  }, [gl, camera, controls, floor.id, slabPlane, commitHistory, setDraggingObject, select, updateFloorById, hitPoint, raycaster, ndc]);
 
   const corners: [number, number][] = [
     [centerX - width / 2, centerZ - depth / 2],
@@ -539,59 +540,96 @@ export function Flooring() {
     [centerX - width / 2, centerZ + depth / 2],
   ];
 
+  const boxGeo = useMemo(
+    () => new THREE.BoxGeometry(width, thickness, depth),
+    [width, thickness, depth]
+  );
+  const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
+
+  useEffect(() => {
+    return () => {
+      boxGeo.dispose();
+      edgesGeo.dispose();
+    };
+  }, [boxGeo, edgesGeo]);
+
   return (
     <group>
       <mesh
         ref={meshRef}
-        name="flooring"
+        name={`flooring-${floor.id}`}
+        geometry={boxGeo}
         position={[centerX, elevY - thickness / 2, centerZ]}
         receiveShadow
         castShadow
         onClick={(e) => {
           e.stopPropagation();
-          if (e.delta <= 4) select(null);
+          if (e.delta <= 4) {
+            select(isSelected ? null : floor.id, isSelected ? null : "floor");
+          }
         }}
       >
-        <boxGeometry args={[width, thickness, depth]} />
         <meshStandardMaterial
+          key={floor.albedo_url || floor.pattern}
           map={albedo || undefined}
           normalMap={normal || undefined}
           roughnessMap={roughness || undefined}
-          color={flooring.albedo_url ? flooring.base_color : (albedo ? "#ffffff" : flooring.base_color)}
-          roughness={flooring.roughness}
-          metalness={flooring.metalness}
+          color={floor.albedo_url ? floor.base_color : (albedo ? "#ffffff" : floor.base_color)}
+          roughness={floor.roughness ?? 0.65}
+          metalness={floor.metalness ?? 0.0}
         />
       </mesh>
-      {corners.map(([cx, cz], idx) => (
-        <mesh
-          key={`floor-corner-${idx}`}
-          ref={(el) => {
-            cornerRefs.current[idx] = el;
-          }}
-          position={[cx, elevY + 0.06, cz]}
-        >
-          <sphereGeometry args={[0.11, 16, 16]} />
-          <meshBasicMaterial color="#7ee85a" />
-        </mesh>
-      ))}
-      {extraFloors.map((ef) => {
-        const efThick = Math.max(0.01, ef.thickness_m ?? 0.04);
-        return (
-          <mesh
-            key={ef.id}
-            position={[ef.x ?? 0, (ef.y ?? 2.8) - efThick / 2, ef.z ?? 0]}
-            receiveShadow
-            castShadow
+      {isSelected && (
+        <>
+          <lineSegments
+            position={[centerX, elevY - thickness / 2, centerZ]}
+            geometry={edgesGeo}
           >
-            <boxGeometry args={[ef.width_m ?? 8, efThick, ef.depth_m ?? 8]} />
-            <meshStandardMaterial
-              color={ef.base_color || "#b8956a"}
-              roughness={ef.roughness ?? 0.65}
-              metalness={ef.metalness ?? 0.0}
-            />
-          </mesh>
-        );
-      })}
+            <lineBasicMaterial color="#7ee85a" />
+          </lineSegments>
+          {corners.map(([cx, cz], idx) => (
+            <mesh
+              key={`floor-corner-${floor.id}-${idx}`}
+              ref={(el) => {
+                cornerRefs.current[idx] = el;
+              }}
+              position={[cx, elevY + 0.06, cz]}
+            >
+              <sphereGeometry args={[0.11, 16, 16]} />
+              <meshBasicMaterial color="#7ee85a" />
+            </mesh>
+          ))}
+        </>
+      )}
+    </group>
+  );
+}
+
+export function Flooring() {
+  const flooring = useSceneStore((s) => s.scene.flooring);
+  const floorings = useSceneStore((s) => s.scene.floorings);
+
+  const allFloors = useMemo(() => {
+    const list: FlooringConfig[] = [];
+    if (flooring) list.push(flooring);
+    if (floorings && floorings.length > 0) {
+      for (const f of floorings) {
+        if (!list.some((existing) => existing.id === f.id)) {
+          list.push(f);
+        }
+      }
+    }
+    return list;
+  }, [flooring, floorings]);
+
+  // Blank canvas has no flooring until the user explicitly adds one
+  if (allFloors.length === 0) return null;
+
+  return (
+    <group name="flooring-group">
+      {allFloors.map((f) => (
+        <FloorSlab key={f.id} floor={f} />
+      ))}
     </group>
   );
 }

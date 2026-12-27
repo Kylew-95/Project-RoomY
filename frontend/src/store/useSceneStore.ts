@@ -66,11 +66,13 @@ interface SceneStore {
   removeFurniture: (id: string) => void;
   flipFurniture: (id: string, axis: "h" | "v") => void;
 
-  // Flooring (single active + multi-level extra slabs)
+  // Flooring (independent selectable floor slabs)
   setFlooring: (flooring: FlooringConfig | null) => void;
   updateFlooring: (patch: Partial<FlooringConfig>) => void;
+  updateFloorById: (id: string, patch: Partial<FlooringConfig>) => void;
   addExtraFloor: (floor: FlooringConfig) => void;
   removeExtraFloor: (id: string) => void;
+  removeFloorById: (id: string) => void;
 
   // Groups (user-created, renameable room/asset groups)
   addGroup: (name?: string) => string;
@@ -278,6 +280,29 @@ export const useSceneStore = create<SceneStore>((set) => ({
       },
       dirty: true,
     })),
+  updateFloorById: (id, patch) =>
+    set((state) => {
+      if (state.scene.flooring?.id === id) {
+        return {
+          scene: {
+            ...state.scene,
+            flooring: { ...state.scene.flooring, ...patch },
+          },
+          dirty: true,
+        };
+      }
+      const extras = state.scene.floorings || [];
+      if (extras.some((f) => f.id === id)) {
+        return {
+          scene: {
+            ...state.scene,
+            floorings: extras.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+          },
+          dirty: true,
+        };
+      }
+      return state;
+    }),
   addExtraFloor: (floor) =>
     set((state) => ({
       past: pushHistory(state.past, state.scene),
@@ -286,6 +311,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
         ...state.scene,
         floorings: [...(state.scene.floorings || []), floor],
       },
+      selectedId: floor.id,
+      selectedType: "floor",
       dirty: true,
     })),
   removeExtraFloor: (id) =>
@@ -296,8 +323,42 @@ export const useSceneStore = create<SceneStore>((set) => ({
         ...state.scene,
         floorings: (state.scene.floorings || []).filter((f) => f.id !== id),
       },
+      selectedId: state.selectedId === id ? null : state.selectedId,
+      selectedType: state.selectedId === id ? null : state.selectedType,
       dirty: true,
     })),
+  removeFloorById: (id) =>
+    set((state) => {
+      const nextSelectedId = state.selectedId === id ? null : state.selectedId;
+      const nextSelectedType = state.selectedId === id ? null : state.selectedType;
+      if (state.scene.flooring?.id === id) {
+        const extras = state.scene.floorings || [];
+        const [promoted, ...rest] = extras;
+        return {
+          past: pushHistory(state.past, state.scene),
+          future: [],
+          scene: {
+            ...state.scene,
+            flooring: promoted ?? null,
+            floorings: rest,
+          },
+          selectedId: nextSelectedId,
+          selectedType: nextSelectedType,
+          dirty: true,
+        };
+      }
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: {
+          ...state.scene,
+          floorings: (state.scene.floorings || []).filter((f) => f.id !== id),
+        },
+        selectedId: nextSelectedId,
+        selectedType: nextSelectedType,
+        dirty: true,
+      };
+    }),
 
   addGroup: (name) => {
     const id = `grp-${Date.now()}`;
@@ -386,6 +447,11 @@ export const useSceneStore = create<SceneStore>((set) => ({
                   z: (state.scene.flooring.z ?? 0) + dz,
                 }
               : state.scene.flooring,
+          floorings: (state.scene.floorings || []).map((fl) =>
+            members.has(fl.id)
+              ? { ...fl, x: (fl.x ?? 0) + dx, z: (fl.z ?? 0) + dz }
+              : fl
+          ),
         },
         dirty: true,
       };
