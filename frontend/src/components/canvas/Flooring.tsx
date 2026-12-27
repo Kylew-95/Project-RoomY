@@ -357,21 +357,46 @@ export function Flooring() {
               if (!dragRef.current.active) return;
               if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
               const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
-              const gridOn = useSceneStore.getState().snapSettings.grid;
+              const { grid: gridOn, walls: wallsOn } = useSceneStore.getState().snapSettings;
+              const sceneWalls = useSceneStore.getState().scene.walls;
               const rawX = Math.max(-15, Math.min(15, hitPoint.x));
               const rawZ = Math.max(-15, Math.min(15, hitPoint.z));
-              const cx = gridOn && !bypass ? snapToGrid(rawX) : rawX;
-              const cz = gridOn && !bypass ? snapToGrid(rawZ) : rawZ;
+              let cx = gridOn && !bypass ? snapToGrid(rawX) : rawX;
+              let cz = gridOn && !bypass ? snapToGrid(rawZ) : rawZ;
+
+              // Magnetically snap floor corner to nearest wall outer/inner edge (0.18 m)
+              if (wallsOn && !bypass && sceneWalls.length > 0) {
+                const WALL_EDGE_SNAP = 0.18;
+                let bestDx = WALL_EDGE_SNAP;
+                let bestDz = WALL_EDGE_SNAP;
+                for (const w of sceneWalls) {
+                  const ht = w.thickness_m / 2;
+                  for (const wx of [w.x1 - ht, w.x1 + ht, w.x2 - ht, w.x2 + ht]) {
+                    const d = Math.abs(rawX - wx);
+                    if (d < bestDx) {
+                      bestDx = d;
+                      cx = wx;
+                    }
+                  }
+                  for (const wz of [w.z1 - ht, w.z1 + ht, w.z2 - ht, w.z2 + ht]) {
+                    const d = Math.abs(rawZ - wz);
+                    if (d < bestDz) {
+                      bestDz = d;
+                      cz = wz;
+                    }
+                  }
+                }
+              }
 
               const nextW = Math.max(0.5, Math.abs(cx - anchorX));
               const nextD = Math.max(0.5, Math.abs(cz - anchorZ));
               const dirX = cx >= anchorX ? 1 : -1;
               const dirZ = cz >= anchorZ ? 1 : -1;
               updateFlooring({
-                width_m: Number(nextW.toFixed(2)),
-                depth_m: Number(nextD.toFixed(2)),
-                x: Number((anchorX + (dirX * nextW) / 2).toFixed(2)),
-                z: Number((anchorZ + (dirZ * nextD) / 2).toFixed(2)),
+                width_m: Number(nextW.toFixed(3)),
+                depth_m: Number(nextD.toFixed(3)),
+                x: Number((anchorX + (dirX * nextW) / 2).toFixed(3)),
+                z: Number((anchorZ + (dirZ * nextD) / 2).toFixed(3)),
               });
             };
 
@@ -420,10 +445,50 @@ export function Flooring() {
         const nx = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
         const nz = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
         const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
-        const gridOn = useSceneStore.getState().snapSettings.grid;
+        const { grid: gridOn, walls: wallsOn } = useSceneStore.getState().snapSettings;
+        const sceneWalls = useSceneStore.getState().scene.walls;
+        let fx = gridOn && !bypass ? snapToGrid(nx) : nx;
+        let fz = gridOn && !bypass ? snapToGrid(nz) : nz;
+
+        // Magnetically snap floor slab edges flush to wall outer/inner edges (0.18 m)
+        if (wallsOn && !bypass && sceneWalls.length > 0) {
+          const WALL_EDGE_SNAP = 0.18;
+          const hw = curW / 2;
+          const hd = curD / 2;
+          let bestDx = WALL_EDGE_SNAP;
+          let bestDz = WALL_EDGE_SNAP;
+          for (const w of sceneWalls) {
+            const ht = w.thickness_m / 2;
+            for (const wx of [w.x1 - ht, w.x1 + ht, w.x2 - ht, w.x2 + ht]) {
+              const dLeft = Math.abs(nx - hw - wx);
+              if (dLeft < bestDx) {
+                bestDx = dLeft;
+                fx = wx + hw;
+              }
+              const dRight = Math.abs(nx + hw - wx);
+              if (dRight < bestDx) {
+                bestDx = dRight;
+                fx = wx - hw;
+              }
+            }
+            for (const wz of [w.z1 - ht, w.z1 + ht, w.z2 - ht, w.z2 + ht]) {
+              const dTop = Math.abs(nz - hd - wz);
+              if (dTop < bestDz) {
+                bestDz = dTop;
+                fz = wz + hd;
+              }
+              const dBot = Math.abs(nz + hd - wz);
+              if (dBot < bestDz) {
+                bestDz = dBot;
+                fz = wz - hd;
+              }
+            }
+          }
+        }
+
         updateFlooring({
-          x: gridOn && !bypass ? snapToGrid(nx) : nx,
-          z: gridOn && !bypass ? snapToGrid(nz) : nz,
+          x: Number(fx.toFixed(3)),
+          z: Number(fz.toFixed(3)),
         });
       };
 

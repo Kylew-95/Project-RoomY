@@ -1093,18 +1093,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 let minZ = Infinity;
                 let maxZ = -Infinity;
                 for (const w of scene.walls) {
-                  minX = Math.min(minX, w.x1, w.x2);
-                  maxX = Math.max(maxX, w.x1, w.x2);
-                  minZ = Math.min(minZ, w.z1, w.z2);
-                  maxZ = Math.max(maxZ, w.z1, w.z2);
+                  const ht = w.thickness_m / 2;
+                  minX = Math.min(minX, w.x1 - ht, w.x2 - ht);
+                  maxX = Math.max(maxX, w.x1 + ht, w.x2 + ht);
+                  minZ = Math.min(minZ, w.z1 - ht, w.z2 - ht);
+                  maxZ = Math.max(maxZ, w.z1 + ht, w.z2 + ht);
                 }
                 const wallW = maxX - minX;
                 const wallD = maxZ - minZ;
                 updateFlooring({
-                  x: (minX + maxX) / 2,
-                  z: (minZ + maxZ) / 2,
-                  width_m: wallW > 0.5 ? Number(wallW.toFixed(2)) : scene.flooring?.width_m,
-                  depth_m: wallD > 0.5 ? Number(wallD.toFixed(2)) : scene.flooring?.depth_m,
+                  x: Number(((minX + maxX) / 2).toFixed(3)),
+                  z: Number(((minZ + maxZ) / 2).toFixed(3)),
+                  width_m: wallW > 0.5 ? Number(wallW.toFixed(3)) : scene.flooring?.width_m,
+                  depth_m: wallD > 0.5 ? Number(wallD.toFixed(3)) : scene.flooring?.depth_m,
                 });
               } else {
                 // No walls yet — keep current size and snap center to grid lines
