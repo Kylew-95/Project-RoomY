@@ -18,8 +18,14 @@ function LoadedGlb({
   url: string;
   item: FurnitureItemType;
 }) {
-  const [sceneObj, setSceneObj] = useState<THREE.Object3D | null>(null);
+  const [rawModel, setRawModel] = useState<{
+    scene: THREE.Object3D;
+    size: THREE.Vector3;
+    center: THREE.Vector3;
+    minY: number;
+  } | null>(null);
 
+  // Load the .glb file ONCE per URL so resizing W/D/H never re-downloads it
   useEffect(() => {
     const resolved = resolveAssetUrl(url);
     if (!resolved) return;
@@ -42,33 +48,38 @@ function LoadedGlb({
             });
           }
         });
-        // Normalize bounding box to target W × H × D resting at y=0
         const box = new THREE.Box3().setFromObject(clone);
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
         box.getSize(size);
         box.getCenter(center);
-        const sx = size.x > 1e-4 ? item.width_m / size.x : 1;
-        const sy = size.y > 1e-4 ? item.height_m / size.y : 1;
-        const sz = size.z > 1e-4 ? item.depth_m / size.z : 1;
-        clone.scale.set(
-          sx * (item.flip_h ? -1 : 1),
-          sy * (item.flip_v ? -1 : 1),
-          sz
-        );
-        clone.position.set(-center.x * sx, -box.min.y * sy, -center.z * sz);
-        setSceneObj(clone);
+        setRawModel({ scene: clone, size, center, minY: box.min.y });
       },
       undefined,
-      () => setSceneObj(null)
+      () => setRawModel(null)
     );
     return () => {
       cancelled = true;
     };
-  }, [url, item.width_m, item.depth_m, item.height_m, item.flip_h, item.flip_v]);
+  }, [url]);
 
-  if (!sceneObj) return null;
-  return <primitive object={sceneObj} />;
+  // Apply W × H × D scale and floor alignment instantaneously in memory
+  useEffect(() => {
+    if (!rawModel) return;
+    const { scene, size, center, minY } = rawModel;
+    const sx = size.x > 1e-4 ? item.width_m / size.x : 1;
+    const sy = size.y > 1e-4 ? item.height_m / size.y : 1;
+    const sz = size.z > 1e-4 ? item.depth_m / size.z : 1;
+    scene.scale.set(
+      sx * (item.flip_h ? -1 : 1),
+      sy * (item.flip_v ? -1 : 1),
+      sz
+    );
+    scene.position.set(-center.x * sx, -minY * sy, -center.z * sz);
+  }, [rawModel, item.width_m, item.depth_m, item.height_m, item.flip_h, item.flip_v]);
+
+  if (!rawModel) return null;
+  return <primitive object={rawModel.scene} />;
 }
 
 export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {

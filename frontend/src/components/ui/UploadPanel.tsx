@@ -172,6 +172,16 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   const handleDeleteAsset = async (asset: SavedAsset) => {
     if (!supabase || !user) return;
+    if (asset.model_url && asset.model_url.includes("/room-models/")) {
+      try {
+        const afterBucket = asset.model_url.split("/room-models/")[1]?.split("?")[0];
+        if (afterBucket) {
+          await supabase.storage.from("room-models").remove([decodeURIComponent(afterBucket)]);
+        }
+      } catch {
+        // Proceed deleting DB row even if file was already removed
+      }
+    }
     const { error } = await supabase.from("furniture_assets").delete().eq("id", asset.id);
     if (error) {
       setStatusMessage(`Could not delete asset: ${error.message}`);
@@ -309,7 +319,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         .slice(0, 40) || "model";
       const storagePath = `${user.id}/models/${Date.now()}_${safeName}.glb`;
       const { error: uploadErr } = await supabase.storage
-        .from("room-media")
+        .from("room-models")
         .upload(storagePath, blob, {
           contentType: "model/gltf-binary",
           upsert: false,
@@ -317,7 +327,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       if (uploadErr) {
         return modelUrl;
       }
-      const { data } = supabase.storage.from("room-media").getPublicUrl(storagePath);
+      const { data } = supabase.storage.from("room-models").getPublicUrl(storagePath);
       return data?.publicUrl || modelUrl;
     } catch {
       return modelUrl;

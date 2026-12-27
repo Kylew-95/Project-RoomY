@@ -83,7 +83,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [assets, setAssets] = useState<
-    { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string }[]
+    { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string; model_url?: string | null }[]
   >([]);
   const [materials, setMaterials] = useState<
     { id: string; name: string; pattern: string; base_color: string; albedo_url?: string | null }[]
@@ -129,7 +129,7 @@ export default function DashboardPage() {
 
       // Load saved libraries quietly
       const [{ data: assetRows }, { data: matRows }] = await Promise.all([
-        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category").order("created_at", { ascending: false }),
+        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category, model_url").order("created_at", { ascending: false }),
         supabase.from("flooring_materials").select("id, name, pattern, base_color, albedo_url").order("created_at", { ascending: false }),
       ]);
       setAssets(assetRows || []);
@@ -223,13 +223,13 @@ export default function DashboardPage() {
             const blob = await resp.blob();
             const storagePath = `${user.id}/models/${Date.now()}_${id.slice(0, 8)}.glb`;
             const { error: uploadErr } = await supabase.storage
-              .from("room-media")
+              .from("room-models")
               .upload(storagePath, blob, {
                 contentType: "model/gltf-binary",
                 upsert: false,
               });
             if (!uploadErr) {
-              const { data } = supabase.storage.from("room-media").getPublicUrl(storagePath);
+              const { data } = supabase.storage.from("room-models").getPublicUrl(storagePath);
               if (data?.publicUrl) finalModelUrl = data.publicUrl;
             }
           }
@@ -243,7 +243,7 @@ export default function DashboardPage() {
           user_id: user.id,
           name,
           model_url: finalModelUrl,
-          width_m: 1.6,
+          width_m: 2.0,
           depth_m: 1.2,
           height_m: 0.9,
           color: "#7c8e94",
@@ -267,6 +267,13 @@ export default function DashboardPage() {
     if (!supabase) return;
     setError(null);
     try {
+      const target = assets.find((a) => a.id === assetId);
+      if (target?.model_url && target.model_url.includes("/room-models/")) {
+        const afterBucket = target.model_url.split("/room-models/")[1]?.split("?")[0];
+        if (afterBucket) {
+          await supabase.storage.from("room-models").remove([decodeURIComponent(afterBucket)]);
+        }
+      }
       const { error: delErr } = await supabase.from("furniture_assets").delete().eq("id", assetId);
       if (delErr) throw delErr;
       setAssets((prev) => prev.filter((a) => a.id !== assetId));
