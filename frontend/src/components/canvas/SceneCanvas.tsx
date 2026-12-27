@@ -77,7 +77,7 @@ export function SceneCanvas({
   const controlsRef = useRef(null);
 
   return (
-    <div className="relative h-full w-full bg-[#f4f1ec]">
+    <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
       <Canvas
         shadows
         camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.05, far: 200 }}

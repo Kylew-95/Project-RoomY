@@ -315,10 +315,16 @@ export function Flooring() {
   if (!flooring) return null;
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
-    // Let normal left-click drag orbit the camera smoothly; hold Shift/Alt to drag the floor slab
-    if (!e.shiftKey && !e.altKey) return;
+    // Left-click orbits the camera; right-click (or Shift/Alt + drag) moves the floor slab
+    const isRightClick = e.button === 2;
+    if (!isRightClick && !e.shiftKey && !e.altKey) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    try {
+      (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore if pointer capture isn't supported on target
+    }
     dragRef.current = {
       active: true,
       offsetX: centerX - hitPoint.x,

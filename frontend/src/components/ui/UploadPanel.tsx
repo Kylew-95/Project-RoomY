@@ -149,7 +149,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       color: asset.color || "#7c8e94",
       category: asset.category || "imported",
     });
-    setStatusMessage(`Placed "${asset.name}" in scene.`);
+    setStatusMessage(null);
   };
 
   const handleApplySavedMaterial = (mat: SavedMaterial) => {
@@ -169,7 +169,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       roughness: 0.65,
       metalness: 0.0,
     });
-    setStatusMessage(`Applied "${mat.name}" to floor.`);
+    setStatusMessage(null);
   };
 
   const handleScrapeUrl = async (e: React.FormEvent) => {
