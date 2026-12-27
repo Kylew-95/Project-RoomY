@@ -1,5 +1,14 @@
 export type OpeningType = "door" | "window";
-export type FlooringPattern = "straight" | "herringbone" | "chevron" | "grid" | "brick";
+export type FlooringPattern =
+  | "straight"
+  | "herringbone"
+  | "double_herringbone"
+  | "chevron"
+  | "basketweave"
+  | "diagonal"
+  | "parquet"
+  | "grid"
+  | "brick";
 export type ScaleMode = "design" | "exact";
 
 export interface Opening {
@@ -75,6 +84,11 @@ export interface FlooringConfig {
   roughness_url?: string | null;
   roughness: number;
   metalness: number;
+  // Optional manual transform (when unset, flooring auto-fits inside walls)
+  x?: number;
+  z?: number;
+  width_m?: number;
+  depth_m?: number;
 }
 
 export interface CalibrationReference {

@@ -18,7 +18,17 @@ import { snapRotationDeg } from "@/lib/snapping";
 import type { FlooringPattern } from "@/lib/types";
 import { useSceneStore } from "@/store/useSceneStore";
 
-const PATTERNS: FlooringPattern[] = ["straight", "herringbone", "chevron", "grid", "brick"];
+const PATTERNS: { id: FlooringPattern; label: string }[] = [
+  { id: "straight", label: "Straight" },
+  { id: "herringbone", label: "Herringbone" },
+  { id: "double_herringbone", label: "Double HB" },
+  { id: "chevron", label: "Chevron" },
+  { id: "basketweave", label: "Crisscross" },
+  { id: "parquet", label: "Parquet" },
+  { id: "diagonal", label: "Diagonal" },
+  { id: "grid", label: "Grid" },
+  { id: "brick", label: "Brick" },
+];
 
 function NumInput({
   label,
@@ -703,19 +713,45 @@ export function InspectorPanel() {
           <div className="grid grid-cols-3 gap-1">
             {PATTERNS.map((p) => (
               <button
-                key={p}
+                key={p.id}
                 type="button"
-                onClick={() => updateFlooring({ pattern: p })}
-                className={`rounded border px-1.5 py-1 text-[10px] capitalize ${
-                  scene.flooring?.pattern === p
+                onClick={() => updateFlooring({ pattern: p.id })}
+                className={`rounded border px-1.5 py-1 text-[10px] ${
+                  scene.flooring?.pattern === p.id
                     ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001]"
                     : "border-white/10 hover:bg-secondary"
                 }`}
               >
-                {p}
+                {p.label}
               </button>
             ))}
           </div>
+          <div className="grid grid-cols-2 gap-2">
+            <NumInput
+              label="Floor W (m)"
+              value={scene.flooring.width_m ?? 8}
+              step={0.1}
+              min={0.5}
+              onChange={(v) => updateFlooring({ width_m: Math.max(0.5, v) })}
+            />
+            <NumInput
+              label="Floor D (m)"
+              value={scene.flooring.depth_m ?? 8}
+              step={0.1}
+              min={0.5}
+              onChange={(v) => updateFlooring({ depth_m: Math.max(0.5, v) })}
+            />
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-7 w-full text-[11px]"
+            onClick={() =>
+              updateFlooring({ x: undefined, z: undefined, width_m: undefined, depth_m: undefined })
+            }
+          >
+            Snap Floor to Walls
+          </Button>
           <label className="block space-y-1">
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <span>Rotation</span>
@@ -730,6 +766,19 @@ export function InspectorPanel() {
               className="w-full accent-[#7ee85a]"
             />
           </label>
+          <div className="grid grid-cols-4 gap-1">
+            {[0, 45, 90, 180].map((deg) => (
+              <Button
+                key={deg}
+                size="sm"
+                variant="outline"
+                className="h-6 px-1 text-[10px]"
+                onClick={() => updateFlooring({ rotation_deg: deg })}
+              >
+                {deg}°
+              </Button>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <NumInput
               label="Plank W (m)"

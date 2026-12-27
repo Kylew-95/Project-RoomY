@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { resolveAssetUrl } from "@/lib/api";
+import { snapToGrid } from "@/lib/snapping";
 import type { FlooringConfig, FlooringPattern } from "@/lib/types";
 import { useSceneStore } from "@/store/useSceneStore";
+
+const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutColor: string): HTMLCanvasElement {
   const size = 512;
@@ -26,7 +30,29 @@ function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutC
     return `rgb(${r},${g},${b})`;
   };
 
-  const gap = 4;
+  // Subtle wood grain helper
+  const drawGrain = (x: number, y: number, w: number, h: number, vertical = false) => {
+    ctx.save();
+    ctx.strokeStyle = "rgba(0,0,0,0.06)";
+    ctx.lineWidth = 1;
+    const steps = 4;
+    for (let i = 1; i < steps; i++) {
+      ctx.beginPath();
+      if (vertical) {
+        const lx = x + (w / steps) * i;
+        ctx.moveTo(lx, y);
+        ctx.lineTo(lx, y + h);
+      } else {
+        const ly = y + (h / steps) * i;
+        ctx.moveTo(x, ly);
+        ctx.lineTo(x + w, ly);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const gap = 3;
   if (pattern === "grid") {
     const cols = 4;
     const cell = size / cols;
@@ -44,8 +70,13 @@ function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutC
     for (let r = 0; r < rows; r++) {
       const offset = r % 2 === 0 ? 0 : cw / 2;
       for (let c = -1; c <= cols; c++) {
-        ctx.fillStyle = shade(baseColor, 0.92 + ((r * 3 + c + 5) % 4) * 0.045);
-        ctx.fillRect(c * cw + offset + gap / 2, r * rh + gap / 2, cw - gap, rh - gap);
+        const px = c * cw + offset + gap / 2;
+        const py = r * rh + gap / 2;
+        const pw = cw - gap;
+        const ph = rh - gap;
+        ctx.fillStyle = shade(baseColor, 0.9 + ((r * 3 + c + 5) % 4) * 0.05);
+        ctx.fillRect(px, py, pw, ph);
+        drawGrain(px, py, pw, ph, false);
       }
     }
   } else if (pattern === "herringbone") {
@@ -53,17 +84,65 @@ function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutC
     for (let y = -step; y < size + step; y += step) {
       for (let x = -step; x < size + step; x += step) {
         const alt = ((x + y) / step) % 2 === 0;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.fillStyle = shade(baseColor, alt ? 0.95 : 1.04);
+        ctx.fillStyle = shade(baseColor, alt ? 0.93 : 1.05);
         if (alt) {
-          ctx.fillRect(gap / 2, gap / 2, step * 2 - gap, step - gap);
+          ctx.fillRect(x + gap / 2, y + gap / 2, step * 2 - gap, step - gap);
+          drawGrain(x + gap / 2, y + gap / 2, step * 2 - gap, step - gap, false);
         } else {
-          ctx.fillRect(gap / 2, gap / 2, step - gap, step * 2 - gap);
+          ctx.fillRect(x + gap / 2, y + gap / 2, step - gap, step * 2 - gap);
+          drawGrain(x + gap / 2, y + gap / 2, step - gap, step * 2 - gap, true);
         }
-        ctx.restore();
       }
     }
+  } else if (pattern === "double_herringbone") {
+    const cell = 64;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const horiz = (r + c) % 4 < 2;
+        const px = c * cell + gap / 2;
+        const py = r * cell + gap / 2;
+        ctx.fillStyle = shade(baseColor, horiz ? 0.94 : 1.06);
+        ctx.fillRect(px, py, cell - gap, cell - gap);
+        drawGrain(px, py, cell - gap, cell - gap, !horiz);
+      }
+    }
+  } else if (pattern === "basketweave" || pattern === "parquet") {
+    const cell = 128;
+    const planks = pattern === "basketweave" ? 4 : 3;
+    const pw = cell / planks;
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const vertical = (r + c) % 2 === 0;
+        for (let i = 0; i < planks; i++) {
+          ctx.fillStyle = shade(baseColor, 0.9 + ((r + c + i) % 3) * 0.06);
+          if (vertical) {
+            const px = c * cell + i * pw + gap / 2;
+            const py = r * cell + gap / 2;
+            ctx.fillRect(px, py, pw - gap, cell - gap);
+            drawGrain(px, py, pw - gap, cell - gap, true);
+          } else {
+            const px = c * cell + gap / 2;
+            const py = r * cell + i * pw + gap / 2;
+            ctx.fillRect(px, py, cell - gap, pw - gap);
+            drawGrain(px, py, cell - gap, pw - gap, false);
+          }
+        }
+      }
+    }
+  } else if (pattern === "diagonal") {
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(Math.PI / 4);
+    const rh = 48;
+    for (let y = -size; y < size; y += rh) {
+      for (let x = -size; x < size; x += 160) {
+        const off = (Math.floor(y / rh) % 2) * 80;
+        ctx.fillStyle = shade(baseColor, 0.9 + ((Math.abs(x + y) / 48) % 4) * 0.05);
+        ctx.fillRect(x + off + gap / 2, y + gap / 2, 160 - gap, rh - gap);
+        drawGrain(x + off + gap / 2, y + gap / 2, 160 - gap, rh - gap, false);
+      }
+    }
+    ctx.restore();
   } else if (pattern === "chevron") {
     const cols = 4;
     const rows = 8;
@@ -80,7 +159,7 @@ function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutC
         ctx.lineTo(x0 + cw - gap / 2, y0 + dir * (rh * 0.5) + rh - gap / 2);
         ctx.lineTo(x0 + gap / 2, y0 + rh - gap / 2);
         ctx.closePath();
-        ctx.fillStyle = shade(baseColor, dir > 0 ? 0.93 : 1.05);
+        ctx.fillStyle = shade(baseColor, dir > 0 ? 0.92 : 1.06);
         ctx.fill();
       }
     }
@@ -154,11 +233,22 @@ function usePbrTextures(flooring: FlooringConfig | null) {
 }
 
 export function Flooring() {
+  const { gl } = useThree();
   const flooring = useSceneStore((s) => s.scene.flooring);
   const walls = useSceneStore((s) => s.scene.walls);
+  const snapGrid = useSceneStore((s) => s.snapSettings.grid);
+  const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const { albedo, normal, roughness } = usePbrTextures(flooring);
 
-  const bounds = useMemo(() => {
+  const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
+    active: false,
+    offsetX: 0,
+    offsetZ: 0,
+  });
+  const hitPoint = useMemo(() => new THREE.Vector3(), []);
+
+  const autoBounds = useMemo(() => {
     if (walls.length === 0) {
       return { width: 8, depth: 8, centerX: 0, centerZ: 0 };
     }
@@ -173,17 +263,22 @@ export function Flooring() {
       maxZ = Math.max(maxZ, w.z1, w.z2);
     }
     return {
-      width: Math.max(2, maxX - minX + 0.5),
-      depth: Math.max(2, maxZ - minZ + 0.5),
+      width: Math.max(1, maxX - minX + 0.5),
+      depth: Math.max(1, maxZ - minZ + 0.5),
       centerX: (minX + maxX) / 2,
       centerZ: (minZ + maxZ) / 2,
     };
   }, [walls]);
 
+  const width = flooring?.width_m ?? autoBounds.width;
+  const depth = flooring?.depth_m ?? autoBounds.depth;
+  const centerX = flooring?.x ?? autoBounds.centerX;
+  const centerZ = flooring?.z ?? autoBounds.centerZ;
+
   useEffect(() => {
     if (!flooring) return;
-    const repeatX = bounds.width / Math.max(0.25, flooring.plank_length_m);
-    const repeatY = bounds.depth / Math.max(0.25, flooring.plank_width_m * 4);
+    const repeatX = width / Math.max(0.25, flooring.plank_length_m);
+    const repeatY = depth / Math.max(0.25, flooring.plank_width_m * 4);
     const rotRad = (flooring.rotation_deg * Math.PI) / 180;
     [albedo, normal, roughness].forEach((tex) => {
       if (!tex) return;
@@ -192,19 +287,64 @@ export function Flooring() {
       tex.center.set(0.5, 0.5);
       tex.needsUpdate = true;
     });
-  }, [albedo, normal, roughness, bounds.width, bounds.depth, flooring]);
+  }, [albedo, normal, roughness, width, depth, flooring]);
 
   // Blank canvas has no flooring until configured
   if (!flooring) return null;
 
+  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    dragRef.current = {
+      active: true,
+      offsetX: centerX - hitPoint.x,
+      offsetZ: centerZ - hitPoint.z,
+    };
+    setDraggingObject(true);
+    gl.domElement.style.cursor = "grabbing";
+    const stopDrag = () => {
+      dragRef.current.active = false;
+      setDraggingObject(false);
+      gl.domElement.style.cursor = "auto";
+      window.removeEventListener("pointerup", stopDrag);
+      window.removeEventListener("pointercancel", stopDrag);
+    };
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
+  };
+
+  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragRef.current.active) return;
+    e.stopPropagation();
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    const nx = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
+    const nz = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
+    const bypass = e.shiftKey || e.altKey;
+    updateFlooring({
+      x: snapGrid && !bypass ? snapToGrid(nx) : nx,
+      z: snapGrid && !bypass ? snapToGrid(nz) : nz,
+    });
+  };
+
+  const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragRef.current.active) return;
+    e.stopPropagation();
+    dragRef.current.active = false;
+    setDraggingObject(false);
+    gl.domElement.style.cursor = "auto";
+  };
+
   return (
     <mesh
       name="flooring"
-      position={[bounds.centerX, -0.002, bounds.centerZ]}
+      position={[centerX, -0.002, centerZ]}
       rotation={[-Math.PI / 2, 0, 0]}
       receiveShadow
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
     >
-      <planeGeometry args={[bounds.width, bounds.depth]} />
+      <planeGeometry args={[width, depth]} />
       <meshStandardMaterial
         map={albedo || undefined}
         normalMap={normal || undefined}
