@@ -229,7 +229,9 @@ export default function DashboardPage() {
     const q = search.trim().toLowerCase();
     if (!q) return projects;
     return projects.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
+      (p) =>
+        (p.name || "").toLowerCase().includes(q) ||
+        (p.description || "").toLowerCase().includes(q)
     );
   }, [projects, search]);
 
@@ -431,7 +433,7 @@ export default function DashboardPage() {
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="truncate text-base font-semibold">{project.name}</h3>
                           <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
-                            {project.status.replace("_", " ")}
+                            {(project.status || "in_progress").replace("_", " ")}
                           </span>
                         </div>
                         <p className="mt-1 line-clamp-2 text-xs text-white/50">
