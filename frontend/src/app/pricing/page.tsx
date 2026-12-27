@@ -13,7 +13,7 @@ const TIERS = [
   {
     id: "free" as const,
     name: "Starter",
-    price: "$0",
+    price: "£0",
     period: "/month",
     description: "Explore the blank-canvas 3D studio and parametric walls.",
     features: [
@@ -26,7 +26,7 @@ const TIERS = [
   {
     id: "pro" as const,
     name: "Pro",
-    price: "$19",
+    price: "£19",
     period: "/month",
     description: "For homeowners and renovators planning full rooms.",
     highlighted: true,
@@ -40,7 +40,7 @@ const TIERS = [
   {
     id: "studio" as const,
     name: "Studio",
-    price: "$49",
+    price: "£49",
     period: "/month",
     description: "For interior designers handling multiple client spaces.",
     features: [

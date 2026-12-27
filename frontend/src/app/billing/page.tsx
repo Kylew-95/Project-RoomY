@@ -11,14 +11,14 @@ const PLANS = [
   {
     id: "free" as const,
     name: "Starter",
-    price: "$0",
+    price: "£0",
     desc: "Blank-canvas 3D studio & core snapping.",
     features: ["Blank-canvas 3D editing", "Grid, object & wall snapping", "Live PBR flooring", "Export .glb"],
   },
   {
     id: "pro" as const,
     name: "Pro",
-    price: "$19",
+    price: "£19",
     desc: "Full renovation toolkit & vision pipelines.",
     highlighted: true,
     features: [
@@ -31,7 +31,7 @@ const PLANS = [
   {
     id: "studio" as const,
     name: "Studio",
-    price: "$49",
+    price: "£49",
     desc: "For designers managing multiple rooms.",
     features: [
       "Everything in Pro",

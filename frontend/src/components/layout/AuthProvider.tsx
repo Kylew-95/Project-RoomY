@@ -85,7 +85,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
       return;
     }
-    await checkMfaGate();
+    const needsMfa = await checkMfaGate();
+    if (needsMfa) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     const base = fallbackProfileFromSupabase(sbUser);
     if (!supabase) {
       setUser(base);
@@ -265,52 +270,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser,
       }}
     >
-      {children}
-      {mfaFactorId && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050505]/95 p-4 backdrop-blur">
+      {mfaFactorId ? (
+        <div className="fixed inset-0 z-[100] flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-white">
+          <div className="mb-8 text-center">
+            <span className="text-lg font-semibold tracking-[0.28em] text-white">ROOMY</span>
+          </div>
           <form
             onSubmit={(e) => void handleVerifyMfa(e)}
-            className="w-full max-w-sm space-y-4 rounded-2xl border border-white/15 bg-[#0e0e0e] p-6 shadow-2xl"
+            className="w-full max-w-sm space-y-5 rounded-2xl border border-white/10 bg-[#0d0d0d] p-7 shadow-2xl"
           >
-            <div className="space-y-1">
-              <h2 className="text-lg font-semibold text-white">Two-Factor Verification</h2>
-              <p className="text-xs text-white/60">
-                Enter the 6-digit code from your authenticator app to continue.
+            <div className="space-y-1.5 text-center">
+              <h1 className="text-xl font-semibold tracking-tight text-white">Verify your sign-in</h1>
+              <p className="text-xs leading-relaxed text-white/55">
+                Enter the 6-digit code from your authenticator app to continue to your account.
               </p>
             </div>
             {mfaError && (
-              <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+              <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-center text-xs text-rose-200">
                 {mfaError}
               </div>
             )}
             <input
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
               autoFocus
               maxLength={6}
-              placeholder="123456"
+              placeholder="000000"
               value={mfaCode}
               onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              className="h-11 w-full rounded-md border border-white/15 bg-[#050505] px-3 text-center font-mono text-lg tracking-[0.35em] text-white outline-none focus:border-[#7ee85a]"
+              className="h-12 w-full rounded-lg border border-white/15 bg-[#050505] px-3 text-center font-mono text-2xl tracking-[0.4em] text-white placeholder:text-white/20 outline-none transition focus:border-[#7ee85a]"
             />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={mfaBusy || mfaCode.length < 6}
-                className="h-10 flex-1 rounded-md bg-[#7ee85a] text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
-              >
-                {mfaBusy ? "Verifying..." : "Verify Code"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="h-10 rounded-md border border-white/15 px-3 text-xs text-white/70 hover:bg-white/10"
-              >
-                Sign out
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={mfaBusy || mfaCode.length < 6}
+              className="h-10 w-full rounded-lg bg-[#7ee85a] text-xs font-semibold text-[#000001] transition hover:bg-[#94f073] disabled:opacity-40"
+            >
+              {mfaBusy ? "Verifying..." : "Verify & Continue"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="w-full text-center text-xs text-white/45 transition hover:text-white"
+            >
+              Cancel
+            </button>
           </form>
         </div>
+      ) : (
+        children
       )}
     </AuthContext.Provider>
   );
