@@ -869,6 +869,42 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   onChange={(e) => setSteps(Number(e.target.value))}
                   className="w-full accent-[#7ee85a]"
                 />
+                <div className="space-y-1 pt-1">
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <span>Curve / Spiral</span>
+                    <span>{Math.round(selectedFurniture.stair_curve_deg ?? 0)}°</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-360}
+                    max={360}
+                    step={15}
+                    value={selectedFurniture.stair_curve_deg ?? 0}
+                    onChange={(e) =>
+                      updateFurniture(selectedFurniture.id, { stair_curve_deg: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#7ee85a]"
+                  />
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { label: "Flat", deg: 0 },
+                      { label: "90°", deg: 90 },
+                      { label: "180°", deg: 180 },
+                      { label: "360°", deg: 360 },
+                    ].map((opt) => (
+                      <Button
+                        key={opt.deg}
+                        type="button"
+                        size="sm"
+                        variant={(selectedFurniture.stair_curve_deg ?? 0) === opt.deg ? "secondary" : "outline"}
+                        className="h-6 px-1 text-[10px]"
+                        onClick={() => updateFurniture(selectedFurniture.id, { stair_curve_deg: opt.deg })}
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 gap-1 pt-0.5">
                   <Button
                     type="button"

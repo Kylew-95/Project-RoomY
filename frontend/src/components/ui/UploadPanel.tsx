@@ -541,12 +541,13 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       <CollapsibleSection title="Stock Assets" icon={<Box className="h-3.5 w-3.5" />} defaultOpen>
         <div className="grid grid-cols-2 gap-1.5">
           {[
-            { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266" },
-            { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7" },
-            { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7" },
-            { name: "Island / Counter", shape: "box" as const, w: 2.0, d: 0.9, h: 0.9, color: "#6d7678" },
-            { name: "Round Table", shape: "cylinder" as const, w: 1.1, d: 1.1, h: 0.75, color: "#8c6d4e" },
-            { name: "L-Sofa", shape: "l_shape" as const, w: 2.4, d: 1.6, h: 0.8, color: "#5e6a6e" },
+            { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266", curve: 0 },
+            { name: "Spiral Stairs", shape: "stairs" as const, w: 1.4, d: 1.4, h: 2.7, color: "#8c7258", curve: 360 },
+            { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
+            { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
+            { name: "Island / Counter", shape: "box" as const, w: 2.0, d: 0.9, h: 0.9, color: "#6d7678", curve: 0 },
+            { name: "Round Table", shape: "cylinder" as const, w: 1.1, d: 1.1, h: 0.75, color: "#8c6d4e", curve: 0 },
+            { name: "L-Sofa", shape: "l_shape" as const, w: 2.4, d: 1.6, h: 0.8, color: "#5e6a6e", curve: 0 },
           ].map((preset) => (
             <Button
               key={preset.name}
@@ -575,6 +576,8 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                   id: `${preset.shape}-${Date.now()}`,
                   name: preset.name,
                   shape: preset.shape,
+                  stair_curve_deg: preset.curve || undefined,
+                  stair_steps: preset.curve ? 14 : undefined,
                   width_m: preset.w,
                   depth_m: preset.d,
                   height_m: autoHeight,

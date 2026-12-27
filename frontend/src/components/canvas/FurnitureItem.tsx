@@ -267,22 +267,53 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
             <group>
               {(() => {
                 const steps = Math.max(2, Math.min(60, Math.round(item.stair_steps ?? 10)));
+                const curveDeg = item.stair_curve_deg ?? 0;
                 const stepH = item.height_m / steps;
-                const stepD = item.depth_m / steps;
-                return Array.from({ length: steps }).map((_, idx) => {
-                  const h = stepH * (idx + 1);
-                  const z = -item.depth_m / 2 + stepD * (idx + 0.5);
-                  return (
-                    <mesh key={idx} position={[0, h / 2, z]} castShadow receiveShadow>
-                      <boxGeometry args={[item.width_m, h, stepD]} />
-                      <meshStandardMaterial
-                        color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
-                        roughness={0.6}
-                        metalness={0.05}
-                      />
-                    </mesh>
-                  );
-                });
+                const color = outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color;
+
+                if (Math.abs(curveDeg) < 1) {
+                  const stepD = item.depth_m / steps;
+                  return Array.from({ length: steps }).map((_, idx) => {
+                    const h = stepH * (idx + 1);
+                    const z = -item.depth_m / 2 + stepD * (idx + 0.5);
+                    return (
+                      <mesh key={idx} position={[0, h / 2, z]} castShadow receiveShadow>
+                        <boxGeometry args={[item.width_m, h, stepD]} />
+                        <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
+                      </mesh>
+                    );
+                  });
+                }
+
+                // Curved / Spiral staircase
+                const totalRad = (curveDeg * Math.PI) / 180;
+                const radius = Math.max(0.45, item.width_m * 0.55);
+                const treadLen = radius * 1.1;
+                const treadW = Math.max(0.22, (Math.abs(totalRad) * radius) / steps * 1.15);
+                const showPole = Math.abs(curveDeg) >= 90;
+                return (
+                  <group>
+                    {showPole && (
+                      <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
+                        <cylinderGeometry args={[0.075, 0.075, item.height_m, 16]} />
+                        <meshStandardMaterial color={color} roughness={0.45} metalness={0.25} />
+                      </mesh>
+                    )}
+                    {Array.from({ length: steps }).map((_, idx) => {
+                      const t = steps > 1 ? idx / (steps - 1) : 0;
+                      const angle = t * totalRad;
+                      const y = stepH * (idx + 1) - stepH / 2;
+                      return (
+                        <group key={idx} position={[0, y, 0]} rotation={[0, angle, 0]}>
+                          <mesh position={[treadLen / 2, 0, 0]} castShadow receiveShadow>
+                            <boxGeometry args={[treadLen, Math.max(0.05, stepH * 0.65), treadW]} />
+                            <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
+                          </mesh>
+                        </group>
+                      );
+                    })}
+                  </group>
+                );
               })()}
             </group>
           ) : item.shape === "column" ? (
