@@ -440,15 +440,42 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         )}
       </div>
       <CollapsibleSection title="Build" defaultOpen>
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
           <Button variant="outline" size="sm" onClick={handleQuickAddWall} className="h-8 gap-1 px-1.5 text-[11px]">
             <Plus className="h-3 w-3" /> Wall
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setFlooring({
+                id: `floor-${Date.now()}`,
+                name: "Natural Oak",
+                pattern: "herringbone",
+                rotation_deg: 0,
+                plank_width_m: 0.16,
+                plank_length_m: 0.9,
+                grout_width_m: 0.004,
+                grout_color: "#5b554c",
+                base_color: "#b8956a",
+                roughness: 0.65,
+                metalness: 0.0,
+                width_m: 8,
+                depth_m: 8,
+                thickness_m: 0.04,
+                x: 0,
+                z: 0,
+              })
+            }
+            className="h-8 gap-1 px-1.5 text-[11px]"
+          >
+            <Plus className="h-3 w-3" /> Floor
           </Button>
           <Button variant="outline" size="sm" onClick={handleQuickAddDivider} className="h-8 gap-1 px-1.5 text-[11px]">
             <Plus className="h-3 w-3" /> Divider
           </Button>
           <Button variant="outline" size="sm" onClick={handleQuickAddFurniture} className="h-8 gap-1 px-1.5 text-[11px]">
-            <Plus className="h-3 w-3" /> Item
+            <Plus className="h-3 w-3" /> Block
           </Button>
         </div>
       </CollapsibleSection>

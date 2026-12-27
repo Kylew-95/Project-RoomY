@@ -100,6 +100,13 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const setFlooring = useSceneStore((s) => s.setFlooring);
   const bumpLibraryRevision = useSceneStore((s) => s.bumpLibraryRevision);
+  const addGroup = useSceneStore((s) => s.addGroup);
+  const renameGroup = useSceneStore((s) => s.renameGroup);
+  const removeGroup = useSceneStore((s) => s.removeGroup);
+  const toggleItemInGroup = useSceneStore((s) => s.toggleItemInGroup);
+  const moveGroup = useSceneStore((s) => s.moveGroup);
+  const duplicateGroup = useSceneStore((s) => s.duplicateGroup);
+  const [expandedGroupId, setExpandedGroupId] = React.useState<string | null>(null);
 
   const selectedFurniture =
     selectedType === "furniture" ? scene.furniture.find((f) => f.id === selectedId) : null;
@@ -155,6 +162,124 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </span>
         )}
       </div>
+
+      {/* User-created, renameable Groups (rooms/collections) */}
+      <CollapsibleSection
+        title="Groups"
+        defaultOpen
+        headerAction={
+          <button
+            type="button"
+            onClick={() => {
+              const id = addGroup();
+              setExpandedGroupId(id);
+            }}
+            className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:border-[#7ee85a]/60 hover:bg-[#7ee85a]/10"
+          >
+            + Group
+          </button>
+        }
+      >
+        {(scene.groups || []).length === 0 ? (
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            Create a group (e.g. Living Room, En-suite) to assign walls, floor, or blocks and move or duplicate them together.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {(scene.groups || []).map((grp) => {
+              const isExpanded = expandedGroupId === grp.id;
+              const allItems: { id: string; label: string }[] = [
+                ...scene.walls.map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
+                ...scene.dividers.map((d, i) => ({ id: d.id, label: d.label || `Divider ${i + 1}` })),
+                ...scene.furniture.map((f) => ({ id: f.id, label: f.name })),
+                ...(scene.flooring ? [{ id: scene.flooring.id, label: `Floor · ${scene.flooring.name}` }] : []),
+              ];
+              return (
+                <div key={grp.id} className="space-y-1.5 rounded-md border border-white/10 bg-background/50 p-2">
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={grp.name}
+                      onChange={(e) => renameGroup(grp.id, e.target.value)}
+                      className="h-6 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-[11px] font-semibold text-foreground outline-none focus:border-[#7ee85a] focus:bg-background"
+                      aria-label="Group name"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setExpandedGroupId(isExpanded ? null : grp.id)}
+                      className="rounded px-1.5 py-0.5 text-[9px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    >
+                      {isExpanded ? "Done" : `Items (${grp.memberIds.length})`}
+                    </button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      title="Duplicate group"
+                      className="h-6 w-6 shrink-0"
+                      onClick={() => duplicateGroup(grp.id)}
+                    >
+                      <Copy className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      title="Delete group (keeps items)"
+                      className="h-6 w-6 shrink-0 text-destructive"
+                      onClick={() => removeGroup(grp.id)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  {/* Quick move whole group controls */}
+                  {grp.memberIds.length > 0 && (
+                    <div className="grid grid-cols-4 gap-1">
+                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, -0.5, 0)}>
+                        ← X
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0.5, 0)}>
+                        X →
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0, -0.5)}>
+                        ↑ Z
+                      </Button>
+                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0, 0.5)}>
+                        Z ↓
+                      </Button>
+                    </div>
+                  )}
+                  {isExpanded && (
+                    <div className="max-h-36 space-y-1 overflow-y-auto border-t border-white/10 pt-1.5">
+                      {allItems.length === 0 ? (
+                        <p className="text-[10px] text-muted-foreground">Add walls or blocks first.</p>
+                      ) : (
+                        allItems.map((it) => {
+                          const checked = grp.memberIds.includes(it.id);
+                          return (
+                            <label
+                              key={it.id}
+                              className="flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-[10px] hover:bg-secondary"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleItemInGroup(grp.id, it.id)}
+                                className="accent-[#7ee85a]"
+                              />
+                              <span className="truncate">{it.label}</span>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CollapsibleSection>
 
       {/* Scene Layers — Photoshop-style quick selection & delete */}
       {(scene.walls.length > 0 ||

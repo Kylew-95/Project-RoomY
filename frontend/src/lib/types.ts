@@ -114,11 +114,18 @@ export interface CalibrationReference {
   source: "auto_door" | "auto_socket" | "auto_counter" | "user_manual";
 }
 
+export interface SceneGroup {
+  id: string;
+  name: string;
+  memberIds: string[];
+}
+
 export interface SceneState {
   walls: Wall[];
   dividers: Divider[];
   furniture: FurnitureItem[];
   flooring: FlooringConfig | null;
+  groups?: SceneGroup[];
   scale_mode: ScaleMode;
   scale_confidence_margin_pct: number | null;
   calibration_references: CalibrationReference[];

@@ -72,13 +72,14 @@ function LoadedGlb({
 }
 
 export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
-  const { gl } = useThree();
+  const { gl, camera, controls } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
   const walls = useSceneStore((s) => s.scene.walls);
   const furniture = useSceneStore((s) => s.scene.furniture);
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const updateFurniture = useSceneStore((s) => s.updateFurniture);
+  const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
 
   const isSelected = selectedId === item.id;
@@ -89,57 +90,71 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     offsetZ: 0,
   });
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const ndc = useMemo(() => new THREE.Vector2(), []);
+
+  const projectClientToFloor = (clientX: number, clientY: number) => {
+    const rect = gl.domElement.getBoundingClientRect();
+    ndc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+    if (Math.abs(raycaster.ray.direction.y) < 0.04) return false;
+    return raycaster.ray.intersectPlane(FLOOR_PLANE, hitPoint) !== null;
+  };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(item.id, "furniture");
-    // Left-click only selects (drag orbits camera); right-click moves the furniture item
+    // Left-click selects (drag orbits camera); right-click moves the furniture block
     if (e.button !== 2 || item.locked) return;
-    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    if (!projectClientToFloor(e.nativeEvent.clientX, e.nativeEvent.clientY)) return;
+
+    commitHistory();
     dragRef.current = {
       active: true,
       offsetX: item.x - hitPoint.x,
       offsetZ: item.z - hitPoint.z,
     };
+
+    const orbit = controls as { enabled?: boolean } | null;
+    if (orbit) orbit.enabled = false;
     setDraggingObject(true);
     gl.domElement.style.cursor = "grabbing";
+
+    const onMove = (moveEv: PointerEvent) => {
+      if (!dragRef.current.active) return;
+      if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
+      const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
+      const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
+      const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
+      const state = useSceneStore.getState();
+      const snapped = applyDragSnapping(
+        clampedX,
+        clampedZ,
+        item,
+        state.scene.furniture,
+        state.scene.walls,
+        state.snapSettings,
+        bypass
+      );
+      updateFurniture(item.id, { x: snapped.x, z: snapped.z });
+    };
+
     const stopDrag = () => {
       dragRef.current.active = false;
+      if (orbit) orbit.enabled = true;
       setDraggingObject(false);
       gl.domElement.style.cursor = "auto";
+      window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", stopDrag);
       window.removeEventListener("pointercancel", stopDrag);
     };
+
+    window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", stopDrag);
     window.addEventListener("pointercancel", stopDrag);
-  };
-
-  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragRef.current.active) return;
-    e.stopPropagation();
-    const hit = e.ray.intersectPlane(FLOOR_PLANE, hitPoint);
-    if (!hit) return;
-    const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
-    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
-    const bypass = e.shiftKey || e.altKey;
-    const snapped = applyDragSnapping(
-      clampedX,
-      clampedZ,
-      item,
-      furniture,
-      walls,
-      snapSettings,
-      bypass
-    );
-    updateFurniture(item.id, { x: snapped.x, z: snapped.z });
-  };
-
-  const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragRef.current.active) return;
-    e.stopPropagation();
-    dragRef.current.active = false;
-    setDraggingObject(false);
-    gl.domElement.style.cursor = "auto";
   };
 
   const rotY = (item.rotation_y_deg * Math.PI) / 180;
@@ -149,9 +164,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
       name={`furniture-${item.id}`}
       position={[item.x, item.y, item.z]}
       rotation={[0, rotY, 0]}
+      onClick={(e) => {
+        e.stopPropagation();
+        select(item.id, "furniture");
+      }}
       onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
     >
       {item.model_url ? (
         <LoadedGlb url={item.model_url} item={item} />

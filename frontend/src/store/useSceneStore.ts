@@ -6,6 +6,7 @@ import type {
   FurnitureItem,
   Opening,
   ScaleMode,
+  SceneGroup,
   SceneState,
   Wall,
 } from "@/lib/types";
@@ -16,6 +17,7 @@ export const EMPTY_SCENE_STATE: SceneState = {
   dividers: [],
   furniture: [],
   flooring: null,
+  groups: [],
   scale_mode: "design",
   scale_confidence_margin_pct: null,
   calibration_references: [],
@@ -67,6 +69,14 @@ interface SceneStore {
   // Flooring
   setFlooring: (flooring: FlooringConfig | null) => void;
   updateFlooring: (patch: Partial<FlooringConfig>) => void;
+
+  // Groups (user-created, renameable room/asset groups)
+  addGroup: (name?: string) => string;
+  renameGroup: (id: string, name: string) => void;
+  removeGroup: (id: string) => void;
+  toggleItemInGroup: (groupId: string, itemId: string) => void;
+  moveGroup: (groupId: string, dx: number, dz: number) => void;
+  duplicateGroup: (groupId: string) => void;
 
   // Scale mode
   setScaleMode: (mode: ScaleMode, marginPct?: number | null) => void;
@@ -266,6 +276,156 @@ export const useSceneStore = create<SceneStore>((set) => ({
       },
       dirty: true,
     })),
+
+  addGroup: (name) => {
+    const id = `grp-${Date.now()}`;
+    set((state) => {
+      const existing = state.scene.groups || [];
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: {
+          ...state.scene,
+          groups: [
+            ...existing,
+            {
+              id,
+              name: name?.trim() || `Room ${existing.length + 1}`,
+              memberIds: [],
+            },
+          ],
+        },
+        dirty: true,
+      };
+    });
+    return id;
+  },
+  renameGroup: (id, name) =>
+    set((state) => ({
+      scene: {
+        ...state.scene,
+        groups: (state.scene.groups || []).map((g) => (g.id === id ? { ...g, name } : g)),
+      },
+      dirty: true,
+    })),
+  removeGroup: (id) =>
+    set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
+      scene: {
+        ...state.scene,
+        groups: (state.scene.groups || []).filter((g) => g.id !== id),
+      },
+      dirty: true,
+    })),
+  toggleItemInGroup: (groupId, itemId) =>
+    set((state) => ({
+      scene: {
+        ...state.scene,
+        groups: (state.scene.groups || []).map((g) => {
+          if (g.id !== groupId) return g;
+          const exists = g.memberIds.includes(itemId);
+          return {
+            ...g,
+            memberIds: exists
+              ? g.memberIds.filter((m) => m !== itemId)
+              : [...g.memberIds, itemId],
+          };
+        }),
+      },
+      dirty: true,
+    })),
+  moveGroup: (groupId, dx, dz) =>
+    set((state) => {
+      const grp = (state.scene.groups || []).find((g) => g.id === groupId);
+      if (!grp || grp.memberIds.length === 0) return state;
+      const members = new Set(grp.memberIds);
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: {
+          ...state.scene,
+          walls: state.scene.walls.map((w) =>
+            members.has(w.id)
+              ? { ...w, x1: w.x1 + dx, z1: w.z1 + dz, x2: w.x2 + dx, z2: w.z2 + dz }
+              : w
+          ),
+          dividers: state.scene.dividers.map((d) =>
+            members.has(d.id) ? { ...d, x: d.x + dx, z: d.z + dz } : d
+          ),
+          furniture: state.scene.furniture.map((f) =>
+            members.has(f.id) ? { ...f, x: f.x + dx, z: f.z + dz } : f
+          ),
+          flooring:
+            state.scene.flooring && members.has(state.scene.flooring.id)
+              ? {
+                  ...state.scene.flooring,
+                  x: (state.scene.flooring.x ?? 0) + dx,
+                  z: (state.scene.flooring.z ?? 0) + dz,
+                }
+              : state.scene.flooring,
+        },
+        dirty: true,
+      };
+    }),
+  duplicateGroup: (groupId) =>
+    set((state) => {
+      const grp = (state.scene.groups || []).find((g) => g.id === groupId);
+      if (!grp) return state;
+      const members = new Set(grp.memberIds);
+      const stamp = Date.now();
+      const offset = 1.5;
+      const newMemberIds: string[] = [];
+
+      const newWalls = state.scene.walls
+        .filter((w) => members.has(w.id))
+        .map((w, i) => {
+          const id = `wall-${stamp}-${i}`;
+          newMemberIds.push(id);
+          return {
+            ...w,
+            id,
+            x1: w.x1 + offset,
+            z1: w.z1 + offset,
+            x2: w.x2 + offset,
+            z2: w.z2 + offset,
+            openings: w.openings.map((o, j) => ({ ...o, id: `op-${stamp}-${i}-${j}` })),
+          };
+        });
+      const newDividers = state.scene.dividers
+        .filter((d) => members.has(d.id))
+        .map((d, i) => {
+          const id = `div-${stamp}-${i}`;
+          newMemberIds.push(id);
+          return { ...d, id, x: d.x + offset, z: d.z + offset };
+        });
+      const newFurniture = state.scene.furniture
+        .filter((f) => members.has(f.id))
+        .map((f, i) => {
+          const id = `item-${stamp}-${i}`;
+          newMemberIds.push(id);
+          return { ...f, id, x: f.x + offset, z: f.z + offset };
+        });
+
+      const newGroup: SceneGroup = {
+        id: `grp-${stamp}`,
+        name: `${grp.name} Copy`,
+        memberIds: newMemberIds,
+      };
+
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: {
+          ...state.scene,
+          walls: [...state.scene.walls, ...newWalls],
+          dividers: [...state.scene.dividers, ...newDividers],
+          furniture: [...state.scene.furniture, ...newFurniture],
+          groups: [...(state.scene.groups || []), newGroup],
+        },
+        dirty: true,
+      };
+    }),
 
   setScaleMode: (scale_mode, marginPct) =>
     set((state) => ({
