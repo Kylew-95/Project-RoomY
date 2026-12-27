@@ -116,10 +116,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   };
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    // Left-click drags MUST orbit the camera — never select/grab on pointerdown!
+    if (e.button !== 2) return;
     e.stopPropagation();
     select(item.id, "furniture");
-    // Left-click selects (drag orbits camera); right-click moves the furniture block
-    if (e.button !== 2 || item.locked) return;
+    if (item.locked) return;
     if (!projectClientToFloor(e.nativeEvent.clientX, e.nativeEvent.clientY)) return;
 
     commitHistory();
@@ -177,7 +178,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
       rotation={[0, rotY, 0]}
       onClick={(e) => {
         e.stopPropagation();
-        select(item.id, "furniture");
+        if (e.delta <= 4) select(item.id, "furniture");
       }}
       onPointerDown={handlePointerDown}
     >

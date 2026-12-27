@@ -316,10 +316,11 @@ function WallMesh({ wall }: { wall: Wall }) {
   }, [wall]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    // Left-click drags MUST orbit the camera — never select/grab on pointerdown!
+    // Selection happens in onClick (only when e.delta <= 4).
+    if (e.button !== 2) return;
     e.stopPropagation();
     select(wall.id, "wall");
-    // Left-click only selects (drag orbits camera); right-click moves the wall
-    if (e.button !== 2) return;
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     if (Math.abs(e.ray.direction.y) < 0.04) return;
     commitHistory();
@@ -695,10 +696,10 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    // Left-click drags MUST orbit the camera — never select/grab on pointerdown!
+    if (e.button !== 2) return;
     e.stopPropagation();
     select(divider.id, "divider");
-    // Left-click only selects (drag orbits camera); right-click moves the divider
-    if (e.button !== 2) return;
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     dragRef.current = {
       active: true,
@@ -747,7 +748,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
       receiveShadow
       onClick={(e) => {
         e.stopPropagation();
-        select(divider.id, "divider");
+        if (e.delta <= 4) select(divider.id, "divider");
       }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
