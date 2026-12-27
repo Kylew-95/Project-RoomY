@@ -270,7 +270,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         refreshUser,
       }}
     >
-      {mfaFactorId ? (
+      {loading ? (
+        <div className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-[#050505]">
+          <span className="animate-pulse text-sm font-semibold tracking-[0.28em] text-white/60">
+            ROOMY
+          </span>
+        </div>
+      ) : mfaFactorId ? (
         <div className="fixed inset-0 z-[100] flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-white">
           <div className="mb-8 text-center">
             <span className="text-lg font-semibold tracking-[0.28em] text-white">ROOMY</span>
