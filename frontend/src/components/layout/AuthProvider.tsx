@@ -250,6 +250,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setMfaFactorId(null);
       setMfaCode("");
       await refreshUser();
+      if (typeof window !== "undefined") {
+        const path = window.location.pathname;
+        if (path === "/" || path.startsWith("/auth/")) {
+          window.location.replace("/dashboard");
+          return;
+        }
+      }
     } catch (err) {
       setMfaError(err instanceof Error ? err.message : "Invalid 6-digit code. Try again.");
     } finally {

@@ -64,6 +64,10 @@ export default function PricingPage() {
       router.push(`/auth/login?next=/billing&plan=${plan}`);
       return;
     }
+    if ((user.plan || "free") === plan) {
+      setNotice(`You are already on the ${plan === "pro" ? "Pro" : "Studio"} plan.`);
+      return;
+    }
     setLoadingPlan(plan);
     try {
       const res = await startCheckout(plan);
@@ -71,7 +75,7 @@ export default function PricingPage() {
         setNotice(res.message);
       }
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not start checkout.");
+      setNotice(err instanceof Error ? err.message : "Could not start Stripe checkout.");
     } finally {
       setLoadingPlan(null);
     }
@@ -132,6 +136,10 @@ export default function PricingPage() {
                     {user ? "Go to Dashboard" : "Get started free"}
                   </Link>
                 </Button>
+              ) : user && (user.plan || "free") === tier.id ? (
+                <Button variant="outline" className="w-full" disabled>
+                  Current Plan
+                </Button>
               ) : (
                 <Button
                   className="w-full"
@@ -139,7 +147,7 @@ export default function PricingPage() {
                   disabled={loadingPlan === tier.id}
                   onClick={() => handleSelectPlan(tier.id)}
                 >
-                  {loadingPlan === tier.id ? "Checking billing..." : `Choose ${tier.name}`}
+                  {loadingPlan === tier.id ? "Redirecting to Stripe..." : `Choose ${tier.name}`}
                 </Button>
               )}
             </CardFooter>
