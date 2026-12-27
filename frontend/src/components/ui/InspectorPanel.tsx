@@ -641,25 +641,59 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             />
           </div>
 
-          {selectedFurniture.shape === "stairs" && (
-            <label className="block space-y-1">
-              <div className="flex justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                <span>Steps</span>
-                <span>{Math.max(2, Math.min(40, Math.round(selectedFurniture.stair_steps ?? 10)))}</span>
+          {selectedFurniture.shape === "stairs" && (() => {
+            const curSteps = Math.max(2, Math.min(60, Math.round(selectedFurniture.stair_steps ?? 10)));
+            const setSteps = (n: number) =>
+              updateFurniture(selectedFurniture.id, {
+                stair_steps: Math.max(2, Math.min(60, Math.round(n))),
+              });
+            return (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <span>Steps</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setSteps(curSteps - 1)}
+                      aria-label="Remove step"
+                      className="flex h-5 w-5 items-center justify-center rounded border border-white/15 bg-background text-xs text-foreground hover:border-[#7ee85a] hover:text-[#7ee85a]"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min={2}
+                      max={60}
+                      step={1}
+                      value={curSteps}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        if (Number.isFinite(parsed)) setSteps(parsed);
+                      }}
+                      className="h-5 w-10 rounded border border-white/15 bg-background px-1 text-center text-[11px] text-foreground outline-none focus:border-[#7ee85a]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSteps(curSteps + 1)}
+                      aria-label="Add step"
+                      className="flex h-5 w-5 items-center justify-center rounded border border-white/15 bg-background text-xs text-foreground hover:border-[#7ee85a] hover:text-[#7ee85a]"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={2}
+                  max={60}
+                  step={1}
+                  value={curSteps}
+                  onChange={(e) => setSteps(Number(e.target.value))}
+                  className="w-full accent-[#7ee85a]"
+                />
               </div>
-              <input
-                type="range"
-                min={3}
-                max={30}
-                step={1}
-                value={Math.max(2, Math.min(40, Math.round(selectedFurniture.stair_steps ?? 10)))}
-                onChange={(e) =>
-                  updateFurniture(selectedFurniture.id, { stair_steps: Number(e.target.value) })
-                }
-                className="w-full accent-[#7ee85a]"
-              />
-            </label>
-          )}
+            );
+          })()}
 
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Quick Scale</span>

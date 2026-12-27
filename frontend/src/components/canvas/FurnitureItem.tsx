@@ -248,7 +248,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
           ) : item.shape === "stairs" ? (
             <group>
               {(() => {
-                const steps = Math.max(2, Math.min(40, Math.round(item.stair_steps ?? 10)));
+                const steps = Math.max(2, Math.min(60, Math.round(item.stair_steps ?? 10)));
                 const stepH = item.height_m / steps;
                 const stepD = item.depth_m / steps;
                 return Array.from({ length: steps }).map((_, idx) => {
