@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 
 interface DashboardProject {
@@ -94,6 +95,9 @@ export default function DashboardPage() {
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [creating, setCreating] = useState(false);
+  const [tripoTaskId, setTripoTaskId] = useState("");
+  const [recovering, setRecovering] = useState(false);
+  const [assetStatus, setAssetStatus] = useState<string | null>(null);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
@@ -192,6 +196,70 @@ export default function DashboardPage() {
       setProjects((prev) => prev.filter((p) => p.id !== projectId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to move project to trash.");
+    }
+  };
+
+  const handleRecoverTripoAsset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const id = tripoTaskId.trim();
+    if (!id || !supabase || !user) return;
+    setRecovering(true);
+    setError(null);
+    setAssetStatus(`Fetching Tripo task ${id}...`);
+    try {
+      const poll = await api.pollTripoTask(id);
+      if (poll.status !== "completed" || !poll.model_url) {
+        setAssetStatus(poll.message || `Task status: ${poll.status}`);
+        return;
+      }
+      const name = `Tripo Model (${id.slice(0, 8)})`;
+      let finalModelUrl = poll.model_url;
+      const resolved = resolveAssetUrl(poll.model_url);
+      if (resolved) {
+        try {
+          setAssetStatus("Saving 3D mesh to your library...");
+          const resp = await fetch(resolved);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const storagePath = `${user.id}/models/${Date.now()}_${id.slice(0, 8)}.glb`;
+            const { error: uploadErr } = await supabase.storage
+              .from("room-media")
+              .upload(storagePath, blob, {
+                contentType: "model/gltf-binary",
+                upsert: false,
+              });
+            if (!uploadErr) {
+              const { data } = supabase.storage.from("room-media").getPublicUrl(storagePath);
+              if (data?.publicUrl) finalModelUrl = data.publicUrl;
+            }
+          }
+        } catch {
+          // Keep backend URL fallback if storage rejects large file size
+        }
+      }
+      const { data: inserted, error: dbErr } = await supabase
+        .from("furniture_assets")
+        .insert({
+          user_id: user.id,
+          name,
+          model_url: finalModelUrl,
+          width_m: 1.6,
+          depth_m: 1.2,
+          height_m: 0.9,
+          color: "#7c8e94",
+          category: "imported",
+        })
+        .select("id, name, width_m, depth_m, height_m, category")
+        .single();
+      if (dbErr) throw dbErr;
+      if (inserted) setAssets((prev) => [inserted, ...prev]);
+      setTripoTaskId("");
+      setAssetStatus(`Recovered "${name}" and saved to your Assets library.`);
+    } catch (err) {
+      setAssetStatus(null);
+      setError(err instanceof Error ? err.message : "Could not recover Tripo task.");
+    } finally {
+      setRecovering(false);
     }
   };
 
@@ -470,6 +538,38 @@ export default function DashboardPage() {
                 <h1 className="text-2xl font-semibold">Furniture &amp; Assets</h1>
                 <p className="text-sm text-white/50">Reusable .glb items and scraped product specs saved to your library.</p>
               </div>
+              <form
+                onSubmit={handleRecoverTripoAsset}
+                className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-white">Recover a paid Tripo model</p>
+                  <p className="mt-0.5 text-[11px] text-white/45">
+                    Paste a Tripo task ID to fetch an already-generated .glb for free and save it here.
+                  </p>
+                </div>
+                <div className="flex w-full gap-2 sm:w-auto sm:min-w-[340px]">
+                  <input
+                    type="text"
+                    placeholder="Tripo task ID..."
+                    value={tripoTaskId}
+                    onChange={(e) => setTripoTaskId(e.target.value)}
+                    className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={recovering || !tripoTaskId.trim()}
+                    className="h-9 shrink-0 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+                  >
+                    {recovering ? "Recovering..." : "Recover"}
+                  </button>
+                </div>
+              </form>
+              {assetStatus && (
+                <div className="rounded-lg border border-[#7ee85a]/30 bg-[#7ee85a]/10 px-4 py-2 text-xs text-[#d2e6d1]">
+                  {assetStatus}
+                </div>
+              )}
               {assets.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
                   <Sofa className="mx-auto h-7 w-7 text-white/30" />

@@ -55,7 +55,6 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const libraryRevision = useSceneStore((s) => s.libraryRevision);
 
   const [productUrl, setProductUrl] = useState("");
-  const [tripoTaskId, setTripoTaskId] = useState("");
   const [floorUrl, setFloorUrl] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -322,63 +321,6 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       return data?.publicUrl || modelUrl;
     } catch {
       return modelUrl;
-    }
-  };
-
-  const handleRecoverTripoTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const id = tripoTaskId.trim();
-    if (!id) return;
-    setBusy("recover");
-    setStatusMessage(`Fetching Tripo task ${id}...`);
-    try {
-      const poll = await api.pollTripoTask(id);
-      if (poll.status !== "completed" || !poll.model_url) {
-        setStatusMessage(poll.message || `Task status: ${poll.status}`);
-        return;
-      }
-      const name = `Tripo Model (${id.slice(0, 8)})`;
-      setStatusMessage("Saving 3D mesh to your library...");
-      const permanentUrl = await persistGlbToSupabase(poll.model_url, name);
-      addFurniture({
-        id: `tripo-${Date.now()}`,
-        name,
-        model_url: permanentUrl,
-        width_m: 1.6,
-        depth_m: 1.2,
-        height_m: 0.9,
-        x: 0,
-        y: 0,
-        z: 0,
-        rotation_y_deg: 0,
-        flip_h: false,
-        flip_v: false,
-        color: "#7c8e94",
-        category: "imported",
-      });
-      if (supabase && user) {
-        const { error: dbErr } = await supabase.from("furniture_assets").insert({
-          user_id: user.id,
-          name,
-          model_url: permanentUrl,
-          width_m: 1.6,
-          depth_m: 1.2,
-          height_m: 0.9,
-          color: "#7c8e94",
-          category: "imported",
-        });
-        if (dbErr) {
-          setStatusMessage(`Model placed, but could not save to Assets: ${dbErr.message}`);
-          return;
-        }
-        void refreshLibrary();
-      }
-      setTripoTaskId("");
-      setStatusMessage(`Recovered "${name}" and saved to your Assets library!`);
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Could not recover Tripo task.");
-    } finally {
-      setBusy(null);
     }
   };
 
@@ -948,29 +890,6 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
             onChange={(e) => handleGlbUpload(e.target.files?.[0] || null)}
           />
         </label>
-        <form onSubmit={handleRecoverTripoTask} className="space-y-1.5 border-t border-white/10 pt-2">
-          <p className="text-[10px] leading-snug text-muted-foreground">
-            Recover a paid Tripo model for free using its task ID:
-          </p>
-          <div className="flex gap-1.5">
-            <input
-              type="text"
-              placeholder="Tripo task ID..."
-              value={tripoTaskId}
-              onChange={(e) => setTripoTaskId(e.target.value)}
-              className="h-8 min-w-0 flex-1 rounded border bg-background px-2 text-xs"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              className="h-8 shrink-0 px-2.5 text-[11px]"
-              disabled={busy === "recover" || !tripoTaskId.trim()}
-            >
-              {busy === "recover" ? "..." : "Recover"}
-            </Button>
-          </div>
-        </form>
       </CollapsibleSection>
 
       <CollapsibleSection
