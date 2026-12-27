@@ -522,6 +522,10 @@ function WallMesh({ wall }: { wall: Wall }) {
       <group
         position={[midX, 0, midZ]}
         rotation={[0, angleY, 0]}
+        onClick={(e) => {
+          e.stopPropagation();
+          select(wall.id, "wall");
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -741,6 +745,10 @@ function DividerMesh({ divider }: { divider: Divider }) {
       rotation={[0, rotY, 0]}
       castShadow
       receiveShadow
+      onClick={(e) => {
+        e.stopPropagation();
+        select(divider.id, "divider");
+      }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

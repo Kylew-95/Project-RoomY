@@ -77,6 +77,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const scene = useSceneStore((s) => s.scene);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
+  const select = useSceneStore((s) => s.select);
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const toggleSnap = useSceneStore((s) => s.toggleSnap);
 
@@ -154,6 +155,152 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </span>
         )}
       </div>
+
+      {/* Scene Layers — Photoshop-style quick selection & delete */}
+      {(scene.walls.length > 0 ||
+        scene.dividers.length > 0 ||
+        scene.furniture.length > 0 ||
+        scene.flooring !== null) && (
+        <CollapsibleSection
+          title="Layers"
+          defaultOpen
+          badge={
+            <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+              {scene.walls.length +
+                scene.dividers.length +
+                scene.furniture.length +
+                (scene.flooring ? 1 : 0)}
+            </span>
+          }
+        >
+          <div className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
+            {scene.walls.map((w, idx) => {
+              const active = selectedType === "wall" && selectedId === w.id;
+              return (
+                <div
+                  key={w.id}
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                      : "border-white/10 bg-background/50 hover:bg-secondary"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => select(w.id, "wall")}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
+                      style={{ backgroundColor: w.color }}
+                    />
+                    <span className="truncate">Wall {idx + 1}</span>
+                  </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete wall"
+                    className="h-6 w-6 shrink-0 text-destructive"
+                    onClick={() => removeWall(w.id)}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              );
+            })}
+            {scene.dividers.map((d, idx) => {
+              const active = selectedType === "divider" && selectedId === d.id;
+              return (
+                <div
+                  key={d.id}
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                      : "border-white/10 bg-background/50 hover:bg-secondary"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => select(d.id, "divider")}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
+                      style={{ backgroundColor: d.color }}
+                    />
+                    <span className="truncate">{d.label || `Divider ${idx + 1}`}</span>
+                  </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete divider"
+                    className="h-6 w-6 shrink-0 text-destructive"
+                    onClick={() => removeDivider(d.id)}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              );
+            })}
+            {scene.furniture.map((f) => {
+              const active = selectedType === "furniture" && selectedId === f.id;
+              return (
+                <div
+                  key={f.id}
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                      : "border-white/10 bg-background/50 hover:bg-secondary"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => select(f.id, "furniture")}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
+                      style={{ backgroundColor: f.color }}
+                    />
+                    <span className="truncate">{f.name}</span>
+                  </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete item"
+                    className="h-6 w-6 shrink-0 text-destructive"
+                    onClick={() => removeFurniture(f.id)}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              );
+            })}
+            {scene.flooring && (
+              <div className="flex items-center gap-1.5 rounded border border-white/10 bg-background/50 px-2 py-1 text-[11px]">
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
+                  style={{ backgroundColor: scene.flooring.base_color }}
+                />
+                <span className="flex-1 truncate">Floor · {scene.flooring.name}</span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  title="Delete flooring"
+                  className="h-6 w-6 shrink-0 text-destructive"
+                  onClick={() => setFlooring(null)}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </CollapsibleSection>
+      )}
 
       {/* Snapping Controls — collapsible */}
       <CollapsibleSection

@@ -547,7 +547,7 @@ export function Flooring() {
         castShadow
         onClick={(e) => {
           e.stopPropagation();
-          select(null);
+          if (e.delta <= 4) select(null);
         }}
       >
         <boxGeometry args={[width, thickness, depth]} />
