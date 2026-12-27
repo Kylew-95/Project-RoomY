@@ -258,6 +258,7 @@ export function Flooring() {
   const { gl, camera, controls } = useThree();
   const flooring = useSceneStore((s) => s.scene.flooring);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const select = useSceneStore((s) => s.select);
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const { albedo, normal, roughness } = usePbrTextures(flooring);
@@ -311,9 +312,10 @@ export function Flooring() {
     };
 
     const onCapturePointerDown = (ev: PointerEvent) => {
-      // Left-click drag on floor corners resizes (keeping opposite corner anchored);
-      // left-click drag on floor slab moves it; left-click on background orbits; right-click pans
-      if (ev.button !== 0) return;
+      // Left-click drag on floor corner spheres resizes;
+      // right-click drag (button 2) on floor slab moves it;
+      // left-click drag anywhere on the floor orbits the camera (and quick click deselects!)
+      if (ev.button !== 0 && ev.button !== 2) return;
 
       const rect = dom.getBoundingClientRect();
       ndc.set(
@@ -329,7 +331,7 @@ export function Flooring() {
       const curW = cur.width_m ?? 8;
       const curD = cur.depth_m ?? 8;
 
-      // 1) Check the 4 draggable corner handles first
+      // 1) Check the 4 draggable corner handles first (left or right click)
       const activeCorners = cornerRefs.current.filter((m): m is THREE.Mesh => m !== null);
       if (activeCorners.length > 0) {
         const cornerHits = raycaster.intersectObjects(activeCorners, false);
@@ -418,7 +420,8 @@ export function Flooring() {
         }
       }
 
-      // 2) Otherwise check floor slab move
+      // 2) Only RIGHT-CLICK (button 2) drags the floor slab itself — left-click orbits the camera
+      if (ev.button !== 2) return;
       if (!meshRef.current) return;
       const hits = raycaster.intersectObject(meshRef.current, false);
       if (hits.length === 0) return;
@@ -542,6 +545,10 @@ export function Flooring() {
         position={[centerX, -thickness / 2, centerZ]}
         receiveShadow
         castShadow
+        onClick={(e) => {
+          e.stopPropagation();
+          select(null);
+        }}
       >
         <boxGeometry args={[width, thickness, depth]} />
         <meshStandardMaterial

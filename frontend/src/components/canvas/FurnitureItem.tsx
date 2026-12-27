@@ -93,7 +93,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(item.id, "furniture");
-    if (item.locked) return;
+    // Left-click only selects (drag orbits camera); right-click moves the furniture item
+    if (e.button !== 2 || item.locked) return;
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     dragRef.current = {
       active: true,

@@ -993,7 +993,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Floor Position
               </span>
-              <span className="text-[9px] text-muted-foreground">Left-click drag in 3D</span>
+              <span className="text-[9px] text-muted-foreground">Right-click drag in 3D</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <NumInput

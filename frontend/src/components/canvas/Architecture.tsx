@@ -294,6 +294,8 @@ function WallMesh({ wall }: { wall: Wall }) {
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(wall.id, "wall");
+    // Left-click only selects (drag orbits camera); right-click moves the wall
+    if (e.button !== 2) return;
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     if (Math.abs(e.ray.direction.y) < 0.04) return;
     commitHistory();
@@ -610,6 +612,8 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(divider.id, "divider");
+    // Left-click only selects (drag orbits camera); right-click moves the divider
+    if (e.button !== 2) return;
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     dragRef.current = {
       active: true,
