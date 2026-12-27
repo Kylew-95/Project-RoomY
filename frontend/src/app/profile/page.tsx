@@ -7,6 +7,7 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { supabase } from "@/lib/supabase";
 import { openBillingPortal } from "@/lib/stripe";
+import { TwoFactorCard } from "@/components/layout/TwoFactorCard";
 
 export default function ProfilePage() {
   const { user, loading, refreshUser } = useAuth();
@@ -207,6 +208,8 @@ export default function ProfilePage() {
             </button>
           </div>
         </div>
+
+        <TwoFactorCard />
       </main>
     </div>
   );

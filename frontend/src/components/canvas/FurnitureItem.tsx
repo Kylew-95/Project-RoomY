@@ -173,20 +173,68 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
       {item.model_url ? (
         <LoadedGlb url={item.model_url} item={item} />
       ) : (
-        <mesh
-          position={[0, item.height_m / 2, 0]}
-          scale={[item.flip_h ? -1 : 1, item.flip_v ? -1 : 1, 1]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />
-          <meshStandardMaterial
-            color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
-            roughness={0.55}
-            metalness={0.05}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
+        <group scale={[item.flip_h ? -1 : 1, item.flip_v ? -1 : 1, 1]}>
+          {(item.shape === "cylinder") ? (
+            <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
+              <cylinderGeometry
+                args={[
+                  Math.min(item.width_m, item.depth_m) / 2,
+                  Math.min(item.width_m, item.depth_m) / 2,
+                  item.height_m,
+                  32,
+                ]}
+              />
+              <meshStandardMaterial
+                color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                roughness={0.55}
+                metalness={0.05}
+              />
+            </mesh>
+          ) : item.shape === "l_shape" ? (
+            <group>
+              <mesh position={[0, item.height_m / 2, -item.depth_m * 0.25]} castShadow receiveShadow>
+                <boxGeometry args={[item.width_m, item.height_m, item.depth_m * 0.5]} />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.55}
+                  metalness={0.05}
+                />
+              </mesh>
+              <mesh
+                position={[-item.width_m * 0.25, item.height_m / 2, item.depth_m * 0.25]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[item.width_m * 0.5, item.height_m, item.depth_m * 0.5]} />
+                <meshStandardMaterial
+                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  roughness={0.55}
+                  metalness={0.05}
+                />
+              </mesh>
+            </group>
+          ) : item.shape === "arch_block" ? (
+            <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />
+              <meshStandardMaterial
+                color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                roughness={0.55}
+                metalness={0.05}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          ) : (
+            <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
+              <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />
+              <meshStandardMaterial
+                color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                roughness={0.55}
+                metalness={0.05}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          )}
+        </group>
       )}
 
       {/* Selection / boundary-fit indicator frame */}

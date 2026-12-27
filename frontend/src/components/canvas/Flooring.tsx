@@ -529,6 +529,8 @@ export function Flooring() {
   if (!flooring) return null;
 
   const thickness = Math.max(0.01, flooring.thickness_m ?? 0.04);
+  const elevY = flooring.y ?? 0;
+  const extraFloors = useSceneStore.getState().scene.floorings || [];
 
   const corners: [number, number][] = [
     [centerX - width / 2, centerZ - depth / 2],
@@ -542,7 +544,7 @@ export function Flooring() {
       <mesh
         ref={meshRef}
         name="flooring"
-        position={[centerX, -thickness / 2, centerZ]}
+        position={[centerX, elevY - thickness / 2, centerZ]}
         receiveShadow
         castShadow
         onClick={(e) => {
@@ -566,12 +568,30 @@ export function Flooring() {
           ref={(el) => {
             cornerRefs.current[idx] = el;
           }}
-          position={[cx, 0.06, cz]}
+          position={[cx, elevY + 0.06, cz]}
         >
           <sphereGeometry args={[0.11, 16, 16]} />
           <meshBasicMaterial color="#7ee85a" />
         </mesh>
       ))}
+      {extraFloors.map((ef) => {
+        const efThick = Math.max(0.01, ef.thickness_m ?? 0.04);
+        return (
+          <mesh
+            key={ef.id}
+            position={[ef.x ?? 0, (ef.y ?? 2.8) - efThick / 2, ef.z ?? 0]}
+            receiveShadow
+            castShadow
+          >
+            <boxGeometry args={[ef.width_m ?? 8, efThick, ef.depth_m ?? 8]} />
+            <meshStandardMaterial
+              color={ef.base_color || "#b8956a"}
+              roughness={ef.roughness ?? 0.65}
+              metalness={ef.metalness ?? 0.0}
+            />
+          </mesh>
+        );
+      })}
     </group>
   );
 }

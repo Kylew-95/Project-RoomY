@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nextUrl, setNextUrl] = useState<string>("/dashboard");
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
@@ -21,6 +22,11 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     const err = params.get("error");
     if (err) setError(err);
+    const next = params.get("next");
+    const plan = params.get("plan");
+    if (next && next.startsWith("/")) {
+      setNextUrl(plan ? `${next}?plan=${encodeURIComponent(plan)}` : next);
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,7 +35,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       await login(email, password);
-      router.push("/dashboard");
+      router.push(nextUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed.");
     } finally {

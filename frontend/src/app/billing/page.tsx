@@ -46,6 +46,13 @@ export default function BillingPage() {
   const { user, loading } = useAuth();
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get("plan");
+    if (p === "pro" || p === "studio") setIntentPlan(p);
+  }, []);
 
   const handleCheckout = async (plan: "pro" | "studio") => {
     setNotice(null);
@@ -127,6 +134,22 @@ export default function BillingPage() {
             {busy === "portal" ? "Opening..." : "Manage Billing Portal"}
           </button>
         </div>
+
+        {intentPlan && (user?.plan || "free") !== intentPlan && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#7ee85a]/40 bg-[#7ee85a]/10 p-4 text-sm text-[#d2e6d1]">
+            <span>
+              Selected plan: <strong className="capitalize text-[#7ee85a]">{intentPlan}</strong>. Click to continue to checkout once Stripe is enabled.
+            </span>
+            <button
+              type="button"
+              disabled={busy === intentPlan}
+              onClick={() => void handleCheckout(intentPlan)}
+              className="h-8 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+            >
+              {busy === intentPlan ? "Checking..." : `Continue to ${intentPlan}`}
+            </button>
+          </div>
+        )}
 
         {notice && (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200">

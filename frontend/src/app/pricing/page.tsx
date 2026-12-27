@@ -61,7 +61,7 @@ export default function PricingPage() {
   const handleSelectPlan = async (plan: "pro" | "studio") => {
     setNotice(null);
     if (!user) {
-      router.push("/login");
+      router.push(`/auth/login?next=/billing&plan=${plan}`);
       return;
     }
     setLoadingPlan(plan);

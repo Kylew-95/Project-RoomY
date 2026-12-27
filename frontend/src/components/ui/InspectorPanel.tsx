@@ -99,6 +99,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const [linkFloor, setLinkFloor] = React.useState(true);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const setFlooring = useSceneStore((s) => s.setFlooring);
+  const addExtraFloor = useSceneStore((s) => s.addExtraFloor);
+  const removeExtraFloor = useSceneStore((s) => s.removeExtraFloor);
   const bumpLibraryRevision = useSceneStore((s) => s.bumpLibraryRevision);
   const addGroup = useSceneStore((s) => s.addGroup);
   const renameGroup = useSceneStore((s) => s.renameGroup);
@@ -528,6 +530,36 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Shape</span>
+            <div className="grid grid-cols-4 gap-1">
+              {(
+                [
+                  { id: "box", label: "Box" },
+                  { id: "cylinder", label: "Cylinder" },
+                  { id: "l_shape", label: "L-Shape" },
+                  { id: "arch_block", label: "Block" },
+                ] as const
+              ).map((sh) => {
+                const active = (selectedFurniture.shape || "box") === sh.id;
+                return (
+                  <button
+                    key={sh.id}
+                    type="button"
+                    onClick={() => updateFurniture(selectedFurniture.id, { shape: sh.id })}
+                    className={`flex h-7 items-center justify-center rounded border text-[10px] font-medium transition ${
+                      active
+                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                        : "border-white/10 text-muted-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {sh.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -1399,14 +1431,67 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 }}
               />
             </div>
-            <NumInput
-              label="Thickness (m)"
-              value={scene.flooring.thickness_m ?? 0.04}
-              step={0.01}
-              min={0.01}
-              max={0.5}
-              onChange={(v) => updateFlooring({ thickness_m: Math.max(0.01, v) })}
-            />
+            <div className="grid grid-cols-2 gap-2">
+              <NumInput
+                label="Thickness (m)"
+                value={scene.flooring.thickness_m ?? 0.04}
+                step={0.01}
+                min={0.01}
+                max={0.5}
+                onChange={(v) => updateFlooring({ thickness_m: Math.max(0.01, v) })}
+              />
+              <NumInput
+                label="Elevation Y (m)"
+                value={scene.flooring.y ?? 0}
+                step={0.1}
+                onChange={(v) => updateFlooring({ y: v })}
+              />
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 w-full text-[11px]"
+              onClick={() => {
+                const existing = scene.floorings || [];
+                const nextLevel = existing.length + 2;
+                addExtraFloor({
+                  ...scene.flooring!,
+                  id: `floor-lvl-${Date.now()}`,
+                  name: `Level ${nextLevel}`,
+                  y: Number((((existing.length + 1) * 2.8)).toFixed(2)),
+                  albedo_url: null,
+                  normal_url: null,
+                  roughness_url: null,
+                });
+              }}
+            >
+              + Add Floor Level
+            </Button>
+            {(scene.floorings || []).length > 0 && (
+              <div className="space-y-1 pt-1">
+                {(scene.floorings || []).map((ef) => (
+                  <div
+                    key={ef.id}
+                    className="flex items-center justify-between rounded border border-white/10 bg-background/50 px-2 py-1 text-[10px]"
+                  >
+                    <span className="truncate">
+                      {ef.name} · y={(ef.y ?? 2.8).toFixed(1)} m
+                    </span>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-5 w-5 text-destructive"
+                      title="Delete floor level"
+                      onClick={() => removeExtraFloor(ef.id)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <Button
             size="sm"

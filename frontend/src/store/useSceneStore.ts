@@ -66,9 +66,11 @@ interface SceneStore {
   removeFurniture: (id: string) => void;
   flipFurniture: (id: string, axis: "h" | "v") => void;
 
-  // Flooring
+  // Flooring (single active + multi-level extra slabs)
   setFlooring: (flooring: FlooringConfig | null) => void;
   updateFlooring: (patch: Partial<FlooringConfig>) => void;
+  addExtraFloor: (floor: FlooringConfig) => void;
+  removeExtraFloor: (id: string) => void;
 
   // Groups (user-created, renameable room/asset groups)
   addGroup: (name?: string) => string;
@@ -273,6 +275,26 @@ export const useSceneStore = create<SceneStore>((set) => ({
       scene: {
         ...state.scene,
         flooring: state.scene.flooring ? { ...state.scene.flooring, ...patch } : null,
+      },
+      dirty: true,
+    })),
+  addExtraFloor: (floor) =>
+    set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
+      scene: {
+        ...state.scene,
+        floorings: [...(state.scene.floorings || []), floor],
+      },
+      dirty: true,
+    })),
+  removeExtraFloor: (id) =>
+    set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
+      scene: {
+        ...state.scene,
+        floorings: (state.scene.floorings || []).filter((f) => f.id !== id),
       },
       dirty: true,
     })),

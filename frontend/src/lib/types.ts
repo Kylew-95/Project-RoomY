@@ -60,6 +60,8 @@ export interface Divider {
   label: string;
 }
 
+export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block";
+
 export interface FurnitureItem {
   id: string;
   name: string;
@@ -78,6 +80,7 @@ export interface FurnitureItem {
   flip_h: boolean;
   flip_v: boolean;
   color: string;
+  shape?: FurnitureShape;
   locked?: boolean;
   category?: string;
 }
@@ -98,8 +101,9 @@ export interface FlooringConfig {
   roughness_url?: string | null;
   roughness: number;
   metalness: number;
-  // Optional manual transform (when unset, flooring auto-fits inside walls)
+  // Optional manual transform (when unset, flooring defaults to 8×8 at y=0)
   x?: number;
+  y?: number;
   z?: number;
   width_m?: number;
   depth_m?: number;
@@ -125,6 +129,7 @@ export interface SceneState {
   dividers: Divider[];
   furniture: FurnitureItem[];
   flooring: FlooringConfig | null;
+  floorings?: FlooringConfig[];
   groups?: SceneGroup[];
   scale_mode: ScaleMode;
   scale_confidence_margin_pct: number | null;
