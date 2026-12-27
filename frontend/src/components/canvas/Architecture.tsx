@@ -502,6 +502,13 @@ function WallMesh({ wall }: { wall: Wall }) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
+      {isSelected && (
+        <mesh position={[0, wall.height_m / 2, 0]} raycast={() => {}}>
+          <boxGeometry args={[length + 0.02, wall.height_m + 0.02, wall.thickness_m + 0.02]} />
+          <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.45} />
+        </mesh>
+      )}
+
       {blocks.map((b) => (
         <mesh key={b.key} position={[b.centerX, b.centerY, 0]} castShadow receiveShadow>
           <boxGeometry args={[b.width, b.height, wall.thickness_m]} />
@@ -510,15 +517,17 @@ function WallMesh({ wall }: { wall: Wall }) {
           <meshStandardMaterial attach="material-2" color={edgeColor} roughness={0.85} metalness={0.02} />
           <meshStandardMaterial attach="material-3" color={edgeColor} roughness={0.85} metalness={0.02} />
           <meshStandardMaterial
+            key={`in-${innerTex?.uuid || "none"}`}
             attach="material-4"
-            color={innerTex && !isSelected ? "#ffffff" : innerColor}
+            color={innerTex ? "#ffffff" : innerColor}
             map={innerTex || undefined}
             roughness={0.85}
             metalness={0.02}
           />
           <meshStandardMaterial
+            key={`out-${outerTex?.uuid || "none"}`}
             attach="material-5"
-            color={outerTex && !isSelected ? "#ffffff" : outerColor}
+            color={outerTex ? "#ffffff" : outerColor}
             map={outerTex || undefined}
             roughness={0.85}
             metalness={0.02}
