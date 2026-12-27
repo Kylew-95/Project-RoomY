@@ -43,6 +43,10 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const addFurniture = useSceneStore((s) => s.addFurniture);
   const setFlooring = useSceneStore((s) => s.setFlooring);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const updateFloorById = useSceneStore((s) => s.updateFloorById);
+  const updateWall = useSceneStore((s) => s.updateWall);
+  const updateDivider = useSceneStore((s) => s.updateDivider);
+  const updateFurniture = useSceneStore((s) => s.updateFurniture);
   const addExtraFloor = useSceneStore((s) => s.addExtraFloor);
   const select = useSceneStore((s) => s.select);
   const currentFlooring = useSceneStore((s) => s.scene.flooring);
@@ -203,28 +207,89 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   };
 
   const handleApplySavedMaterial = (mat: SavedMaterial) => {
-    setFlooring({
-      id: mat.id,
-      name: mat.name,
-      pattern: (mat.pattern || "straight") as FlooringPattern,
-      rotation_deg: 0,
-      plank_width_m: mat.plank_width_m || 0.18,
-      plank_length_m: mat.plank_length_m || 1.2,
-      grout_width_m: 0.004,
-      grout_color: mat.grout_color || "#5b554c",
-      base_color: mat.albedo_url ? "#ffffff" : mat.base_color || "#b8956a",
-      albedo_url: mat.albedo_url,
-      normal_url: mat.normal_url,
-      roughness_url: mat.roughness_url,
-      roughness: 0.65,
-      metalness: 0.0,
-      width_m: currentFlooring?.width_m ?? 8,
-      depth_m: currentFlooring?.depth_m ?? 8,
-      thickness_m: currentFlooring?.thickness_m ?? 0.04,
-      x: currentFlooring?.x ?? 0,
-      z: currentFlooring?.z ?? 0,
-    });
-    setStatusMessage(null);
+    const state = useSceneStore.getState();
+    const { selectedId, selectedType } = state;
+    const matColor = mat.albedo_url ? "#ffffff" : mat.base_color || "#b8956a";
+
+    if (selectedType === "wall" && selectedId) {
+      updateWall(selectedId, {
+        inner_texture_url: mat.albedo_url ?? null,
+        outer_texture_url: mat.albedo_url ?? null,
+        inner_color: mat.albedo_url ? "#ffffff" : mat.base_color || "#e8e4dc",
+        outer_color: mat.albedo_url ? "#ffffff" : mat.base_color || "#e8e4dc",
+        color: mat.base_color || "#e8e4dc",
+      });
+      setStatusMessage(`Applied "${mat.name}" to wall.`);
+      return;
+    }
+
+    if (selectedType === "divider" && selectedId) {
+      updateDivider(selectedId, { color: mat.base_color || "#c9b8a3" });
+      setStatusMessage(`Applied "${mat.name}" to divider.`);
+      return;
+    }
+
+    if (selectedType === "furniture" && selectedId) {
+      updateFurniture(selectedId, { color: mat.base_color || "#b8956a" });
+      setStatusMessage(`Applied "${mat.name}" to item.`);
+      return;
+    }
+
+    if (selectedType === "floor" && selectedId) {
+      updateFloorById(selectedId, {
+        pattern: (mat.pattern || "straight") as FlooringPattern,
+        plank_width_m: mat.plank_width_m || 0.18,
+        plank_length_m: mat.plank_length_m || 1.2,
+        grout_color: mat.grout_color || "#5b554c",
+        base_color: matColor,
+        albedo_url: mat.albedo_url ?? null,
+        normal_url: mat.normal_url ?? null,
+        roughness_url: mat.roughness_url ?? null,
+      });
+      setStatusMessage(`Applied "${mat.name}" to selected floor.`);
+      return;
+    }
+
+    // Nothing selected — apply to existing primary floor or create a new floor slab
+    if (currentFlooring) {
+      updateFloorById(currentFlooring.id, {
+        pattern: (mat.pattern || "straight") as FlooringPattern,
+        plank_width_m: mat.plank_width_m || 0.18,
+        plank_length_m: mat.plank_length_m || 1.2,
+        grout_color: mat.grout_color || "#5b554c",
+        base_color: matColor,
+        albedo_url: mat.albedo_url ?? null,
+        normal_url: mat.normal_url ?? null,
+        roughness_url: mat.roughness_url ?? null,
+      });
+      setStatusMessage(`Applied "${mat.name}" to floor.`);
+    } else {
+      const id = `floor-${Date.now()}`;
+      setFlooring({
+        id,
+        name: "Level 1",
+        pattern: (mat.pattern || "straight") as FlooringPattern,
+        rotation_deg: 0,
+        plank_width_m: mat.plank_width_m || 0.18,
+        plank_length_m: mat.plank_length_m || 1.2,
+        grout_width_m: 0.004,
+        grout_color: mat.grout_color || "#5b554c",
+        base_color: matColor,
+        albedo_url: mat.albedo_url,
+        normal_url: mat.normal_url,
+        roughness_url: mat.roughness_url,
+        roughness: 0.65,
+        metalness: 0.0,
+        width_m: 8,
+        depth_m: 8,
+        thickness_m: 0.04,
+        x: 0,
+        y: 0,
+        z: 0,
+      });
+      select(id, "floor");
+      setStatusMessage(`Applied "${mat.name}" to new floor.`);
+    }
   };
 
   const handleScrapeUrl = async (e: React.FormEvent) => {
@@ -661,62 +726,43 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-1">
-            {savedMaterials.map((m) => {
-              const isApplied =
-                Boolean(currentFlooring) &&
-                (m.albedo_url
-                  ? currentFlooring?.albedo_url === m.albedo_url
-                  : currentFlooring?.id === m.id);
-              return (
-                <div
-                  key={m.id}
-                  className={`flex items-center gap-1 rounded border pl-2 pr-1 py-1 text-[11px] transition ${
-                    isApplied
-                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
-                      : "border-white/10 bg-background/60 hover:border-[#7ee85a]/60 hover:bg-secondary"
-                  }`}
+            {savedMaterials.map((m) => (
+              <div
+                key={m.id}
+                className="flex items-center gap-1 rounded border border-white/10 bg-background/60 pl-2 pr-1 py-1 text-[11px] transition hover:border-[#7ee85a]/60 hover:bg-secondary"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleApplySavedMaterial(m)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
-                  <button
-                    type="button"
-                    disabled={isApplied}
-                    onClick={() => {
-                      if (isApplied) return;
-                      handleApplySavedMaterial(m);
-                    }}
-                    className={`flex min-w-0 flex-1 items-center gap-2 text-left ${
-                      isApplied ? "cursor-default" : ""
-                    }`}
-                  >
-                    {m.albedo_url ? (
-                      <img
-                        src={m.albedo_url}
-                        alt={m.name}
-                        className="h-5 w-5 shrink-0 rounded border border-white/20 object-cover"
-                      />
-                    ) : (
-                      <span
-                        className="h-5 w-5 shrink-0 rounded border border-white/20"
-                        style={{ backgroundColor: m.base_color || "#b8956a" }}
-                      />
-                    )}
-                    <span className="flex-1 truncate">{m.name}</span>
-                    <span className="text-[9px] font-medium">
-                      {isApplied ? "Applied ✓" : "Apply"}
-                    </span>
-                  </button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title="Delete material and image"
-                    className="h-6 w-6 shrink-0 text-destructive"
-                    onClick={() => void handleDeleteMaterial(m)}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              );
-            })}
+                  {m.albedo_url ? (
+                    <img
+                      src={m.albedo_url}
+                      alt={m.name}
+                      className="h-5 w-5 shrink-0 rounded border border-white/20 object-cover"
+                    />
+                  ) : (
+                    <span
+                      className="h-5 w-5 shrink-0 rounded border border-white/20"
+                      style={{ backgroundColor: m.base_color || "#b8956a" }}
+                    />
+                  )}
+                  <span className="flex-1 truncate">{m.name}</span>
+                  <span className="text-[9px] font-medium text-[#7ee85a]">Apply</span>
+                </button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  title="Delete material and image"
+                  className="h-6 w-6 shrink-0 text-destructive"
+                  onClick={() => void handleDeleteMaterial(m)}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
+            ))}
           </div>
         )}
       </CollapsibleSection>
