@@ -214,10 +214,10 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             {(scene.groups || []).map((grp) => {
               const isExpanded = expandedGroupId === grp.id;
               const allItems: { id: string; label: string }[] = [
-                ...scene.walls.map((w, i) => ({ id: w.id, label: `Wall ${i + 1}` })),
+                ...scene.walls.map((w, i) => ({ id: w.id, label: w.name || `Wall ${i + 1}` })),
                 ...scene.dividers.map((d, i) => ({ id: d.id, label: d.label || `Divider ${i + 1}` })),
                 ...scene.furniture.map((f) => ({ id: f.id, label: f.name })),
-                ...(scene.flooring ? [{ id: scene.flooring.id, label: `Floor · ${scene.flooring.name}` }] : []),
+                ...allFloors.map((fl, i) => ({ id: fl.id, label: `Floor · ${fl.name || `Floor ${i + 1}`}` })),
               ];
               return (
                 <div key={grp.id} className="space-y-1.5 rounded-md border border-white/10 bg-background/50 p-2">
@@ -250,7 +250,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       type="button"
                       size="icon"
                       variant="ghost"
-                      title="Delete group (keeps items)"
+                      title="Delete room & all items inside"
                       className="h-6 w-6 shrink-0 text-destructive"
                       onClick={() => removeGroup(grp.id)}
                     >
@@ -344,7 +344,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
                       style={{ backgroundColor: w.color }}
                     />
-                    <span className="truncate">Wall {idx + 1}</span>
+                    <span className="truncate">{w.name || `Wall ${idx + 1}`}</span>
                   </button>
                   <Button
                     type="button"
@@ -588,6 +588,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </Button>
             </div>
           </div>
+
+          <label className="block space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Name</span>
+            <input
+              type="text"
+              value={selectedFurniture.name}
+              onChange={(e) => updateFurniture(selectedFurniture.id, { name: e.target.value })}
+              className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
+            />
+          </label>
 
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Shape</span>
@@ -859,6 +869,17 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </Button>
             </div>
           </div>
+
+          <label className="block space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Name</span>
+            <input
+              type="text"
+              value={selectedWall.name || ""}
+              placeholder="Wall Segment"
+              onChange={(e) => updateWall(selectedWall.id, { name: e.target.value })}
+              className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
+            />
+          </label>
 
           <div className="space-y-1.5">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Wall Shape</span>

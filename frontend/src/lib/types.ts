@@ -35,6 +35,7 @@ export type WallShape = "straight" | "curve" | "s_curve" | "wave" | "zigzag";
 
 export interface Wall {
   id: string;
+  name?: string;
   x1: number;
   z1: number;
   x2: number;

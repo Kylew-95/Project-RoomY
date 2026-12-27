@@ -396,15 +396,32 @@ export const useSceneStore = create<SceneStore>((set) => ({
       dirty: true,
     })),
   removeGroup: (id) =>
-    set((state) => ({
-      past: pushHistory(state.past, state.scene),
-      future: [],
-      scene: {
-        ...state.scene,
-        groups: (state.scene.groups || []).filter((g) => g.id !== id),
-      },
-      dirty: true,
-    })),
+    set((state) => {
+      const grp = (state.scene.groups || []).find((g) => g.id === id);
+      const members = new Set(grp?.memberIds || []);
+      const nextFlooring =
+        state.scene.flooring && members.has(state.scene.flooring.id)
+          ? null
+          : state.scene.flooring;
+      const nextFloorings = (state.scene.floorings || []).filter((f) => !members.has(f.id));
+      const keepSelected = state.selectedId && !members.has(state.selectedId);
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: {
+          ...state.scene,
+          walls: state.scene.walls.filter((w) => !members.has(w.id)),
+          dividers: state.scene.dividers.filter((d) => !members.has(d.id)),
+          furniture: state.scene.furniture.filter((f) => !members.has(f.id)),
+          flooring: nextFlooring,
+          floorings: nextFloorings,
+          groups: (state.scene.groups || []).filter((g) => g.id !== id),
+        },
+        selectedId: keepSelected ? state.selectedId : null,
+        selectedType: keepSelected ? state.selectedType : null,
+        dirty: true,
+      };
+    }),
   toggleItemInGroup: (groupId, itemId) =>
     set((state) => ({
       scene: {
