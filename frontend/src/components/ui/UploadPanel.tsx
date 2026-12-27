@@ -71,6 +71,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       supabase
         .from("furniture_assets")
         .select("id, name, source_url, image_url, model_url, width_m, depth_m, height_m, color, category")
+        .neq("category", "deleted")
         .order("created_at", { ascending: false })
         .limit(20),
       supabase
@@ -172,22 +173,17 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   const handleDeleteAsset = async (asset: SavedAsset) => {
     if (!supabase || !user) return;
-    if (asset.model_url && asset.model_url.includes("/room-models/")) {
-      try {
-        const afterBucket = asset.model_url.split("/room-models/")[1]?.split("?")[0];
-        if (afterBucket) {
-          await supabase.storage.from("room-models").remove([decodeURIComponent(afterBucket)]);
-        }
-      } catch {
-        // Proceed deleting DB row even if file was already removed
-      }
-    }
-    const { error } = await supabase.from("furniture_assets").delete().eq("id", asset.id);
+    // Soft-delete so the model and thumbnail remain recoverable in Dashboard -> Assets
+    const { error } = await supabase
+      .from("furniture_assets")
+      .update({ category: "deleted" })
+      .eq("id", asset.id);
     if (error) {
-      setStatusMessage(`Could not delete asset: ${error.message}`);
+      setStatusMessage(`Could not remove asset: ${error.message}`);
       return;
     }
     setSavedAssets((prev) => prev.filter((a) => a.id !== asset.id));
+    setStatusMessage(`Removed "${asset.name}" — restore or re-download it anytime in Dashboard → Assets.`);
   };
 
   const handleDeleteMaterial = async (mat: SavedMaterial) => {

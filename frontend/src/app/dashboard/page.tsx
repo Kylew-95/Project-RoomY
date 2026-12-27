@@ -24,6 +24,7 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import { Download, RotateCcw } from "lucide-react";
 
 interface DashboardProject {
   id: string;
@@ -268,18 +269,36 @@ export default function DashboardPage() {
     if (!supabase) return;
     setError(null);
     try {
-      const target = assets.find((a) => a.id === assetId);
-      if (target?.model_url && target.model_url.includes("/room-models/")) {
-        const afterBucket = target.model_url.split("/room-models/")[1]?.split("?")[0];
-        if (afterBucket) {
-          await supabase.storage.from("room-models").remove([decodeURIComponent(afterBucket)]);
-        }
-      }
-      const { error: delErr } = await supabase.from("furniture_assets").delete().eq("id", assetId);
-      if (delErr) throw delErr;
-      setAssets((prev) => prev.filter((a) => a.id !== assetId));
+      // Soft-delete so the thumbnail and .glb stay recoverable without re-entering a task ID
+      const { error: updErr } = await supabase
+        .from("furniture_assets")
+        .update({ category: "deleted" })
+        .eq("id", assetId);
+      if (updErr) throw updErr;
+      setAssets((prev) =>
+        prev.map((a) => (a.id === assetId ? { ...a, category: "deleted" } : a))
+      );
+      setAssetStatus("Asset moved to Removed below — you can restore or re-download it anytime.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete asset.");
+      setError(err instanceof Error ? err.message : "Failed to remove asset.");
+    }
+  };
+
+  const handleRestoreAsset = async (assetId: string) => {
+    if (!supabase) return;
+    setError(null);
+    try {
+      const { error: updErr } = await supabase
+        .from("furniture_assets")
+        .update({ category: "imported" })
+        .eq("id", assetId);
+      if (updErr) throw updErr;
+      setAssets((prev) =>
+        prev.map((a) => (a.id === assetId ? { ...a, category: "imported" } : a))
+      );
+      setAssetStatus("Asset restored to your library.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to restore asset.");
     }
   };
 
@@ -578,53 +597,145 @@ export default function DashboardPage() {
                   {assetStatus}
                 </div>
               )}
-              {assets.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
-                  <Sofa className="mx-auto h-7 w-7 text-white/30" />
-                  <p className="mt-3 text-sm font-medium text-white/80">No saved assets yet</p>
-                  <p className="mt-1 text-xs text-white/45">
-                    Open a room studio to import furniture URLs or upload .glb meshes.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {assets.map((a) => (
-                    <div
-                      key={a.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {a.image_url ? (
-                          <img
-                            src={a.image_url}
-                            alt={a.name}
-                            className="h-12 w-12 shrink-0 rounded-md border border-white/15 bg-black/40 object-cover"
-                          />
-                        ) : (
-                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.04]">
-                            <Box className="h-5 w-5 text-[#7ee85a]/80" />
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{a.name}</p>
-                          <p className="mt-1 text-xs text-white/50">
-                            {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
+              {(() => {
+                const activeAssets = assets.filter((a) => a.category !== "deleted");
+                const removedAssets = assets.filter((a) => a.category === "deleted");
+                return (
+                  <div className="space-y-6">
+                    {activeAssets.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
+                        <Sofa className="mx-auto h-7 w-7 text-white/30" />
+                        <p className="mt-3 text-sm font-medium text-white/80">No active assets yet</p>
+                        <p className="mt-1 text-xs text-white/45">
+                          Open a room studio to import furniture URLs or upload .glb meshes.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {activeAssets.map((a) => {
+                          const glbUrl = a.model_url ? resolveAssetUrl(a.model_url) : null;
+                          return (
+                            <div
+                              key={a.id}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
+                            >
+                              <div className="flex min-w-0 items-center gap-3">
+                                {a.image_url ? (
+                                  <img
+                                    src={a.image_url}
+                                    alt={a.name}
+                                    className="h-12 w-12 shrink-0 rounded-md border border-white/15 bg-black/40 object-cover"
+                                  />
+                                ) : (
+                                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.04]">
+                                    <Box className="h-5 w-5 text-[#7ee85a]/80" />
+                                  </span>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold">{a.name}</p>
+                                  <p className="mt-1 text-xs text-white/50">
+                                    {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1">
+                                {glbUrl && (
+                                  <a
+                                    href={glbUrl}
+                                    download
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded p-1.5 text-white/45 hover:bg-white/10 hover:text-[#7ee85a]"
+                                    title="Download .glb"
+                                    aria-label="Download .glb"
+                                  >
+                                    <Download className="h-4 w-4" />
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteAsset(a.id)}
+                                  className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                                  title="Remove asset (stays recoverable)"
+                                  aria-label="Remove asset"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {removedAssets.length > 0 && (
+                      <div className="space-y-3 border-t border-white/10 pt-5">
+                        <div>
+                          <h2 className="text-sm font-semibold text-white/75">Removed &amp; Recoverable</h2>
+                          <p className="text-xs text-white/40">
+                            Removed assets stay archived here so you can restore or re-download them without a task ID.
                           </p>
                         </div>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                          {removedAssets.map((a) => {
+                            const glbUrl = a.model_url ? resolveAssetUrl(a.model_url) : null;
+                            return (
+                              <div
+                                key={a.id}
+                                className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b0b0b] p-4 opacity-60 transition hover:opacity-90"
+                              >
+                                <div className="flex min-w-0 items-center gap-3">
+                                  {a.image_url ? (
+                                    <img
+                                      src={a.image_url}
+                                      alt={a.name}
+                                      className="h-12 w-12 shrink-0 rounded-md border border-white/10 bg-black/40 object-cover grayscale"
+                                    />
+                                  ) : (
+                                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/[0.03]">
+                                      <Box className="h-5 w-5 text-white/40" />
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-white/75">{a.name}</p>
+                                    <p className="mt-1 text-xs text-white/40">
+                                      Removed · {a.width_m} × {a.depth_m} × {a.height_m} m
+                                    </p>
+                                  </div>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1">
+                                  {glbUrl && (
+                                    <a
+                                      href={glbUrl}
+                                      download
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="rounded p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+                                      title="Re-download .glb"
+                                      aria-label="Re-download .glb"
+                                    >
+                                      <Download className="h-4 w-4" />
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRestoreAsset(a.id)}
+                                    className="rounded p-1.5 text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                                    title="Restore asset"
+                                    aria-label="Restore asset"
+                                  >
+                                    <RotateCcw className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteAsset(a.id)}
-                        className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
-                        title="Delete asset"
-                        aria-label="Delete asset"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
             </section>
           )}
 
