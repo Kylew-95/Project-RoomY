@@ -656,7 +656,7 @@ function WallMesh({ wall }: { wall: Wall }) {
         .filter((o) => (o.shape && o.shape !== "rect") || o.arched)
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
-          const sillH = op.type === "door" ? 0 : op.sill_height_m;
+          const sillH = op.type === "door" && op.has_door !== false ? 0 : op.sill_height_m;
           const effShape = op.shape && op.shape !== "rect" ? op.shape : "arch";
           return (
             <group key={`${wall.id}-shape-${op.id}`} position={[cx, 0, 0]}>
@@ -669,6 +669,172 @@ function WallMesh({ wall }: { wall: Wall }) {
                 color={wall.color}
                 isSelected={isSelected}
               />
+            </group>
+          );
+        })}
+
+      {/* 3D draggable & asymmetric 4-corner resize handles for wall cutouts/openings when selected */}
+      {isSelected &&
+        wall.openings.map((op) => {
+          const sillH = op.type === "door" && op.has_door !== false ? 0 : op.sill_height_m;
+          const cx = op.offset_m + op.width_m / 2 - length / 2;
+          const cy = sillH + op.height_m / 2;
+          const handleZ = wall.thickness_m / 2 + 0.03;
+
+          const startWallPlaneDrag = (
+            e: ThreeEvent<PointerEvent>,
+            mode: "move" | { sx: number; sy: number }
+          ) => {
+            if (useSceneStore.getState().orbitMode) return;
+            if (mode === "move" && e.button !== 2) return;
+            if (mode !== "move" && e.button !== 0 && e.button !== 2) return;
+            e.stopPropagation();
+            commitHistory();
+
+            // Build world-space vertical plane passing through the wall centerline
+            const wallNormal = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+              new THREE.Vector3(0, 1, 0),
+              angleY
+            );
+            const wallOrigin = new THREE.Vector3(midX, wall.y ?? 0, midZ);
+            const wallPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(wallNormal, wallOrigin);
+            const worldHit = new THREE.Vector3();
+            const raycaster = new THREE.Raycaster();
+            const ndc = new THREE.Vector2();
+            const dom = gl.domElement;
+
+            const toLocal = (clientX: number, clientY: number) => {
+              const rect = dom.getBoundingClientRect();
+              ndc.set(
+                ((clientX - rect.left) / rect.width) * 2 - 1,
+                -((clientY - rect.top) / rect.height) * 2 + 1
+              );
+              raycaster.setFromCamera(ndc, e.camera);
+              if (!raycaster.ray.intersectPlane(wallPlane, worldHit)) return null;
+              const rel = worldHit.clone().sub(wallOrigin);
+              rel.applyAxisAngle(new THREE.Vector3(0, 1, 0), -angleY);
+              return { lx: rel.x, ly: rel.y };
+            };
+
+            const startLocal = toLocal(e.nativeEvent.clientX, e.nativeEvent.clientY);
+            if (!startLocal) return;
+
+            const origOffset = op.offset_m;
+            const origSill = sillH;
+            const origW = op.width_m;
+            const origH = op.height_m;
+            const origLeft = origOffset - length / 2;
+            const origRight = origLeft + origW;
+            const origBottom = origSill;
+            const origTop = origSill + origH;
+
+            setDraggingObject(true);
+            dom.style.cursor = mode === "move" ? "grabbing" : "nwse-resize";
+
+            const onMove = (moveEv: PointerEvent) => {
+              const cur = toLocal(moveEv.clientX, moveEv.clientY);
+              if (!cur) return;
+              const step = moveEv.shiftKey || moveEv.altKey ? 0.01 : 0.05;
+              const snap = (v: number) => Math.round(v / step) * step;
+
+              let nextOffset = origOffset;
+              let nextSill = origSill;
+              let nextW = origW;
+              let nextH = origH;
+
+              if (mode === "move") {
+                nextOffset = snap(origOffset + (cur.lx - startLocal.lx));
+                nextSill = snap(origSill + (cur.ly - startLocal.ly));
+              } else {
+                const anchorX = mode.sx === 1 ? origLeft : origRight;
+                const anchorY = mode.sy === 1 ? origBottom : origTop;
+                const px = snap(cur.lx);
+                const py = snap(cur.ly);
+                nextW = Math.max(0.2, Math.abs(px - anchorX));
+                nextH = Math.max(0.2, Math.abs(py - anchorY));
+                const left = Math.min(px, anchorX);
+                const bottom = Math.min(py, anchorY);
+                nextOffset = left + length / 2;
+                nextSill = bottom;
+              }
+
+              updateWall(wall.id, {
+                openings: wall.openings.map((o) =>
+                  o.id === op.id
+                    ? {
+                        ...o,
+                        offset_m: Number(nextOffset.toFixed(3)),
+                        sill_height_m: Number(nextSill.toFixed(3)),
+                        width_m: Number(nextW.toFixed(3)),
+                        height_m: Number(nextH.toFixed(3)),
+                      }
+                    : o
+                ),
+              });
+            };
+
+            const stop = () => {
+              setDraggingObject(false);
+              dom.style.cursor = "auto";
+              window.removeEventListener("pointermove", onMove);
+              window.removeEventListener("pointerup", stop);
+              window.removeEventListener("pointercancel", stop);
+            };
+
+            window.addEventListener("pointermove", onMove);
+            window.addEventListener("pointerup", stop);
+            window.addEventListener("pointercancel", stop);
+          };
+
+          const corners: [number, number][] = [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ];
+
+          return (
+            <group key={`wall-op-handles-${op.id}`}>
+              <mesh
+                position={[cx, cy, handleZ]}
+                onPointerDown={(e) => startWallPlaneDrag(e, "move")}
+              >
+                <planeGeometry args={[op.width_m, op.height_m]} />
+                <meshBasicMaterial
+                  color="#7ee85a"
+                  transparent
+                  opacity={0.14}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+              <mesh
+                position={[cx, cy, -handleZ]}
+                onPointerDown={(e) => startWallPlaneDrag(e, "move")}
+              >
+                <planeGeometry args={[op.width_m, op.height_m]} />
+                <meshBasicMaterial
+                  color="#7ee85a"
+                  transparent
+                  opacity={0.14}
+                  side={THREE.DoubleSide}
+                  depthWrite={false}
+                />
+              </mesh>
+              {corners.map(([sx, sy], cIdx) => (
+                <mesh
+                  key={`wall-op-corner-${op.id}-${cIdx}`}
+                  position={[
+                    cx + sx * (op.width_m / 2),
+                    cy + sy * (op.height_m / 2),
+                    handleZ,
+                  ]}
+                  onPointerDown={(e) => startWallPlaneDrag(e, { sx, sy })}
+                >
+                  <sphereGeometry args={[0.085, 14, 14]} />
+                  <meshBasicMaterial color="#7ee85a" />
+                </mesh>
+              ))}
             </group>
           );
         })}

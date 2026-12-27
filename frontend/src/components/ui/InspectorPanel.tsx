@@ -1450,11 +1450,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         label="Pos (m)"
                         value={op.offset_m}
                         step={0.05}
-                        min={0}
-                        max={maxOffset}
-                        onChange={(v) =>
-                          patchOpening({ offset_m: Math.max(0, Math.min(maxOffset, v)) })
-                        }
+                        onChange={(v) => patchOpening({ offset_m: v })}
                       />
                       <NumInput
                         label="Width"
@@ -1463,11 +1459,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         min={0.3}
                         max={wallMetrics.length}
                         onChange={(v) => {
-                          const w = Math.max(0.3, Math.min(wallMetrics.length, v));
-                          patchOpening({
-                            width_m: w,
-                            offset_m: Math.max(0, Math.min(wallMetrics.length - w, op.offset_m)),
-                          });
+                          const w = Math.max(0.2, Math.min(wallMetrics.length, v));
+                          patchOpening({ width_m: w });
                         }}
                       />
                       <NumInput
@@ -1483,23 +1476,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         }
                       />
                     </div>
+                    {(op.type === "window" || isCutout) && (
+                      <NumInput
+                        label="Sill Height (m)"
+                        value={op.sill_height_m}
+                        step={0.05}
+                        onChange={(v) => patchOpening({ sill_height_m: v })}
+                      />
+                    )}
                     {op.type === "window" && (
                       <>
-                        <NumInput
-                          label="Sill Height (m)"
-                          value={op.sill_height_m}
-                          step={0.05}
-                          min={0}
-                          max={Math.max(0, selectedWall.height_m - op.height_m)}
-                          onChange={(v) =>
-                            patchOpening({
-                              sill_height_m: Math.max(
-                                0,
-                                Math.min(selectedWall.height_m - op.height_m, v)
-                              ),
-                            })
-                          }
-                        />
                         <div className="space-y-1 pt-0.5">
                           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                             Window Grille
