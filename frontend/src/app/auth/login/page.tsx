@@ -55,9 +55,9 @@ export default function LoginPage() {
           <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-[36px]">
             Log in
           </h1>
-          <p className="text-sm text-[#9e97b0]">
+          <p className="text-sm text-[#98b0a3]">
             Don&apos;t have an account?{" "}
-            <Link href="/auth/signup" className="text-[#a89cf0] underline underline-offset-4 hover:text-white">
+            <Link href="/auth/signup" className="text-[#7ee85a] underline underline-offset-4 hover:text-white">
               Create one
             </Link>
           </p>
@@ -85,7 +85,7 @@ export default function LoginPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
-            className="h-12 w-full rounded-lg border border-transparent bg-[#3b364c] px-4 text-sm text-white placeholder-[#8e88a1] outline-none transition focus:border-[#7c6ae6] focus:ring-2 focus:ring-[#7c6ae6]/40"
+            className="h-12 w-full rounded-sm border border-white/10 bg-[#162923] px-4 text-sm text-white placeholder-[#7d9488] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
           />
 
           <div className="relative">
@@ -97,7 +97,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="h-12 w-full rounded-lg border border-transparent bg-[#3b364c] pl-4 pr-11 text-sm text-white placeholder-[#8e88a1] outline-none transition focus:border-[#7c6ae6] focus:ring-2 focus:ring-[#7c6ae6]/40"
+              className="h-12 w-full rounded-sm border border-white/10 bg-[#162923] pl-4 pr-11 text-sm text-white placeholder-[#7d9488] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
             />
             <button
               type="button"
@@ -112,7 +112,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting || googleLoading}
-            className="mt-2 h-12 w-full rounded-lg bg-[#6e54b5] text-sm font-medium text-white transition hover:bg-[#7d63c4] disabled:opacity-60"
+            className="mt-2 h-12 w-full rounded-sm bg-[#7ee85a] text-sm font-semibold text-[#0c1714] transition hover:bg-[#94f073] disabled:opacity-60"
           >
             {submitting ? "Signing in..." : "Log in"}
           </button>

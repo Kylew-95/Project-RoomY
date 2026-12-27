@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -10,88 +10,46 @@ const SLIDES = [
   {
     headline: ["Design Real-World Spaces,", "Before You Move a Wall"],
     gradient:
-      "radial-gradient(circle at 28% 18%, rgba(139,92,246,0.72) 0%, rgba(76,29,149,0.54) 38%, rgba(24,20,38,0.98) 100%)",
+      "radial-gradient(circle at 24% 18%, rgba(126,232,90,0.28) 0%, rgba(22,48,38,0.88) 45%, rgba(9,20,17,0.98) 100%)",
     driftX: "0%",
-    cloudShift: "0px",
   },
   {
     headline: ["Upload a Floorplan,", "Step Inside in 3D"],
     gradient:
-      "radial-gradient(circle at 74% 22%, rgba(124,106,230,0.74) 0%, rgba(67,56,202,0.48) 42%, rgba(22,19,36,0.98) 100%)",
+      "radial-gradient(circle at 78% 22%, rgba(210,230,209,0.24) 0%, rgba(19,43,35,0.9) 46%, rgba(8,18,15,0.98) 100%)",
     driftX: "-6%",
-    cloudShift: "42px",
   },
   {
     headline: ["Swap Flooring & Furniture,", "Verified to the Millimeter"],
     gradient:
-      "radial-gradient(circle at 48% 12%, rgba(167,139,250,0.62) 0%, rgba(88,28,135,0.52) 45%, rgba(20,17,33,0.98) 100%)",
-    driftX: "4%",
-    cloudShift: "-36px",
+      "radial-gradient(circle at 50% 14%, rgba(126,232,90,0.24) 0%, rgba(20,44,35,0.9) 48%, rgba(9,19,16,0.98) 100%)",
+    driftX: "5%",
   },
 ];
 
-function SculptedWaveArt({ driftX, cloudShift }: { driftX: string; cloudShift: string }) {
+function TileGridOverlay({ driftX }: { driftX: string }) {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      {/* Horizon atmosphere glows (GPU-composited transform) */}
       <div
-        className="absolute left-[10%] top-[24%] h-12 w-72 rounded-full bg-violet-400/20 blur-2xl"
-        style={{
-          transform: `translate3d(${cloudShift}, 0, 0)`,
-          transition: `transform 1100ms ${EASE_OUT}`,
-        }}
-      />
-      <div
-        className="absolute right-[6%] top-[33%] h-10 w-56 rounded-full bg-indigo-300/15 blur-2xl"
-        style={{
-          transform: `translate3d(calc(${cloudShift} * -0.8), 0, 0)`,
-          transition: `transform 1200ms ${EASE_OUT}`,
-        }}
-      />
-
-      {/* Fluid wave silhouettes using GPU translate3d */}
-      <svg
-        viewBox="0 0 720 720"
-        preserveAspectRatio="xMidYMax slice"
-        className="absolute inset-y-0 -left-[10%] h-full w-[120%]"
+        className="absolute inset-y-0 -left-[10%] grid w-[120%] grid-cols-4 grid-rows-4"
         style={{
           transform: `translate3d(${driftX}, 0, 0)`,
           transition: `transform 1100ms ${EASE_OUT}`,
           willChange: "transform",
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)",
+          backgroundSize: "25% 25%",
         }}
       >
-        <defs>
-          <linearGradient id="dune1" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#7c68b8" stopOpacity="0.62" />
-            <stop offset="55%" stopColor="#2e2742" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#171324" stopOpacity="1" />
-          </linearGradient>
-          <linearGradient id="dune2" x1="0" y1="0" x2="0.8" y2="1">
-            <stop offset="0%" stopColor="#564a7a" stopOpacity="0.78" />
-            <stop offset="100%" stopColor="#120f1c" stopOpacity="0.98" />
-          </linearGradient>
-          <linearGradient id="ridgeGlow" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#c4b5fd" stopOpacity="0" />
-            <stop offset="50%" stopColor="#ddd6fe" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#c4b5fd" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-
-        <path
-          d="M-60,415 Q190,285 370,355 T780,385 L780,760 L-60,760 Z"
-          fill="url(#dune1)"
-        />
-        <path
-          d="M-60,415 Q190,285 370,355 T780,385"
-          fill="none"
-          stroke="url(#ridgeGlow)"
-          strokeWidth="2"
-        />
-        <path
-          d="M-60,510 Q250,350 480,485 T780,450 L780,760 L-60,760 Z"
-          fill="url(#dune2)"
-        />
-      </svg>
+        <div className="col-start-2 row-start-2 flex flex-col justify-between bg-[#d2e6d1]/15 p-3 backdrop-blur-[2px]">
+          <Plus className="ml-auto h-3.5 w-3.5 text-white/50" />
+          <span className="text-[11px] font-medium text-white/80">Exact Fit</span>
+        </div>
+        <div className="col-start-3 row-start-3 flex flex-col justify-between bg-[#7ee85a]/85 p-3 text-[#0c1714]">
+          <Plus className="ml-auto h-3.5 w-3.5 opacity-60" />
+          <span className="text-[11px] font-semibold">Live PBR</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -146,17 +104,16 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
       className="flex min-h-screen w-full items-center justify-center p-4 sm:p-8"
       style={{
         background:
-          "radial-gradient(circle at 20% 20%, #706a8a 0%, #5b5571 45%, #49445e 100%)",
+          "radial-gradient(circle at 20% 20%, #162922 0%, #0d1915 55%, #07100d 100%)",
       }}
     >
-      <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-[22px] bg-[#2b2738] p-3 shadow-[0_32px_80px_rgba(15,12,28,0.55)] ring-1 ring-white/10 lg:min-h-[640px] lg:grid-cols-[1.02fr_1fr] lg:p-4">
+      <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-xl bg-[#101f1b] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.55)] ring-1 ring-white/10 lg:min-h-[640px] lg:grid-cols-[1.02fr_1fr] lg:p-4">
         {/* Left visual showcase panel */}
         <div
-          className="relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-2xl p-6 text-white sm:p-8 lg:min-h-full"
+          className="relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-lg p-6 text-white sm:p-8 lg:min-h-full"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
         >
-          {/* Cross-fading stacked gradient backgrounds */}
           {SLIDES.map((slide, idx) => (
             <div
               key={idx}
@@ -169,21 +126,21 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
             />
           ))}
 
-          <SculptedWaveArt driftX={current.driftX} cloudShift={current.cloudShift} />
+          <TileGridOverlay driftX={current.driftX} />
 
           {/* Top bar */}
           <div className="relative z-10 flex items-center justify-between">
             <Link
               href="/"
-              className="text-xl font-bold tracking-[0.14em] text-white transition-opacity hover:opacity-85"
+              className="text-lg font-bold tracking-[0.12em] text-white transition-opacity hover:opacity-85"
             >
               RoomY
             </Link>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-white/25"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition-colors hover:bg-white/20"
             >
-              Back to website
+              Back to site
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -197,7 +154,7 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
                 return (
                   <h2
                     key={idx}
-                    className="absolute inset-x-0 top-0 text-2xl font-medium leading-snug tracking-tight text-white sm:text-[28px]"
+                    className="absolute inset-x-0 top-0 text-2xl font-medium leading-snug tracking-tight text-white sm:text-[26px]"
                     style={{
                       opacity: isActive ? 1 : 0,
                       transform: `translate3d(0, ${offsetY}, 0)`,
@@ -222,10 +179,10 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     aria-label={`Slide ${idx + 1}`}
                     onClick={() => setActiveSlide(idx)}
-                    className="h-1 rounded-full bg-white/35 hover:bg-white/60"
+                    className="h-1 rounded-full"
                     style={{
-                      width: isActive ? "28px" : "16px",
-                      backgroundColor: isActive ? "#ffffff" : "rgba(255,255,255,0.35)",
+                      width: isActive ? "28px" : "14px",
+                      backgroundColor: isActive ? "#7ee85a" : "rgba(255,255,255,0.3)",
                       transition: `width 700ms ${EASE_OUT}, background-color 500ms ${EASE_OUT}`,
                     }}
                   />
