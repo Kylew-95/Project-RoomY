@@ -259,6 +259,7 @@ export function Flooring() {
   const flooring = useSceneStore((s) => s.scene.flooring);
   const snapGrid = useSceneStore((s) => s.snapSettings.grid);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
+  const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const { albedo, normal, roughness } = usePbrTextures(flooring);
 
@@ -312,6 +313,7 @@ export function Flooring() {
     if (!isRightClick && !e.shiftKey && !e.altKey) return;
     e.stopPropagation();
     if (!projectClientToFloor(e.nativeEvent.clientX, e.nativeEvent.clientY)) return;
+    commitHistory();
 
     dragRef.current = {
       active: true,

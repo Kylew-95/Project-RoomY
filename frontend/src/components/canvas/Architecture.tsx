@@ -99,6 +99,7 @@ function WallMesh({ wall }: { wall: Wall }) {
   const snapGrid = useSceneStore((s) => s.snapSettings.grid);
   const snapWalls = useSceneStore((s) => s.snapSettings.walls);
   const updateWall = useSceneStore((s) => s.updateWall);
+  const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === wall.id;
   const dragRef = React.useRef<{
@@ -130,6 +131,7 @@ function WallMesh({ wall }: { wall: Wall }) {
     select(wall.id, "wall");
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     if (Math.abs(e.ray.direction.y) < 0.04) return;
+    commitHistory();
     try {
       (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
     } catch {
@@ -230,6 +232,7 @@ function WallMesh({ wall }: { wall: Wall }) {
   const startEndpointDrag = (end: "start" | "end") => (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(wall.id, "wall");
+    commitHistory();
     try {
       (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
     } catch {

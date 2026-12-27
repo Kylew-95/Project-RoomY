@@ -552,29 +552,99 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </Button>
 
           {selectedWall.openings.length > 0 && (
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase text-muted-foreground">Openings</span>
-              {selectedWall.openings.map((op) => (
-                <div
-                  key={op.id}
-                  className="flex items-center justify-between rounded border border-white/10 px-2 py-1 text-[11px]"
-                >
-                  <span className="capitalize">
-                    {op.type} ({op.width_m.toFixed(1)}×{op.height_m.toFixed(1)} m)
-                  </span>
-                  <button
-                    type="button"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() =>
-                      updateWall(selectedWall.id, {
-                        openings: selectedWall.openings.filter((o) => o.id !== op.id),
-                      })
-                    }
+            <div className="space-y-2">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Openings
+              </span>
+              {selectedWall.openings.map((op) => {
+                const patchOpening = (patch: Partial<typeof op>) =>
+                  updateWall(selectedWall.id, {
+                    openings: selectedWall.openings.map((o) =>
+                      o.id === op.id ? { ...o, ...patch } : o
+                    ),
+                  });
+                const maxOffset = Math.max(0, wallMetrics.length - op.width_m);
+                return (
+                  <div
+                    key={op.id}
+                    className="space-y-2 rounded-md border border-white/10 bg-background/60 p-2"
                   >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium capitalize text-foreground/90">
+                        {op.type}
+                      </span>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title={`Delete ${op.type}`}
+                        className="h-6 w-6 text-destructive"
+                        onClick={() =>
+                          updateWall(selectedWall.id, {
+                            openings: selectedWall.openings.filter((o) => o.id !== op.id),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <NumInput
+                        label="Pos (m)"
+                        value={op.offset_m}
+                        step={0.05}
+                        min={0}
+                        max={maxOffset}
+                        onChange={(v) =>
+                          patchOpening({ offset_m: Math.max(0, Math.min(maxOffset, v)) })
+                        }
+                      />
+                      <NumInput
+                        label="Width"
+                        value={op.width_m}
+                        step={0.05}
+                        min={0.3}
+                        max={wallMetrics.length}
+                        onChange={(v) => {
+                          const w = Math.max(0.3, Math.min(wallMetrics.length, v));
+                          patchOpening({
+                            width_m: w,
+                            offset_m: Math.max(0, Math.min(wallMetrics.length - w, op.offset_m)),
+                          });
+                        }}
+                      />
+                      <NumInput
+                        label="Height"
+                        value={op.height_m}
+                        step={0.05}
+                        min={0.3}
+                        max={selectedWall.height_m}
+                        onChange={(v) =>
+                          patchOpening({
+                            height_m: Math.max(0.3, Math.min(selectedWall.height_m, v)),
+                          })
+                        }
+                      />
+                    </div>
+                    {op.type === "window" && (
+                      <NumInput
+                        label="Sill Height (m)"
+                        value={op.sill_height_m}
+                        step={0.05}
+                        min={0}
+                        max={Math.max(0, selectedWall.height_m - op.height_m)}
+                        onChange={(v) =>
+                          patchOpening({
+                            sill_height_m: Math.max(
+                              0,
+                              Math.min(selectedWall.height_m - op.height_m, v)
+                            ),
+                          })
+                        }
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

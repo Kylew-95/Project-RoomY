@@ -39,6 +39,7 @@ interface SceneStore {
   resetScene: () => void;
   undo: () => void;
   redo: () => void;
+  commitHistory: () => void;
   markSaved: () => void;
   bumpLibraryRevision: () => void;
   select: (id: string | null, type?: "wall" | "divider" | "furniture" | "floor" | null) => void;
@@ -124,6 +125,11 @@ export const useSceneStore = create<SceneStore>((set) => ({
         dirty: true,
       };
     }),
+  commitHistory: () =>
+    set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
+    })),
   markSaved: () => set({ dirty: false }),
   bumpLibraryRevision: () => set((state) => ({ libraryRevision: state.libraryRevision + 1 })),
   select: (id, type = null) => set({ selectedId: id, selectedType: id ? type : null }),

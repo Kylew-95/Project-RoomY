@@ -84,7 +84,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   const handleQuickAddWall = () => {
     const id = `wall-${Date.now()}`;
-    const offset = useSceneStore.getState().scene.walls.length * 0.4;
+    const offset = useSceneStore.getState().scene.walls.length * 0.5;
     addWall({
       id,
       x1: -2,
