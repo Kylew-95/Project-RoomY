@@ -445,6 +445,69 @@ function WallMesh({ wall }: { wall: Wall }) {
   };
 
   const endpointDragRef = React.useRef<"start" | "end" | null>(null);
+  const wallShape = wall.shape || "straight";
+  const curveAmp = wall.curve_m ?? (wallShape === "straight" ? 0 : 1.0);
+  const isShapedWall = wallShape !== "straight" && Math.abs(curveAmp) >= 0.01;
+
+  const shapedWallGeo = useMemo<THREE.BufferGeometry | null>(() => {
+    if (!isShapedWall) return null;
+    const segments = wallShape === "zigzag" ? 8 : 32;
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const lx = (t - 0.5) * length;
+      let lz = 0;
+      if (wallShape === "curve") {
+        // Smooth quadratic arc peaking at t = 0.5
+        lz = 4 * curveAmp * t * (1 - t);
+      } else if (wallShape === "s_curve") {
+        // Smooth S-shape wave (1 full cycle)
+        lz = curveAmp * Math.sin(t * Math.PI * 2);
+      } else if (wallShape === "wave") {
+        // Double wave ripple (2 full cycles)
+        lz = curveAmp * Math.sin(t * Math.PI * 4);
+      } else if (wallShape === "zigzag") {
+        // Sharp pleated geometric zigzag
+        lz = (i % 2 === 0 ? 1 : -1) * curveAmp * (i === 0 || i === segments ? 0 : 1);
+      }
+      pts.push([lx, lz]);
+    }
+
+    const halfT = wall.thickness_m / 2;
+    const leftEdge: [number, number][] = [];
+    const rightEdge: [number, number][] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      const tx = next[0] - prev[0];
+      const tz = next[1] - prev[1];
+      const tLen = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tLen;
+      const nz = tx / tLen;
+      leftEdge.push([pts[i][0] + nx * halfT, pts[i][1] + nz * halfT]);
+      rightEdge.push([pts[i][0] - nx * halfT, pts[i][1] - nz * halfT]);
+    }
+
+    const shape = new THREE.Shape();
+    shape.moveTo(leftEdge[0][0], -leftEdge[0][1]);
+    for (let i = 1; i < leftEdge.length; i++) {
+      shape.lineTo(leftEdge[i][0], -leftEdge[i][1]);
+    }
+    for (let i = rightEdge.length - 1; i >= 0; i--) {
+      shape.lineTo(rightEdge[i][0], -rightEdge[i][1]);
+    }
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: wall.height_m, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+  }, [isShapedWall, wallShape, curveAmp, length, wall.thickness_m, wall.height_m]);
+
+  useEffect(() => {
+    return () => {
+      shapedWallGeo?.dispose();
+    };
+  }, [shapedWallGeo]);
 
   return (
     <group position={[0, wall.y ?? 0, 0]}>
@@ -538,7 +601,18 @@ function WallMesh({ wall }: { wall: Wall }) {
         </mesh>
       )}
 
-      {blocks.map((b) => (
+      {isShapedWall && shapedWallGeo ? (
+        <mesh geometry={shapedWallGeo} castShadow receiveShadow>
+          <meshStandardMaterial
+            key={`shaped-${innerTex?.uuid || "none"}`}
+            color={innerTex ? "#ffffff" : innerColor}
+            map={innerTex || undefined}
+            roughness={0.85}
+            metalness={0.02}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ) : blocks.map((b) => (
         <mesh key={b.key} position={[b.centerX, b.centerY, 0]} castShadow receiveShadow>
           <boxGeometry args={[b.width, b.height, wall.thickness_m]} />
           <meshStandardMaterial attach="material-0" color={edgeColor} roughness={0.85} metalness={0.02} />

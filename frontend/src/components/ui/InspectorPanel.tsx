@@ -860,6 +860,73 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Wall Shape</span>
+            <div className="grid grid-cols-5 gap-1">
+              {(
+                [
+                  { id: "straight", label: "Flat" },
+                  { id: "curve", label: "Curve" },
+                  { id: "s_curve", label: "S-Curve" },
+                  { id: "wave", label: "Wave" },
+                  { id: "zigzag", label: "Zigzag" },
+                ] as const
+              ).map((sh) => {
+                const active = (selectedWall.shape || "straight") === sh.id;
+                return (
+                  <button
+                    key={sh.id}
+                    type="button"
+                    onClick={() =>
+                      updateWall(selectedWall.id, {
+                        shape: sh.id,
+                        curve_m:
+                          sh.id === "straight"
+                            ? 0
+                            : selectedWall.curve_m && Math.abs(selectedWall.curve_m) >= 0.05
+                              ? selectedWall.curve_m
+                              : 1.0,
+                      })
+                    }
+                    className={`flex h-7 items-center justify-center rounded border px-0.5 text-[9px] font-medium transition ${
+                      active
+                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                        : "border-white/10 text-muted-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {sh.label}
+                  </button>
+                );
+              })}
+            </div>
+            {(selectedWall.shape || "straight") !== "straight" && (
+              <label className="block space-y-1">
+                <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
+                  <span>Curvature / Depth</span>
+                  <div className="flex items-center gap-1.5">
+                    <span>{(selectedWall.curve_m ?? 1.0).toFixed(2)} m</span>
+                    <button
+                      type="button"
+                      onClick={() => updateWall(selectedWall.id, { shape: "straight", curve_m: 0 })}
+                      className="text-[9px] text-[#7ee85a] hover:underline"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={-3}
+                  max={3}
+                  step={0.05}
+                  value={selectedWall.curve_m ?? 1.0}
+                  onChange={(e) => updateWall(selectedWall.id, { curve_m: Number(e.target.value) })}
+                  className="w-full accent-[#7ee85a]"
+                />
+              </label>
+            )}
+          </div>
+
           <div className="grid grid-cols-3 gap-2">
             <NumInput
               label="Center X (m)"

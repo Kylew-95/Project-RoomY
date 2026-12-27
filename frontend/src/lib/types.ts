@@ -31,6 +31,8 @@ export interface Opening {
   door_color?: string;
 }
 
+export type WallShape = "straight" | "curve" | "s_curve" | "wave" | "zigzag";
+
 export interface Wall {
   id: string;
   x1: number;
@@ -40,6 +42,8 @@ export interface Wall {
   y?: number;
   height_m: number;
   thickness_m: number;
+  shape?: WallShape;
+  curve_m?: number;
   color: string;
   inner_color?: string;
   outer_color?: string;
