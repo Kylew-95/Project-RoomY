@@ -529,10 +529,20 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           }
         }
 
-        updateFloorById(floor.id, {
-          x: Number(fx.toFixed(3)),
-          z: Number(fz.toFixed(3)),
-        });
+        const curLive = getCurrentSlab();
+        const nextFx = Number(fx.toFixed(3));
+        const nextFz = Number(fz.toFixed(3));
+        const stateNow = useSceneStore.getState();
+        const parentGrp = (stateNow.scene.groups || []).find((g) => g.memberIds.includes(floor.id));
+        if (parentGrp && curLive) {
+          stateNow.moveGroupLive(
+            parentGrp.id,
+            nextFx - (curLive.x ?? 0),
+            nextFz - (curLive.z ?? 0)
+          );
+        } else {
+          updateFloorById(floor.id, { x: nextFx, z: nextFz });
+        }
       };
 
       const stopDrag = () => {

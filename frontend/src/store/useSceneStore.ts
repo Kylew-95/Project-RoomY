@@ -82,6 +82,7 @@ interface SceneStore {
   removeGroup: (id: string) => void;
   toggleItemInGroup: (groupId: string, itemId: string) => void;
   moveGroup: (groupId: string, dx: number, dz: number) => void;
+  moveGroupLive: (groupId: string, dx: number, dz: number) => void;
   duplicateGroup: (groupId: string) => void;
 
   // Scale mode
@@ -447,6 +448,43 @@ export const useSceneStore = create<SceneStore>((set) => ({
       return {
         past: pushHistory(state.past, state.scene),
         future: [],
+        scene: {
+          ...state.scene,
+          walls: state.scene.walls.map((w) =>
+            members.has(w.id)
+              ? { ...w, x1: w.x1 + dx, z1: w.z1 + dz, x2: w.x2 + dx, z2: w.z2 + dz }
+              : w
+          ),
+          dividers: state.scene.dividers.map((d) =>
+            members.has(d.id) ? { ...d, x: d.x + dx, z: d.z + dz } : d
+          ),
+          furniture: state.scene.furniture.map((f) =>
+            members.has(f.id) ? { ...f, x: f.x + dx, z: f.z + dz } : f
+          ),
+          flooring:
+            state.scene.flooring && members.has(state.scene.flooring.id)
+              ? {
+                  ...state.scene.flooring,
+                  x: (state.scene.flooring.x ?? 0) + dx,
+                  z: (state.scene.flooring.z ?? 0) + dz,
+                }
+              : state.scene.flooring,
+          floorings: (state.scene.floorings || []).map((fl) =>
+            members.has(fl.id)
+              ? { ...fl, x: (fl.x ?? 0) + dx, z: (fl.z ?? 0) + dz }
+              : fl
+          ),
+        },
+        dirty: true,
+      };
+    }),
+  moveGroupLive: (groupId, dx, dz) =>
+    set((state) => {
+      if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return state;
+      const grp = (state.scene.groups || []).find((g) => g.id === groupId);
+      if (!grp || grp.memberIds.length === 0) return state;
+      const members = new Set(grp.memberIds);
+      return {
         scene: {
           ...state.scene,
           walls: state.scene.walls.map((w) =>

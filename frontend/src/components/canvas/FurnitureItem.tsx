@@ -152,7 +152,13 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
         state.snapSettings,
         bypass
       );
-      updateFurniture(item.id, { x: snapped.x, z: snapped.z });
+      const curItem = state.scene.furniture.find((f) => f.id === item.id);
+      const parentGrp = (state.scene.groups || []).find((g) => g.memberIds.includes(item.id));
+      if (parentGrp && curItem) {
+        state.moveGroupLive(parentGrp.id, snapped.x - curItem.x, snapped.z - curItem.z);
+      } else {
+        updateFurniture(item.id, { x: snapped.x, z: snapped.z });
+      }
     };
 
     const stopDrag = () => {

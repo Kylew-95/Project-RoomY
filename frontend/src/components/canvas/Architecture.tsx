@@ -406,12 +406,19 @@ function WallMesh({ wall }: { wall: Wall }) {
       }
     }
 
-    updateWall(wall.id, {
-      x1: nextX1,
-      z1: nextZ1,
-      x2: nextX2,
-      z2: nextZ2,
-    });
+    const stateNow = useSceneStore.getState();
+    const curWall = stateNow.scene.walls.find((w) => w.id === wall.id);
+    const parentGrp = (stateNow.scene.groups || []).find((g) => g.memberIds.includes(wall.id));
+    if (parentGrp && curWall) {
+      stateNow.moveGroupLive(parentGrp.id, nextX1 - curWall.x1, nextZ1 - curWall.z1);
+    } else {
+      updateWall(wall.id, {
+        x1: nextX1,
+        z1: nextZ1,
+        x2: nextX2,
+        z2: nextZ2,
+      });
+    }
   };
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
@@ -803,10 +810,16 @@ function DividerMesh({ divider }: { divider: Divider }) {
     const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
     const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
     const bypass = e.shiftKey || e.altKey;
-    updateDivider(divider.id, {
-      x: snapGrid && !bypass ? snapToGrid(clampedX) : clampedX,
-      z: snapGrid && !bypass ? snapToGrid(clampedZ) : clampedZ,
-    });
+    const nextDx = snapGrid && !bypass ? snapToGrid(clampedX) : clampedX;
+    const nextDz = snapGrid && !bypass ? snapToGrid(clampedZ) : clampedZ;
+    const stateNow = useSceneStore.getState();
+    const curDiv = stateNow.scene.dividers.find((d) => d.id === divider.id);
+    const parentGrp = (stateNow.scene.groups || []).find((g) => g.memberIds.includes(divider.id));
+    if (parentGrp && curDiv) {
+      stateNow.moveGroupLive(parentGrp.id, nextDx - curDiv.x, nextDz - curDiv.z);
+    } else {
+      updateDivider(divider.id, { x: nextDx, z: nextDz });
+    }
   };
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
