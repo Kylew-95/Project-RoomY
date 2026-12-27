@@ -311,8 +311,9 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         color: "#7c8e94",
         category: "imported",
       };
+      const furnId = `furn-${Date.now()}`;
       addFurniture({
-        id: `furn-${Date.now()}`,
+        id: furnId,
         ...newAsset,
         price: p.price,
         currency: p.currency,
@@ -323,27 +324,71 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         flip_h: false,
         flip_v: false,
       });
+      let savedAssetId: string | null = null;
       if (supabase && user) {
-        await supabase.from("furniture_assets").insert({
-          user_id: user.id,
-          name: newAsset.name,
-          source_url: newAsset.source_url,
-          image_url: newAsset.image_url,
-          model_url: newAsset.model_url,
-          width_m: newAsset.width_m,
-          depth_m: newAsset.depth_m,
-          height_m: newAsset.height_m,
-          color: newAsset.color,
-          category: newAsset.category,
-        });
+        const { data: inserted } = await supabase
+          .from("furniture_assets")
+          .insert({
+            user_id: user.id,
+            name: newAsset.name,
+            source_url: newAsset.source_url,
+            image_url: newAsset.image_url,
+            model_url: newAsset.model_url,
+            width_m: newAsset.width_m,
+            depth_m: newAsset.depth_m,
+            height_m: newAsset.height_m,
+            color: newAsset.color,
+            category: newAsset.category,
+          })
+          .select("id")
+          .single();
+        savedAssetId = inserted?.id ?? null;
         void refreshLibrary();
       }
-      setStatusMessage(
-        res.mesh?.message ||
-          (p.dimensions_detected
-            ? `Imported "${p.name}" with detected dimensions.`
-            : `Imported "${p.name}". Dimensions were not found — adjust in Inspector.`)
-      );
+      const meshTask = res.mesh as { provider?: string; task_id?: string; message?: string } | null;
+      if (meshTask?.provider === "tripo" && meshTask?.task_id) {
+        const taskId = meshTask.task_id;
+        setStatusMessage(`Generating 3D mesh for "${p.name}"... 0%`);
+        // Poll Tripo v3 asynchronously until .glb is ready, then swap proxy box with the real mesh
+        void (async () => {
+          for (let attempt = 0; attempt < 90; attempt++) {
+            await new Promise((r) => window.setTimeout(r, 2500));
+            try {
+              const poll = await api.pollTripoTask(taskId);
+              if (poll.status === "completed" && poll.model_url) {
+                updateFurniture(furnId, { model_url: poll.model_url });
+                if (supabase && user && savedAssetId) {
+                  await supabase
+                    .from("furniture_assets")
+                    .update({ model_url: poll.model_url })
+                    .eq("id", savedAssetId);
+                  void refreshLibrary();
+                }
+                setStatusMessage(`3D mesh loaded for "${p.name}"!`);
+                return;
+              }
+              if (poll.status === "failed" || poll.status === "unavailable") {
+                setStatusMessage(poll.message);
+                return;
+              }
+              setStatusMessage(poll.message);
+            } catch (pollErr) {
+              setStatusMessage(
+                pollErr instanceof Error ? `3D polling error: ${pollErr.message}` : "3D polling failed."
+              );
+              return;
+            }
+          }
+          setStatusMessage("Timed out waiting for Tripo 3D mesh.");
+        })();
+      } else {
+        setStatusMessage(
+          meshTask?.message ||
+            (p.dimensions_detected
+              ? `Imported "${p.name}" with detected dimensions.`
+              : `Imported "${p.name}". Dimensions were not found — adjust in Inspector.`)
+        );
+      }
       setProductUrl("");
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Failed to scrape product URL.");

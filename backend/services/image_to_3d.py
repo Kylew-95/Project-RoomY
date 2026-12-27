@@ -86,13 +86,18 @@ async def _run_tripo(*, image_url: str, api_key: str) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=30.0) as client:
         res = await client.post(
-            "https://api.tripo3d.ai/v2/openapi/task",
+            "https://openapi.tripo3d.ai/v3/generation/image-to-model",
             headers=headers,
-            json={"type": "image_to_model", "file": {"type": "url", "url": image_url}},
+            json={
+                "input": image_url,
+                "model": "v3.5-20261108",
+            },
         )
         res.raise_for_status()
         data = res.json()
         task_id = (data.get("data") or {}).get("task_id")
+        if not task_id:
+            raise RuntimeError(f"Tripo v3 did not return a task_id: {data}")
         return {
             "status": "queued",
             "provider": "tripo",
@@ -100,6 +105,67 @@ async def _run_tripo(*, image_url: str, api_key: str) -> dict[str, Any]:
             "model_url": None,
             "message": f"Tripo Image-to-3D job queued (task {task_id}).",
         }
+
+
+async def poll_tripo_task(task_id: str) -> dict[str, Any]:
+    """Poll a Tripo v3 task and download the completed .glb locally."""
+    api_key = settings.tripo_api_key.strip()
+    if not api_key:
+        return {
+            "status": "unavailable",
+            "progress": 0,
+            "model_url": None,
+            "message": "TRIPO_API_KEY is not configured on the backend.",
+        }
+
+    headers = {"Authorization": f"Bearer {api_key}"}
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        res = await client.get(
+            f"https://openapi.tripo3d.ai/v3/tasks/{task_id}",
+            headers=headers,
+        )
+        res.raise_for_status()
+        payload = res.json()
+
+    task = payload.get("data") or {}
+    status = task.get("status", "unknown")
+    progress = int(task.get("progress") or 0)
+
+    if status == "success":
+        remote_glb = (task.get("output") or {}).get("model_url")
+        if not remote_glb:
+            return {
+                "status": "failed",
+                "progress": progress,
+                "model_url": None,
+                "message": "Tripo task succeeded but returned no model_url.",
+            }
+        # Download locally so the short-lived signed URL doesn't expire
+        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+            glb_res = await client.get(remote_glb)
+            glb_res.raise_for_status()
+            local_url = await save_uploaded_glb(glb_res.content, f"tripo_{task_id}.glb")
+        return {
+            "status": "completed",
+            "progress": 100,
+            "model_url": local_url,
+            "message": "3D mesh generated and loaded!",
+        }
+
+    if status in ("failed", "cancelled", "banned", "expired"):
+        return {
+            "status": "failed",
+            "progress": progress,
+            "model_url": None,
+            "message": f"Tripo 3D task {status}.",
+        }
+
+    return {
+        "status": "running",
+        "progress": progress,
+        "model_url": None,
+        "message": f"Generating 3D mesh... {progress}%",
+    }
 
 
 async def save_uploaded_glb(data: bytes, original_filename: str) -> str:

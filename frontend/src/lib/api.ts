@@ -146,6 +146,13 @@ export const api = {
       body: form,
     });
   },
+  pollTripoTask: (taskId: string) =>
+    apiFetch<{
+      status: "running" | "completed" | "failed" | "unavailable";
+      progress: number;
+      model_url: string | null;
+      message: string;
+    }>(`/api/furniture/tripo-task/${encodeURIComponent(taskId)}`),
   flooringFromSource: (params: { file?: File; source_url?: string; name?: string }) => {
     const form = new FormData();
     if (params.file) form.append("file", params.file);

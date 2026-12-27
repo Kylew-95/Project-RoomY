@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel, HttpUrl
 
-from services.image_to_3d import generate_glb_from_image, save_uploaded_glb
+from services.image_to_3d import generate_glb_from_image, poll_tripo_task, save_uploaded_glb
 from services.scraper import scrape_product_url
 
 router = APIRouter(prefix="/api", tags=["furniture"])
@@ -39,6 +39,14 @@ async def scrape_furniture(payload: ScrapeFurnitureRequest) -> dict:
         "product": product,
         "mesh": mesh_result,
     }
+
+
+@router.get("/furniture/tripo-task/{task_id}")
+async def get_tripo_task(task_id: str) -> dict:
+    try:
+        return await poll_tripo_task(task_id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Failed to poll Tripo task: {exc}") from exc
 
 
 @router.post("/furniture/upload-glb")
