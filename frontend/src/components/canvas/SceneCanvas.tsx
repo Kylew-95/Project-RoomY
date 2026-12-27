@@ -129,7 +129,7 @@ export function SceneCanvas({
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
       <Canvas
         shadows
-        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.05, far: 300 }}
+        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.02, far: 300 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
@@ -183,7 +183,9 @@ export function SceneCanvas({
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
-          minDistance={0.35}
+          zoomSpeed={1.6}
+          panSpeed={1.15}
+          minDistance={0.05}
           maxDistance={80}
           minPolarAngle={0.05}
           maxPolarAngle={Math.PI - 0.05}
