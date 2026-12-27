@@ -90,6 +90,7 @@ export interface FurnitureItem {
   shape?: FurnitureShape;
   stair_steps?: number;
   stair_curve_deg?: number;
+  stair_radius_m?: number;
   locked?: boolean;
   category?: string;
 }

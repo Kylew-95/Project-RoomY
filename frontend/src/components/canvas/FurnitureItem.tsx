@@ -285,12 +285,13 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   });
                 }
 
-                // Curved / Spiral staircase
+                // Curved / Spiral staircase with adjustable inner radius (center opening)
                 const totalRad = (curveDeg * Math.PI) / 180;
-                const radius = Math.max(0.45, item.width_m * 0.55);
-                const treadLen = radius * 1.1;
-                const treadW = Math.max(0.22, (Math.abs(totalRad) * radius) / steps * 1.15);
-                const showPole = Math.abs(curveDeg) >= 90;
+                const innerRadius = Math.max(0.05, item.stair_radius_m ?? 0.25);
+                const treadLen = Math.max(0.5, item.width_m * 0.75);
+                const outerRadius = innerRadius + treadLen;
+                const treadW = Math.max(0.22, ((Math.abs(totalRad) * outerRadius) / steps) * 1.15);
+                const showPole = Math.abs(curveDeg) >= 90 && innerRadius <= 0.4;
                 return (
                   <group>
                     {showPole && (
@@ -305,7 +306,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       const y = stepH * (idx + 1) - stepH / 2;
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle, 0]}>
-                          <mesh position={[treadLen / 2, 0, 0]} castShadow receiveShadow>
+                          <mesh position={[innerRadius + treadLen / 2, 0, 0]} castShadow receiveShadow>
                             <boxGeometry args={[treadLen, Math.max(0.05, stepH * 0.65), treadW]} />
                             <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
                           </mesh>
