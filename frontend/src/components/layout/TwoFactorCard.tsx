@@ -17,6 +17,7 @@ export function TwoFactorCard() {
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [enrollingFactorId, setEnrollingFactorId] = useState<string | null>(null);
+  const [appLabel, setAppLabel] = useState("Google Authenticator");
   const [code, setCode] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function TwoFactorCard() {
       const { data, error: enrollErr } = await supabase.auth.mfa.enroll({
         factorType: "totp",
         issuer: "ROOMY",
-        friendlyName: "ROOMY",
+        friendlyName: appLabel.trim() || "Authenticator App",
       });
       if (enrollErr) throw enrollErr;
       setEnrollingFactorId(data.id);
@@ -144,14 +145,44 @@ export function TwoFactorCard() {
       )}
 
       {!enabled && !qrCode && (
-        <button
-          type="button"
-          disabled={busy || loading}
-          onClick={() => void handleStartEnroll()}
-          className="inline-flex h-9 items-center rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
-        >
-          {busy ? "Starting..." : "Enable Authenticator App"}
-        </button>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <span className="text-[11px] text-white/60">Which app will you scan with?</span>
+            <div className="flex flex-wrap gap-1.5">
+              {["Google Authenticator", "Microsoft Authenticator", "Apple Passwords", "1Password", "Authy"].map(
+                (opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setAppLabel(opt)}
+                    className={`rounded-full border px-2.5 py-1 text-[10px] font-medium transition ${
+                      appLabel === opt
+                        ? "border-[#7ee85a] bg-[#7ee85a]/15 text-[#7ee85a]"
+                        : "border-white/15 text-white/65 hover:bg-white/10"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                )
+              )}
+            </div>
+            <input
+              type="text"
+              value={appLabel}
+              onChange={(e) => setAppLabel(e.target.value)}
+              placeholder="Custom app or device label"
+              className="h-8 w-full max-w-xs rounded-md border border-white/15 bg-[#0a0a0a] px-2.5 text-xs text-white outline-none focus:border-[#7ee85a]"
+            />
+          </div>
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => void handleStartEnroll()}
+            className="inline-flex h-9 items-center rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+          >
+            {busy ? "Starting..." : "Enable Authenticator App"}
+          </button>
+        </div>
       )}
 
       {qrCode && (
@@ -220,7 +251,14 @@ export function TwoFactorCard() {
               key={f.id}
               className="flex items-center justify-between rounded-lg border border-white/10 bg-[#141414] px-3 py-2 text-xs"
             >
-              <span>{f.friendly_name || "Authenticator App"}</span>
+              <span>
+                Authenticated with{" "}
+                <strong className="text-white">
+                  {f.friendly_name && f.friendly_name.toUpperCase() !== "ROOMY"
+                    ? f.friendly_name
+                    : "Authenticator App"}
+                </strong>
+              </span>
               <button
                 type="button"
                 disabled={busy}

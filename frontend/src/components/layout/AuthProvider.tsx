@@ -52,13 +52,40 @@ function fallbackProfileFromSupabase(sbUser: SupabaseUser): User {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const signingOutRef = React.useRef(false);
+
+  const checkMfaGate = useCallback(async () => {
+    if (!supabase) return false;
+    try {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+        const { data: factors } = await supabase.auth.mfa.listFactors();
+        const verified = (factors?.totp || []).find((f) => f.status === "verified");
+        if (verified) {
+          setMfaFactorId(verified.id);
+          return true;
+        }
+      }
+      setMfaFactorId(null);
+      return false;
+    } catch {
+      return false;
+    }
+  }, []);
 
   const syncWithSupabase = useCallback(async (sbUser: SupabaseUser | null) => {
+    if (signingOutRef.current) return;
     if (!sbUser) {
       setUser(null);
+      setMfaFactorId(null);
       setLoading(false);
       return;
     }
+    await checkMfaGate();
     const base = fallbackProfileFromSupabase(sbUser);
     if (!supabase) {
       setUser(base);
@@ -94,7 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [checkMfaGate]);
 
   const refreshUser = useCallback(async () => {
     if (!supabase) {
@@ -116,7 +143,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       void syncWithSupabase(data.session?.user ?? null);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (signingOutRef.current || event === "SIGNED_OUT") {
+        if (signingOutRef.current) return;
+      }
       void syncWithSupabase(session?.user ?? null);
     });
 
@@ -184,16 +214,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    signingOutRef.current = true;
     if (supabase) {
-      await supabase.auth.signOut();
+      try {
+        await supabase.auth.signOut();
+      } catch {
+        // Proceed with redirect even if signOut request fails
+      }
     }
-    // Redirect directly to home before clearing local state so protected pages never flash a sign-in screen
     if (typeof window !== "undefined") {
       window.location.replace("/");
       return;
     }
     setUser(null);
+    setMfaFactorId(null);
+    signingOutRef.current = false;
   }, []);
+
+  const handleVerifyMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || !mfaFactorId || mfaCode.trim().length < 6) return;
+    setMfaError(null);
+    setMfaBusy(true);
+    try {
+      const { error } = await supabase.auth.mfa.challengeAndVerify({
+        factorId: mfaFactorId,
+        code: mfaCode.trim(),
+      });
+      if (error) throw error;
+      setMfaFactorId(null);
+      setMfaCode("");
+      await refreshUser();
+    } catch (err) {
+      setMfaError(err instanceof Error ? err.message : "Invalid 6-digit code. Try again.");
+    } finally {
+      setMfaBusy(false);
+    }
+  };
 
   return (
     <AuthContext.Provider
@@ -209,6 +266,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      {mfaFactorId && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#050505]/95 p-4 backdrop-blur">
+          <form
+            onSubmit={(e) => void handleVerifyMfa(e)}
+            className="w-full max-w-sm space-y-4 rounded-2xl border border-white/15 bg-[#0e0e0e] p-6 shadow-2xl"
+          >
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold text-white">Two-Factor Verification</h2>
+              <p className="text-xs text-white/60">
+                Enter the 6-digit code from your authenticator app to continue.
+              </p>
+            </div>
+            {mfaError && (
+              <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {mfaError}
+              </div>
+            )}
+            <input
+              type="text"
+              inputMode="numeric"
+              autoFocus
+              maxLength={6}
+              placeholder="123456"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              className="h-11 w-full rounded-md border border-white/15 bg-[#050505] px-3 text-center font-mono text-lg tracking-[0.35em] text-white outline-none focus:border-[#7ee85a]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={mfaBusy || mfaCode.length < 6}
+                className="h-10 flex-1 rounded-md bg-[#7ee85a] text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+              >
+                {mfaBusy ? "Verifying..." : "Verify Code"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="h-10 rounded-md border border-white/15 px-3 text-xs text-white/70 hover:bg-white/10"
+              >
+                Sign out
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </AuthContext.Provider>
   );
 }
