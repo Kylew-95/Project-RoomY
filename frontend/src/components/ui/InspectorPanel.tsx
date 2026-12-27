@@ -643,10 +643,26 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
           {selectedFurniture.shape === "stairs" && (() => {
             const curSteps = Math.max(2, Math.min(60, Math.round(selectedFurniture.stair_steps ?? 10)));
-            const setSteps = (n: number) =>
+            const setSteps = (n: number) => {
+              const nextSteps = Math.max(2, Math.min(60, Math.round(n)));
+              if (nextSteps === curSteps) return;
+              const stepH = selectedFurniture.height_m / curSteps;
+              const stepD = selectedFurniture.depth_m / curSteps;
+              const nextH = Number(Math.max(0.1, stepH * nextSteps).toFixed(3));
+              const nextD = Number(Math.max(0.2, stepD * nextSteps).toFixed(3));
+              // Keep the bottom step anchored in world space when growing/shrinking the staircase
+              const rotRad = (selectedFurniture.rotation_y_deg * Math.PI) / 180;
+              const deltaHalfD = (nextD - selectedFurniture.depth_m) / 2;
+              const nextX = Number((selectedFurniture.x + Math.sin(rotRad) * deltaHalfD).toFixed(3));
+              const nextZ = Number((selectedFurniture.z + Math.cos(rotRad) * deltaHalfD).toFixed(3));
               updateFurniture(selectedFurniture.id, {
-                stair_steps: Math.max(2, Math.min(60, Math.round(n))),
+                stair_steps: nextSteps,
+                height_m: nextH,
+                depth_m: nextD,
+                x: nextX,
+                z: nextZ,
               });
+            };
             return (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
