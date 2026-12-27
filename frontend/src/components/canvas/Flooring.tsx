@@ -197,7 +197,9 @@ function usePbrTextures(flooring: FlooringConfig | null) {
 
   const patternTexture = useMemo(() => {
     if (!flooring || typeof document === "undefined") return null;
-    const canvas = createPatternCanvas(flooring.pattern, flooring.base_color, flooring.grout_color);
+    const effectiveBase =
+      flooring.base_color.toLowerCase() === "#ffffff" ? "#b8956a" : flooring.base_color;
+    const canvas = createPatternCanvas(flooring.pattern, effectiveBase, flooring.grout_color);
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -373,7 +375,7 @@ export function Flooring() {
         map={albedo || undefined}
         normalMap={normal || undefined}
         roughnessMap={roughness || undefined}
-        color={albedo ? "#ffffff" : flooring.base_color}
+        color={flooring.albedo_url ? flooring.base_color : (albedo ? "#ffffff" : flooring.base_color)}
         roughness={flooring.roughness}
         metalness={flooring.metalness}
       />

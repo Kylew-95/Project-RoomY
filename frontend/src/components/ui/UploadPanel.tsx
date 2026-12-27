@@ -42,6 +42,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const addDivider = useSceneStore((s) => s.addDivider);
   const addFurniture = useSceneStore((s) => s.addFurniture);
   const setFlooring = useSceneStore((s) => s.setFlooring);
+  const currentFlooring = useSceneStore((s) => s.scene.flooring);
   const setScaleMode = useSceneStore((s) => s.setScaleMode);
   const libraryRevision = useSceneStore((s) => s.libraryRevision);
 
@@ -448,21 +449,33 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-1">
-            {savedMaterials.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => handleApplySavedMaterial(m)}
-                className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-left text-[11px] transition hover:border-[#7ee85a]/60 hover:bg-secondary"
-              >
-                <span
-                  className="h-3.5 w-3.5 shrink-0 rounded border border-white/20"
-                  style={{ backgroundColor: m.base_color || "#b8956a" }}
-                />
-                <span className="flex-1 truncate">{m.name}</span>
-                <span className="text-[9px] text-muted-foreground">Apply</span>
-              </button>
-            ))}
+            {savedMaterials.map((m) => {
+              const isApplied =
+                Boolean(currentFlooring) &&
+                (currentFlooring?.id === m.id ||
+                  (Boolean(m.albedo_url) && currentFlooring?.albedo_url === m.albedo_url));
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleApplySavedMaterial(m)}
+                  className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11px] transition ${
+                    isApplied
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                      : "border-white/10 bg-background/60 hover:border-[#7ee85a]/60 hover:bg-secondary"
+                  }`}
+                >
+                  <span
+                    className="h-3.5 w-3.5 shrink-0 rounded border border-white/20"
+                    style={{ backgroundColor: m.base_color || "#b8956a" }}
+                  />
+                  <span className="flex-1 truncate">{m.name}</span>
+                  <span className="text-[9px] font-medium">
+                    {isApplied ? "Applied ✓" : "Apply"}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </CollapsibleSection>

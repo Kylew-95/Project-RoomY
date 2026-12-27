@@ -976,25 +976,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             </span>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { label: "Oxi White", color: "#d8d1c5" },
-                { label: "Natural Oak", color: "#b8956a" },
-                { label: "Honey", color: "#c28f4d" },
-                { label: "Walnut", color: "#6d4c37" },
-                { label: "Smoked", color: "#4a433d" },
-                { label: "Ebony", color: "#262321" },
+                { label: "Default (Original)", color: "#ffffff", isDefault: true },
+                { label: "Oxi White", color: "#e8e2d8" },
+                { label: "Natural Oak", color: "#c9a87d" },
+                { label: "Honey", color: "#d49a52" },
+                { label: "Walnut", color: "#8c6244" },
+                { label: "Smoked", color: "#6e655d" },
+                { label: "Ebony", color: "#3d3835" },
               ].map((tone) => (
                 <button
                   key={tone.label}
                   type="button"
                   title={tone.label}
                   onClick={() => updateFlooring({ base_color: tone.color })}
-                  className={`h-6 w-6 rounded-full border transition ${
+                  className={`relative h-6 w-6 rounded-full border transition ${
                     scene.flooring?.base_color.toLowerCase() === tone.color
                       ? "scale-110 border-[#7ee85a] ring-1 ring-[#7ee85a]"
                       : "border-white/25"
                   }`}
                   style={{ backgroundColor: tone.color }}
-                />
+                >
+                  {tone.isDefault && (
+                    <span className="sr-only">Default</span>
+                  )}
+                </button>
               ))}
             </div>
           </div>
@@ -1009,9 +1014,9 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
-                // Show immediately in viewport
+                // Show immediately in viewport at true original colors (Default tint)
                 const localUrl = URL.createObjectURL(f);
-                updateFlooring({ albedo_url: localUrl, name: f.name });
+                updateFlooring({ albedo_url: localUrl, name: f.name, base_color: "#ffffff" });
 
                 if (!supabase || !user) {
                   setTexStatus("Previewing locally (sign in to save permanently).");
@@ -1026,16 +1031,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     .upload(storagePath, f, { upsert: true, contentType: f.type });
                   if (upErr) throw upErr;
 
-                  const { data: signed } = await supabase.storage
+                  const { data: signed, error: signErr } = await supabase.storage
                     .from("room-media")
                     .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
-                  const persistentUrl = signed?.signedUrl || localUrl;
+                  if (signErr || !signed?.signedUrl) {
+                    throw signErr || new Error("Could not create a persistent signed URL for this texture.");
+                  }
+                  const persistentUrl = signed.signedUrl;
 
                   const { error: matErr } = await supabase.from("flooring_materials").insert({
                     user_id: user.id,
                     name: f.name.replace(/\.[^.]+$/, ""),
                     pattern: scene.flooring?.pattern || "straight",
-                    base_color: scene.flooring?.base_color || "#b8956a",
+                    base_color: "#ffffff",
                     grout_color: scene.flooring?.grout_color || "#5b554c",
                     plank_width_m: scene.flooring?.plank_width_m || 0.18,
                     plank_length_m: scene.flooring?.plank_length_m || 1.2,
@@ -1043,7 +1051,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   });
                   if (matErr) throw matErr;
 
-                  updateFlooring({ albedo_url: persistentUrl, name: f.name });
+                  updateFlooring({ albedo_url: persistentUrl, name: f.name, base_color: "#ffffff" });
                   bumpLibraryRevision();
                   setTexStatus("Saved to Materials library ✓");
                 } catch (err) {
