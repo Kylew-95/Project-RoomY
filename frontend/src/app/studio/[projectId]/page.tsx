@@ -29,11 +29,13 @@ function computeCompletion(scene: SceneState): { pct: number; step: string } {
   if (hasFurniture) pct += 20;
   if (hasCalibration) pct += 20;
 
-  let step = "architecture";
-  if (hasWalls && !hasFlooring) step = "flooring";
-  else if (hasWalls && hasFlooring && !hasFurniture) step = "furniture";
-  else if (hasFurniture && !hasCalibration) step = "calibration";
+  let step = "setup";
+  if (!hasWalls && !hasFlooring && !hasFurniture) step = "setup";
   else if (hasCalibration) step = "export";
+  else if (hasFurniture) step = "calibration";
+  else if (hasWalls && hasFlooring) step = "furniture";
+  else if (hasFlooring) step = "architecture";
+  else if (hasWalls) step = "flooring";
 
   return { pct: Math.min(100, pct), step };
 }
