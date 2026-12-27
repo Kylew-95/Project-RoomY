@@ -57,9 +57,9 @@ export function Navbar() {
     return null;
   }
 
-  const handleLogout = () => {
-    void logout();
-    router.push("/");
+  const handleLogout = async () => {
+    await logout();
+    window.location.assign("/");
   };
 
   return (

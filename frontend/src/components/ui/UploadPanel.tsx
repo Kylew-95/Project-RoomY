@@ -42,6 +42,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const addDivider = useSceneStore((s) => s.addDivider);
   const addFurniture = useSceneStore((s) => s.addFurniture);
   const setFlooring = useSceneStore((s) => s.setFlooring);
+  const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const currentFlooring = useSceneStore((s) => s.scene.flooring);
   const setScaleMode = useSceneStore((s) => s.setScaleMode);
   const libraryRevision = useSceneStore((s) => s.libraryRevision);
@@ -182,7 +183,12 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
     }
     setSavedMaterials((prev) => prev.filter((m) => m.id !== mat.id));
     if (currentFlooring?.id === mat.id || (mat.albedo_url && currentFlooring?.albedo_url === mat.albedo_url)) {
-      setFlooring(null);
+      updateFlooring({
+        albedo_url: null,
+        normal_url: null,
+        roughness_url: null,
+        base_color: "#b8956a",
+      });
     }
   };
 
@@ -518,8 +524,14 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                 >
                   <button
                     type="button"
-                    onClick={() => handleApplySavedMaterial(m)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                    disabled={isApplied}
+                    onClick={() => {
+                      if (isApplied) return;
+                      handleApplySavedMaterial(m);
+                    }}
+                    className={`flex min-w-0 flex-1 items-center gap-2 text-left ${
+                      isApplied ? "cursor-default" : ""
+                    }`}
                   >
                     {m.albedo_url ? (
                       <img

@@ -151,10 +151,10 @@ export function ProfileMenu() {
 
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               setOpen(false);
-              void logout();
-              router.push("/");
+              await logout();
+              window.location.assign("/");
             }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/85 transition hover:bg-rose-500/10 hover:text-rose-400"
           >
