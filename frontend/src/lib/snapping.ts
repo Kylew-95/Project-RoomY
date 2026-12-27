@@ -1,8 +1,8 @@
 import type { FurnitureItem, Wall } from "./types";
 
 export const GRID_SNAP_M = 0.05; // 5 cm fine snap (hits every 0.5 m grid line cleanly)
-export const OBJECT_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic flush pull
-export const WALL_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic flush pull
+export const OBJECT_SNAP_THRESHOLD_M = 0.09; // 9 cm magnetic flush pull
+export const WALL_SNAP_THRESHOLD_M = 0.1; // 10 cm magnetic flush pull
 
 export interface SnapSettings {
   grid: boolean;
@@ -60,31 +60,39 @@ export function snapToObjects(
     if (other.id === item.id) continue;
     const otherFp = effectiveFootprint(other);
 
-    // Flush X candidates (edge-to-edge only — never pull centers on top of each other)
-    const xCandidates = [
-      other.x - otherFp.halfX - selfFp.halfX,
-      other.x + otherFp.halfX + selfFp.halfX,
-    ];
-    for (const cx of xCandidates) {
-      const dx = Math.abs(x - cx);
-      if (dx < bestDx) {
-        bestDx = dx;
-        bestX = cx;
-        snapped = true;
+    // Only snap along X when actually near the other item along Z (prevents ghost-locking across open room)
+    const overlapZ =
+      Math.abs(z - other.z) < selfFp.halfZ + otherFp.halfZ + 0.35;
+    if (overlapZ) {
+      const xCandidates = [
+        other.x - otherFp.halfX - selfFp.halfX,
+        other.x + otherFp.halfX + selfFp.halfX,
+      ];
+      for (const cx of xCandidates) {
+        const dx = Math.abs(x - cx);
+        if (dx < bestDx) {
+          bestDx = dx;
+          bestX = cx;
+          snapped = true;
+        }
       }
     }
 
-    // Flush Z candidates (edge-to-edge only — never pull centers on top of each other)
-    const zCandidates = [
-      other.z - otherFp.halfZ - selfFp.halfZ,
-      other.z + otherFp.halfZ + selfFp.halfZ,
-    ];
-    for (const cz of zCandidates) {
-      const dz = Math.abs(z - cz);
-      if (dz < bestDz) {
-        bestDz = dz;
-        bestZ = cz;
-        snapped = true;
+    // Only snap along Z when actually near the other item along X (prevents ghost-locking across open room)
+    const overlapX =
+      Math.abs(x - other.x) < selfFp.halfX + otherFp.halfX + 0.35;
+    if (overlapX) {
+      const zCandidates = [
+        other.z - otherFp.halfZ - selfFp.halfZ,
+        other.z + otherFp.halfZ + selfFp.halfZ,
+      ];
+      for (const cz of zCandidates) {
+        const dz = Math.abs(z - cz);
+        if (dz < bestDz) {
+          bestDz = dz;
+          bestZ = cz;
+          snapped = true;
+        }
       }
     }
   }
@@ -118,6 +126,16 @@ export function snapToWalls(
     const pz = wall.z1 + rawT * dz;
 
     const len = Math.sqrt(lenSq);
+    const alongM = rawT * len;
+
+    // Skip snapping directly into an open doorway / opening slot along this wall
+    const inDoorOpening = wall.openings.some((op) => {
+      if (op.type !== "door") return false;
+      const halfOp = op.width_m / 2;
+      return alongM >= op.offset_m - halfOp && alongM <= op.offset_m + halfOp;
+    });
+    if (inDoorOpening) continue;
+
     const nx = -dz / len;
     const nz = dx / len;
 
