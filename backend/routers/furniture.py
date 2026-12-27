@@ -67,7 +67,7 @@ async def upload_glb(file: UploadFile = File(...)) -> dict:
     if not name.lower().endswith((".glb", ".gltf")):
         raise HTTPException(status_code=400, detail="Only .glb or .gltf files are supported.")
     data = await file.read()
-    if len(data) > 50 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="File exceeds 50 MB limit.")
+    if len(data) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File exceeds 100 MB limit.")
     model_url = await save_uploaded_glb(data, name)
     return {"model_url": model_url, "filename": name}
