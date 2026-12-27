@@ -10,19 +10,19 @@ const SLIDES = [
   {
     headline: ["Design Real-World Spaces,", "Before You Move a Wall"],
     gradient:
-      "radial-gradient(circle at 24% 18%, rgba(126,232,90,0.28) 0%, rgba(22,48,38,0.88) 45%, rgba(9,20,17,0.98) 100%)",
+      "radial-gradient(circle at 24% 18%, rgba(255,255,255,0.08) 0%, rgba(22,22,22,0.92) 45%, rgba(5,5,5,0.99) 100%)",
     driftX: "0%",
   },
   {
     headline: ["Upload a Floorplan,", "Step Inside in 3D"],
     gradient:
-      "radial-gradient(circle at 78% 22%, rgba(210,230,209,0.24) 0%, rgba(19,43,35,0.9) 46%, rgba(8,18,15,0.98) 100%)",
+      "radial-gradient(circle at 78% 22%, rgba(255,255,255,0.07) 0%, rgba(18,18,18,0.93) 46%, rgba(4,4,4,0.99) 100%)",
     driftX: "-6%",
   },
   {
     headline: ["Swap Flooring & Furniture,", "Verified to the Millimeter"],
     gradient:
-      "radial-gradient(circle at 50% 14%, rgba(126,232,90,0.24) 0%, rgba(20,44,35,0.9) 48%, rgba(9,19,16,0.98) 100%)",
+      "radial-gradient(circle at 50% 14%, rgba(126,232,90,0.12) 0%, rgba(18,18,18,0.94) 48%, rgba(5,5,5,0.99) 100%)",
     driftX: "5%",
   },
 ];
@@ -104,10 +104,10 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
       className="flex min-h-screen w-full items-center justify-center p-4 sm:p-8"
       style={{
         background:
-          "radial-gradient(circle at 20% 20%, #162922 0%, #0d1915 55%, #07100d 100%)",
+          "radial-gradient(circle at 20% 20%, #141414 0%, #090909 55%, #020202 100%)",
       }}
     >
-      <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-xl bg-[#101f1b] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.55)] ring-1 ring-white/10 lg:min-h-[640px] lg:grid-cols-[1.02fr_1fr] lg:p-4">
+      <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-xl bg-[#0e0e0e] p-3 shadow-[0_32px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/10 lg:min-h-[640px] lg:grid-cols-[1.02fr_1fr] lg:p-4">
         {/* Left visual showcase panel */}
         <div
           className="relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-lg p-6 text-white sm:p-8 lg:min-h-full"

@@ -44,7 +44,7 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0c1714]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#050505]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-10">
         <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-white">
           <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-[#7ee85a] text-[#0c1714]">
@@ -85,7 +85,7 @@ export function Navbar() {
                   <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48 bg-[#13221d] text-white border-white/15">
+              <DropdownMenuContent align="end" className="w-48 bg-[#111111] text-white border-white/15">
                 <DropdownMenuItem onClick={() => router.push("/dashboard")}>
                   <LayoutDashboard className="mr-2 h-4 w-4 text-[#7ee85a]" />
                   Dashboard
@@ -127,7 +127,7 @@ export function Navbar() {
               <Menu className="h-5 w-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent className="bg-[#0c1714] text-white border-white/10">
+          <SheetContent className="bg-[#050505] text-white border-white/10">
             <div className="mt-8 flex flex-col gap-3">
               {NAV_LINKS.map((link) => (
                 <SheetClose asChild key={link.href}>

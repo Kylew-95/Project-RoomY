@@ -7,9 +7,9 @@ import { ArrowRight, Layers, Plus, Ruler, ScanLine, Sofa, Video } from "lucide-r
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const HERO_BACKDROPS = [
-  "linear-gradient(125deg, #0b1613 0%, #193026 35%, #2a4236 65%, #0c1714 100%)",
-  "linear-gradient(125deg, #0d1716 0%, #1b2d2a 38%, #344a3c 68%, #0a1412 100%)",
-  "linear-gradient(125deg, #101914 0%, #243628 40%, #3a4f38 70%, #0d1612 100%)",
+  "linear-gradient(125deg, #050505 0%, #111111 40%, #1c1c1c 70%, #050505 100%)",
+  "linear-gradient(125deg, #070707 0%, #141414 42%, #202020 72%, #050505 100%)",
+  "linear-gradient(125deg, #040404 0%, #101010 38%, #191919 68%, #070707 100%)",
 ];
 
 const FEATURE_LIST = [
@@ -56,7 +56,7 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="flex flex-col bg-[#0c1714] text-white">
+    <div className="flex flex-col bg-[#050505] text-white">
       {/* Editorial Hero matching reference video */}
       <section className="relative overflow-hidden border-b border-white/10">
         <div className="mx-auto max-w-[1440px] px-4 pt-16 text-center sm:px-6 lg:pt-20">
@@ -125,10 +125,10 @@ export default function HomePage() {
             }}
           >
             {/* Subtle dimmed architectural cells */}
-            <div className="col-start-1 row-start-1 hidden bg-[#0c1714]/45 lg:block" />
-            <div className="col-start-4 row-start-1 hidden bg-[#0c1714]/30 lg:block" />
-            <div className="col-start-7 row-start-2 hidden bg-[#0c1714]/40 lg:block" />
-            <div className="col-start-2 row-start-3 hidden bg-[#0c1714]/50 lg:block" />
+            <div className="col-start-1 row-start-1 hidden bg-[#050505]/45 lg:block" />
+            <div className="col-start-4 row-start-1 hidden bg-[#050505]/30 lg:block" />
+            <div className="col-start-7 row-start-2 hidden bg-[#050505]/40 lg:block" />
+            <div className="col-start-2 row-start-3 hidden bg-[#050505]/50 lg:block" />
 
             {/* Floating Tile 1 — Soft Sage */}
             <div
@@ -211,7 +211,7 @@ export default function HomePage() {
           {FEATURE_LIST.map(({ icon: Icon, title, description }) => (
             <div
               key={title}
-              className="group flex flex-col justify-between bg-[#0f1d19] p-7 transition-colors hover:bg-[#142721]"
+              className="group flex flex-col justify-between bg-[#0b0b0b] p-7 transition-colors hover:bg-[#141414]"
             >
               <div>
                 <div className="mb-5 flex h-10 w-10 items-center justify-center rounded-sm border border-[#7ee85a]/30 bg-[#7ee85a]/10 text-[#7ee85a]">

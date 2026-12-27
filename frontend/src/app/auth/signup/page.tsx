@@ -69,7 +69,7 @@ export default function SignupPage() {
           <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-[36px]">
             Create an account
           </h1>
-          <p className="text-sm text-[#98b0a3]">
+          <p className="text-sm text-[#9e9e9e]">
             Already have an account?{" "}
             <Link href="/auth/login" className="text-[#7ee85a] underline underline-offset-4 hover:text-white">
               Log in
@@ -104,7 +104,7 @@ export default function SignupPage() {
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
               placeholder="First name"
-              className="h-12 w-full rounded-sm border border-white/10 bg-[#162923] px-4 text-sm text-white placeholder-[#7d9488] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
+              className="h-12 w-full rounded-sm border border-white/10 bg-[#171717] px-4 text-sm text-white placeholder-[#737373] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
             />
             <input
               type="text"
@@ -113,7 +113,7 @@ export default function SignupPage() {
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
               placeholder="Last name"
-              className="h-12 w-full rounded-sm border border-white/10 bg-[#162923] px-4 text-sm text-white placeholder-[#7d9488] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
+              className="h-12 w-full rounded-sm border border-white/10 bg-[#171717] px-4 text-sm text-white placeholder-[#737373] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
             />
           </div>
 
@@ -124,7 +124,7 @@ export default function SignupPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email"
-            className="h-12 w-full rounded-sm border border-white/10 bg-[#162923] px-4 text-sm text-white placeholder-[#7d9488] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
+            className="h-12 w-full rounded-sm border border-white/10 bg-[#171717] px-4 text-sm text-white placeholder-[#737373] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
           />
 
           <div className="relative">
@@ -136,7 +136,7 @@ export default function SignupPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="h-12 w-full rounded-sm border border-white/10 bg-[#162923] pl-4 pr-11 text-sm text-white placeholder-[#7d9488] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
+              className="h-12 w-full rounded-sm border border-white/10 bg-[#171717] pl-4 pr-11 text-sm text-white placeholder-[#737373] outline-none transition focus:border-[#7ee85a] focus:ring-1 focus:ring-[#7ee85a]/40"
             />
             <button
               type="button"
