@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import { PanelLeft, PanelRight } from "lucide-react";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { UploadPanel } from "@/components/ui/UploadPanel";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
@@ -48,6 +49,8 @@ export default function StudioPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
   const exportFnRef = useRef<(() => void) | null>(null);
 
   const handleRegisterExport = useCallback((fn: () => void) => {
@@ -172,12 +175,28 @@ export default function StudioPage() {
           {error}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <UploadPanel />
-        <div className="min-w-0 flex-1">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {leftOpen && <UploadPanel />}
+        <div className="relative min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setLeftOpen((v) => !v)}
+            title={leftOpen ? "Collapse Build panel" : "Show Build panel"}
+            className="absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#0d0d0d]/85 text-white/80 backdrop-blur transition hover:border-[#7ee85a] hover:text-[#7ee85a]"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setRightOpen((v) => !v)}
+            title={rightOpen ? "Collapse Inspector panel" : "Show Inspector panel"}
+            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#0d0d0d]/85 text-white/80 backdrop-blur transition hover:border-[#7ee85a] hover:text-[#7ee85a]"
+          >
+            <PanelRight className="h-4 w-4" />
+          </button>
           <SceneCanvas onRegisterExport={handleRegisterExport} />
         </div>
-        <InspectorPanel />
+        {rightOpen && <InspectorPanel />}
       </div>
     </div>
   );

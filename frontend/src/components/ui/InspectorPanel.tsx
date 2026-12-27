@@ -16,7 +16,10 @@ import {
   Unlock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { snapRotationDeg } from "@/lib/snapping";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/layout/AuthProvider";
 import type { FlooringPattern } from "@/lib/types";
 import { useSceneStore } from "@/store/useSceneStore";
 
@@ -68,6 +71,8 @@ function NumInput({
 }
 
 export function InspectorPanel() {
+  const { user } = useAuth();
+  const [texStatus, setTexStatus] = React.useState<string | null>(null);
   const scene = useSceneStore((s) => s.scene);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
@@ -89,6 +94,7 @@ export function InspectorPanel() {
   const removeDivider = useSceneStore((s) => s.removeDivider);
 
   const [linkPlanks, setLinkPlanks] = React.useState(true);
+  const [linkFloor, setLinkFloor] = React.useState(true);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const setFlooring = useSceneStore((s) => s.setFlooring);
 
@@ -134,14 +140,13 @@ export function InspectorPanel() {
         )}
       </div>
 
-      {/* Snapping Controls — always visible */}
-      <div className="space-y-2 rounded-lg border border-white/10 bg-background/60 p-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            Snapping
-          </span>
-          <span className="text-[10px] text-muted-foreground">Hold Shift/Alt to bypass</span>
-        </div>
+      {/* Snapping Controls — collapsible */}
+      <CollapsibleSection
+        title="Snapping"
+        icon={<Magnet className="h-3 w-3" />}
+        defaultOpen
+        headerAction={<span className="text-[9px] text-muted-foreground">Shift/Alt</span>}
+      >
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
@@ -188,7 +193,7 @@ export function InspectorPanel() {
             <RotateCw className="h-3 w-3" /> Angle (15°/90°)
           </button>
         </div>
-      </div>
+      </CollapsibleSection>
 
       {/* Selected Furniture */}
       {selectedFurniture && (
@@ -703,17 +708,19 @@ export function InspectorPanel() {
 
       {/* Live Flooring controls */}
       {scene.flooring && (
-        <div className="space-y-2.5 border-t pt-3">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold">Flooring</span>
+        <CollapsibleSection
+          title="Flooring"
+          defaultOpen
+          headerAction={
             <button
               type="button"
-              className="text-[11px] text-muted-foreground hover:text-destructive"
+              className="text-[10px] text-muted-foreground hover:text-destructive"
               onClick={() => setFlooring(null)}
             >
               Remove
             </button>
-          </div>
+          }
+        >
           <div className="grid grid-cols-3 gap-1">
             {PATTERNS.map((p) => (
               <button
@@ -730,23 +737,70 @@ export function InspectorPanel() {
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          {/* Floor Width [link icon] Floor Length + Thickness */}
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Floor Size
+            </span>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
+              <NumInput
+                label="Width (m)"
+                value={scene.flooring.width_m ?? 8}
+                step={0.1}
+                min={0.5}
+                onChange={(v) => {
+                  const nextW = Math.max(0.5, v);
+                  const cur = scene.flooring!;
+                  const curW = cur.width_m ?? 8;
+                  const curD = cur.depth_m ?? 8;
+                  if (linkFloor && curW > 0) {
+                    const ratio = curD / curW;
+                    updateFlooring({
+                      width_m: nextW,
+                      depth_m: Math.max(0.5, Number((nextW * ratio).toFixed(2))),
+                    });
+                  } else {
+                    updateFlooring({ width_m: nextW });
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setLinkFloor((v) => !v)}
+                aria-label={linkFloor ? "Unlink floor proportions" : "Link floor proportions"}
+                title={linkFloor ? "Unlink floor proportions" : "Link floor proportions"}
+                className={`mb-0.5 flex h-8 w-8 items-center justify-center rounded border transition ${
+                  linkFloor
+                    ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                    : "border-white/15 text-muted-foreground hover:bg-secondary"
+                }`}
+              >
+                {linkFloor ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
+              </button>
+              <NumInput
+                label="Length (m)"
+                value={scene.flooring.depth_m ?? 8}
+                step={0.1}
+                min={0.5}
+                onChange={(v) => {
+                  const nextD = Math.max(0.5, v);
+                  const cur = scene.flooring!;
+                  const curW = cur.width_m ?? 8;
+                  const curD = cur.depth_m ?? 8;
+                  if (linkFloor && curD > 0) {
+                    const ratio = curW / curD;
+                    updateFlooring({
+                      depth_m: nextD,
+                      width_m: Math.max(0.5, Number((nextD * ratio).toFixed(2))),
+                    });
+                  } else {
+                    updateFlooring({ depth_m: nextD });
+                  }
+                }}
+              />
+            </div>
             <NumInput
-              label="Floor W"
-              value={scene.flooring.width_m ?? 8}
-              step={0.1}
-              min={0.5}
-              onChange={(v) => updateFlooring({ width_m: Math.max(0.5, v) })}
-            />
-            <NumInput
-              label="Floor D"
-              value={scene.flooring.depth_m ?? 8}
-              step={0.1}
-              min={0.5}
-              onChange={(v) => updateFlooring({ depth_m: Math.max(0.5, v) })}
-            />
-            <NumInput
-              label="Thick"
+              label="Thickness (m)"
               value={scene.flooring.thickness_m ?? 0.04}
               step={0.01}
               min={0.01}
@@ -816,28 +870,14 @@ export function InspectorPanel() {
               </Button>
             ))}
           </div>
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Plank Size
-              </span>
-              <button
-                type="button"
-                onClick={() => setLinkPlanks((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${
-                  linkPlanks
-                    ? "border-[#7ee85a]/50 bg-[#7ee85a]/15 text-[#7ee85a]"
-                    : "border-white/10 text-muted-foreground"
-                }`}
-                title={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
-              >
-                {linkPlanks ? <Link2 className="h-3 w-3" /> : <Unlink2 className="h-3 w-3" />}
-                {linkPlanks ? "Linked" : "Free"}
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+          {/* Plank Width [link icon] Plank Length */}
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Plank Size
+            </span>
+            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
               <NumInput
-                label="Plank W (m)"
+                label="Width (m)"
                 value={scene.flooring.plank_width_m}
                 step={0.02}
                 min={0.05}
@@ -855,8 +895,21 @@ export function InspectorPanel() {
                   }
                 }}
               />
+              <button
+                type="button"
+                onClick={() => setLinkPlanks((v) => !v)}
+                aria-label={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
+                title={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
+                className={`mb-0.5 flex h-8 w-8 items-center justify-center rounded border transition ${
+                  linkPlanks
+                    ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                    : "border-white/15 text-muted-foreground hover:bg-secondary"
+                }`}
+              >
+                {linkPlanks ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
+              </button>
               <NumInput
-                label="Plank L (m)"
+                label="Length (m)"
                 value={scene.flooring.plank_length_m}
                 step={0.05}
                 min={0.1}
@@ -907,21 +960,62 @@ export function InspectorPanel() {
             </div>
           </div>
 
-          {/* Direct browser texture upload (works even without backend) */}
+          {/* Custom texture upload -> saves persistently to Supabase Storage & Materials library */}
           <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 text-[11px] text-white/80 hover:bg-secondary">
             Upload Custom Texture Image
             <input
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
-                const url = URL.createObjectURL(f);
-                updateFlooring({ albedo_url: url, name: f.name });
+                // Show immediately in viewport
+                const localUrl = URL.createObjectURL(f);
+                updateFlooring({ albedo_url: localUrl, name: f.name });
+
+                if (!supabase || !user) {
+                  setTexStatus("Previewing locally (sign in to save permanently).");
+                  return;
+                }
+                setTexStatus("Uploading to Materials library...");
+                try {
+                  const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+                  const storagePath = `${user.id}/materials/${Date.now()}_${safeName}`;
+                  const { error: upErr } = await supabase.storage
+                    .from("room-media")
+                    .upload(storagePath, f, { upsert: true, contentType: f.type });
+                  if (upErr) throw upErr;
+
+                  const { data: signed } = await supabase.storage
+                    .from("room-media")
+                    .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
+                  const persistentUrl = signed?.signedUrl || localUrl;
+
+                  await supabase.from("flooring_materials").insert({
+                    user_id: user.id,
+                    name: f.name.replace(/\.[^.]+$/, ""),
+                    pattern: scene.flooring?.pattern || "straight",
+                    base_color: scene.flooring?.base_color || "#b8956a",
+                    grout_color: scene.flooring?.grout_color || "#5b554c",
+                    plank_width_m: scene.flooring?.plank_width_m || 0.18,
+                    plank_length_m: scene.flooring?.plank_length_m || 1.2,
+                    albedo_url: persistentUrl,
+                  });
+
+                  updateFlooring({ albedo_url: persistentUrl, name: f.name });
+                  setTexStatus("Saved to Materials library ✓");
+                } catch (err) {
+                  setTexStatus(
+                    err instanceof Error ? `Upload failed: ${err.message}` : "Could not save texture."
+                  );
+                }
               }}
             />
           </label>
+          {texStatus && (
+            <p className="text-[10px] text-[#7ee85a]">{texStatus}</p>
+          )}
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <label className="flex items-center justify-between">
               <span className="text-muted-foreground">Base</span>
@@ -942,7 +1036,7 @@ export function InspectorPanel() {
               />
             </label>
           </div>
-        </div>
+        </CollapsibleSection>
       )}
     </aside>
   );

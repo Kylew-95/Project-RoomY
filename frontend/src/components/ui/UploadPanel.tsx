@@ -1,12 +1,43 @@
 "use client";
 
-import React, { useState } from "react";
-import { ImagePlus, Layers, Link2, Plus, ScanLine, Video } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Box, ImagePlus, Layers, Link2, Plus, ScanLine, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
+import { useAuth } from "@/components/layout/AuthProvider";
 import { api, pollJobUntilDone } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
+import type { FlooringPattern } from "@/lib/types";
 import { useSceneStore } from "@/store/useSceneStore";
 
+interface SavedAsset {
+  id: string;
+  name: string;
+  source_url?: string | null;
+  image_url?: string | null;
+  model_url?: string | null;
+  width_m: number;
+  depth_m: number;
+  height_m: number;
+  color?: string | null;
+  category?: string | null;
+}
+
+interface SavedMaterial {
+  id: string;
+  name: string;
+  pattern: string;
+  base_color: string;
+  grout_color?: string | null;
+  plank_width_m?: number | null;
+  plank_length_m?: number | null;
+  albedo_url?: string | null;
+  normal_url?: string | null;
+  roughness_url?: string | null;
+}
+
 export function UploadPanel() {
+  const { user } = useAuth();
   const addWall = useSceneStore((s) => s.addWall);
   const addDivider = useSceneStore((s) => s.addDivider);
   const addFurniture = useSceneStore((s) => s.addFurniture);
@@ -17,6 +48,36 @@ export function UploadPanel() {
   const [floorUrl, setFloorUrl] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [savedAssets, setSavedAssets] = useState<SavedAsset[]>([]);
+  const [savedMaterials, setSavedMaterials] = useState<SavedMaterial[]>([]);
+
+  const refreshLibrary = useCallback(async () => {
+    if (!supabase || !user) {
+      setSavedAssets([]);
+      setSavedMaterials([]);
+      return;
+    }
+    const [assetsRes, matsRes] = await Promise.all([
+      supabase
+        .from("furniture_assets")
+        .select("id, name, source_url, image_url, model_url, width_m, depth_m, height_m, color, category")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("flooring_materials")
+        .select(
+          "id, name, pattern, base_color, grout_color, plank_width_m, plank_length_m, albedo_url, normal_url, roughness_url"
+        )
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
+    if (assetsRes.data) setSavedAssets(assetsRes.data as SavedAsset[]);
+    if (matsRes.data) setSavedMaterials(matsRes.data as SavedMaterial[]);
+  }, [user]);
+
+  useEffect(() => {
+    void refreshLibrary();
+  }, [refreshLibrary]);
 
   const handleQuickAddWall = () => {
     const id = `wall-${Date.now()}`;
@@ -67,6 +128,48 @@ export function UploadPanel() {
     });
   };
 
+  const handlePlaceSavedAsset = (asset: SavedAsset) => {
+    addFurniture({
+      id: `asset-${Date.now()}`,
+      name: asset.name,
+      source_url: asset.source_url,
+      image_url: asset.image_url,
+      model_url: asset.model_url,
+      width_m: asset.width_m || 1.2,
+      depth_m: asset.depth_m || 0.75,
+      height_m: asset.height_m || 0.8,
+      x: 0,
+      y: 0,
+      z: 0,
+      rotation_y_deg: 0,
+      flip_h: false,
+      flip_v: false,
+      color: asset.color || "#7c8e94",
+      category: asset.category || "imported",
+    });
+    setStatusMessage(`Placed "${asset.name}" in scene.`);
+  };
+
+  const handleApplySavedMaterial = (mat: SavedMaterial) => {
+    setFlooring({
+      id: mat.id,
+      name: mat.name,
+      pattern: (mat.pattern || "straight") as FlooringPattern,
+      rotation_deg: 0,
+      plank_width_m: mat.plank_width_m || 0.18,
+      plank_length_m: mat.plank_length_m || 1.2,
+      grout_width_m: 0.004,
+      grout_color: mat.grout_color || "#5b554c",
+      base_color: mat.base_color || "#b8956a",
+      albedo_url: mat.albedo_url,
+      normal_url: mat.normal_url,
+      roughness_url: mat.roughness_url,
+      roughness: 0.65,
+      metalness: 0.0,
+    });
+    setStatusMessage(`Applied "${mat.name}" to floor.`);
+  };
+
   const handleScrapeUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!productUrl.trim()) return;
@@ -75,26 +178,44 @@ export function UploadPanel() {
     try {
       const res = await api.scrapeFurniture(productUrl.trim(), true);
       const p = res.product;
-      addFurniture({
-        id: `furn-${Date.now()}`,
+      const newAsset = {
         name: p.name,
         source_url: p.source_url,
         image_url: p.image_url,
         model_url: res.mesh?.model_url || null,
-        price: p.price,
-        currency: p.currency,
         width_m: p.width_m || 1.2,
         depth_m: p.depth_m || 0.75,
         height_m: p.height_m || 0.8,
+        color: "#7c8e94",
+        category: "imported",
+      };
+      addFurniture({
+        id: `furn-${Date.now()}`,
+        ...newAsset,
+        price: p.price,
+        currency: p.currency,
         x: 0,
         y: 0,
         z: 0,
         rotation_y_deg: 0,
         flip_h: false,
         flip_v: false,
-        color: "#7c8e94",
-        category: "imported",
       });
+      if (supabase && user) {
+        await supabase.from("furniture_assets").insert({
+          user_id: user.id,
+          name: newAsset.name,
+          source_url: newAsset.source_url,
+          image_url: newAsset.image_url,
+          model_url: newAsset.model_url,
+          width_m: newAsset.width_m,
+          depth_m: newAsset.depth_m,
+          height_m: newAsset.height_m,
+          color: newAsset.color,
+          category: newAsset.category,
+        });
+        void refreshLibrary();
+      }
       setStatusMessage(
         res.mesh?.message ||
           (p.dimensions_detected
@@ -115,9 +236,10 @@ export function UploadPanel() {
     setStatusMessage(null);
     try {
       const res = await api.uploadGlb(file);
+      const name = file.name.replace(/\.(glb|gltf)$/i, "");
       addFurniture({
         id: `glb-${Date.now()}`,
-        name: file.name.replace(/\.(glb|gltf)$/i, ""),
+        name,
         model_url: res.model_url,
         width_m: 1.0,
         depth_m: 1.0,
@@ -130,6 +252,19 @@ export function UploadPanel() {
         flip_v: false,
         color: "#7c8e94",
       });
+      if (supabase && user) {
+        await supabase.from("furniture_assets").insert({
+          user_id: user.id,
+          name,
+          model_url: res.model_url,
+          width_m: 1.0,
+          depth_m: 1.0,
+          height_m: 1.0,
+          color: "#7c8e94",
+          category: "uploaded",
+        });
+        void refreshLibrary();
+      }
       setStatusMessage(`Uploaded ${res.filename} and placed in scene.`);
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "GLB upload failed.");
@@ -160,6 +295,21 @@ export function UploadPanel() {
         roughness: 0.65,
         metalness: 0.0,
       });
+      if (supabase && user) {
+        await supabase.from("flooring_materials").insert({
+          user_id: user.id,
+          name: res.name,
+          pattern: "straight",
+          base_color: res.base_color,
+          grout_color: "#5b554c",
+          plank_width_m: 0.18,
+          plank_length_m: 1.2,
+          albedo_url: res.albedo_url,
+          normal_url: res.normal_url,
+          roughness_url: res.roughness_url,
+        });
+        void refreshLibrary();
+      }
       setFloorUrl("");
       setStatusMessage("Seamless PBR flooring maps generated and applied.");
     } catch (err) {
@@ -218,11 +368,8 @@ export function UploadPanel() {
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-r bg-card p-3.5 text-xs">
-      <div>
-        <h2 className="mb-2 font-semibold uppercase tracking-wider text-muted-foreground">
-          Build Manually
-        </h2>
+    <aside className="flex w-72 shrink-0 flex-col gap-2.5 overflow-y-auto border-r bg-card p-3 text-xs">
+      <CollapsibleSection title="Build" defaultOpen>
         <div className="grid grid-cols-3 gap-1.5">
           <Button variant="outline" size="sm" onClick={handleQuickAddWall} className="h-8 gap-1 px-1.5 text-[11px]">
             <Plus className="h-3 w-3" /> Wall
@@ -234,14 +381,80 @@ export function UploadPanel() {
             <Plus className="h-3 w-3" /> Item
           </Button>
         </div>
-      </div>
+      </CollapsibleSection>
 
-      {/* URL-to-Furniture */}
-      <div className="space-y-2 border-t pt-3">
-        <div className="flex items-center gap-1.5 font-semibold">
-          <Link2 className="h-3.5 w-3.5" />
-          URL-to-Furniture
-        </div>
+      <CollapsibleSection
+        title="Assets"
+        icon={<Box className="h-3.5 w-3.5" />}
+        defaultOpen
+        badge={
+          <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+            {savedAssets.length}
+          </span>
+        }
+      >
+        {savedAssets.length === 0 ? (
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            No saved furniture assets yet. Import a product URL or upload a .glb/.gltf to save it here.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-1">
+            {savedAssets.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => handlePlaceSavedAsset(a)}
+                className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-left text-[11px] transition hover:border-[#7ee85a]/60 hover:bg-secondary"
+              >
+                <Box className="h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
+                <span className="flex-1 truncate">{a.name}</span>
+                <span className="text-[9px] text-muted-foreground">+ Place</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="Materials"
+        icon={<Layers className="h-3.5 w-3.5" />}
+        defaultOpen
+        badge={
+          <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+            {savedMaterials.length}
+          </span>
+        }
+      >
+        {savedMaterials.length === 0 ? (
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            No saved flooring materials yet. Upload a texture or generate one below to save it here.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-1">
+            {savedMaterials.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => handleApplySavedMaterial(m)}
+                className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-left text-[11px] transition hover:border-[#7ee85a]/60 hover:bg-secondary"
+              >
+                <span
+                  className="h-3.5 w-3.5 shrink-0 rounded border border-white/20"
+                  style={{ backgroundColor: m.base_color || "#b8956a" }}
+                />
+                <span className="flex-1 truncate">{m.name}</span>
+                <span className="text-[9px] text-muted-foreground">Apply</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="URL-to-Furniture"
+        icon={<Link2 className="h-3.5 w-3.5" />}
+        defaultOpen
+      >
         <form onSubmit={handleScrapeUrl} className="space-y-1.5">
           <input
             type="url"
@@ -263,14 +476,13 @@ export function UploadPanel() {
             onChange={(e) => handleGlbUpload(e.target.files?.[0] || null)}
           />
         </label>
-      </div>
+      </CollapsibleSection>
 
-      {/* Assets & Materials */}
-      <div className="space-y-2 border-t pt-3">
-        <div className="flex items-center gap-1.5 font-semibold">
-          <Layers className="h-3.5 w-3.5" />
-          Flooring &amp; Materials
-        </div>
+      <CollapsibleSection
+        title="Flooring & Materials"
+        icon={<Layers className="h-3.5 w-3.5" />}
+        defaultOpen
+      >
         <p className="text-[10px] leading-snug text-muted-foreground">
           Paste a floor image URL or upload a photo to generate a seamless tiled floor texture.
         </p>
@@ -325,14 +537,13 @@ export function UploadPanel() {
             Quick Pattern
           </Button>
         </div>
-      </div>
+      </CollapsibleSection>
 
-      {/* 2D to 3D Room Upload */}
-      <div className="space-y-2 border-t pt-3">
-        <div className="flex items-center gap-1.5 font-semibold">
-          <ScanLine className="h-3.5 w-3.5" />
-          2D to 3D Room Upload
-        </div>
+      <CollapsibleSection
+        title="2D to 3D Room Upload"
+        icon={<ScanLine className="h-3.5 w-3.5" />}
+        defaultOpen
+      >
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded border border-dashed px-2.5 text-[11px] hover:bg-secondary">
           <ScanLine className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           <span>Floorplan Image → 3D Walls</span>
@@ -363,7 +574,7 @@ export function UploadPanel() {
             onChange={(e) => handleVideoUpload(e.target.files?.[0] || null)}
           />
         </label>
-      </div>
+      </CollapsibleSection>
 
       {statusMessage && (
         <div className="mt-auto rounded-md border bg-secondary/70 p-2.5 text-[11px] leading-relaxed text-foreground">

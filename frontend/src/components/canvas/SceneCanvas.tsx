@@ -76,8 +76,6 @@ export function SceneCanvas({
   const select = useSceneStore((s) => s.select);
   const controlsRef = useRef(null);
 
-  const isEmpty = walls.length === 0 && dividers.length === 0 && furniture.length === 0;
-
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]">
       <Canvas
@@ -140,14 +138,6 @@ export function SceneCanvas({
           maxPolarAngle={Math.PI - 0.05}
         />
       </Canvas>
-
-      {isEmpty && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-8 flex justify-center">
-          <div className="rounded-full border bg-background/90 px-4 py-2 text-xs text-muted-foreground shadow-sm backdrop-blur">
-            Blank canvas ready — add walls, dividers, flooring, or import a floorplan/photo from the left panel.
-          </div>
-        </div>
-      )}
     </div>
   );
 }

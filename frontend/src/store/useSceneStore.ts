@@ -28,7 +28,7 @@ interface SceneStore {
   past: SceneState[];
   future: SceneState[];
   selectedId: string | null;
-  selectedType: "wall" | "divider" | "furniture" | null;
+  selectedType: "wall" | "divider" | "furniture" | "floor" | null;
   isDraggingObject: boolean;
   snapSettings: SnapSettings;
   viewMode: ViewMode;
@@ -39,7 +39,7 @@ interface SceneStore {
   undo: () => void;
   redo: () => void;
   markSaved: () => void;
-  select: (id: string | null, type?: "wall" | "divider" | "furniture" | null) => void;
+  select: (id: string | null, type?: "wall" | "divider" | "furniture" | "floor" | null) => void;
   setDraggingObject: (dragging: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
   toggleSnap: (key: keyof SnapSettings) => void;
