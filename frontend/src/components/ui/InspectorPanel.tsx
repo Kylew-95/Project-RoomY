@@ -1,7 +1,18 @@
 "use client";
 
 import React from "react";
-import { FlipHorizontal2, FlipVertical2, RotateCw, Trash2 } from "lucide-react";
+import {
+  Copy,
+  FlipHorizontal2,
+  FlipVertical2,
+  Grid3X3,
+  Lock,
+  Magnet,
+  RotateCcw,
+  RotateCw,
+  Trash2,
+  Unlock,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { snapRotationDeg } from "@/lib/snapping";
 import type { FlooringPattern } from "@/lib/types";
@@ -9,19 +20,58 @@ import { useSceneStore } from "@/store/useSceneStore";
 
 const PATTERNS: FlooringPattern[] = ["straight", "herringbone", "chevron", "grid", "brick"];
 
+function NumInput({
+  label,
+  value,
+  step = 0.05,
+  min,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  step?: number;
+  min?: number;
+  max?: number;
+  onChange: (val: number) => void;
+}) {
+  return (
+    <label className="space-y-1">
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
+      <input
+        type="number"
+        step={step}
+        min={min}
+        max={max}
+        value={Number.isFinite(value) ? Number(value.toFixed(2)) : 0}
+        onChange={(e) => {
+          const parsed = parseFloat(e.target.value);
+          if (Number.isFinite(parsed)) onChange(parsed);
+        }}
+        className="h-8 w-full rounded border border-white/15 bg-background px-1.5 text-xs outline-none focus:border-[#7ee85a]"
+      />
+    </label>
+  );
+}
+
 export function InspectorPanel() {
   const scene = useSceneStore((s) => s.scene);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
+  const snapSettings = useSceneStore((s) => s.snapSettings);
+  const toggleSnap = useSceneStore((s) => s.toggleSnap);
 
+  const addFurniture = useSceneStore((s) => s.addFurniture);
   const updateFurniture = useSceneStore((s) => s.updateFurniture);
   const removeFurniture = useSceneStore((s) => s.removeFurniture);
   const flipFurniture = useSceneStore((s) => s.flipFurniture);
 
+  const addWall = useSceneStore((s) => s.addWall);
   const updateWall = useSceneStore((s) => s.updateWall);
   const removeWall = useSceneStore((s) => s.removeWall);
   const addOpeningToWall = useSceneStore((s) => s.addOpeningToWall);
 
+  const addDivider = useSceneStore((s) => s.addDivider);
   const updateDivider = useSceneStore((s) => s.updateDivider);
   const removeDivider = useSceneStore((s) => s.removeDivider);
 
@@ -34,63 +84,231 @@ export function InspectorPanel() {
   const selectedDivider =
     selectedType === "divider" ? scene.dividers.find((d) => d.id === selectedId) : null;
 
-  return (
-    <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-3.5 text-xs">
-      <h2 className="font-semibold uppercase tracking-wider text-muted-foreground">Inspector</h2>
+  const wallMetrics = selectedWall
+    ? (() => {
+        const dx = selectedWall.x2 - selectedWall.x1;
+        const dz = selectedWall.z2 - selectedWall.z1;
+        const length = Math.max(0.1, Math.sqrt(dx * dx + dz * dz));
+        const angleDeg = ((Math.atan2(dz, dx) * 180) / Math.PI + 360) % 360;
+        const midX = (selectedWall.x1 + selectedWall.x2) / 2;
+        const midZ = (selectedWall.z1 + selectedWall.z2) / 2;
+        return { length, angleDeg, midX, midZ };
+      })()
+    : null;
 
+  const updateWallTransform = (newMidX: number, newMidZ: number, newLen: number, newAngleDeg: number) => {
+    if (!selectedWall) return;
+    const rad = (newAngleDeg * Math.PI) / 180;
+    const hx = (Math.cos(rad) * newLen) / 2;
+    const hz = (Math.sin(rad) * newLen) / 2;
+    updateWall(selectedWall.id, {
+      x1: newMidX - hx,
+      z1: newMidZ - hz,
+      x2: newMidX + hx,
+      z2: newMidZ + hz,
+    });
+  };
+
+  return (
+    <aside className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-3.5 text-xs">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold uppercase tracking-wider text-muted-foreground">Inspector</h2>
+        {selectedType && (
+          <span className="rounded bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-medium capitalize text-[#7ee85a]">
+            {selectedType}
+          </span>
+        )}
+      </div>
+
+      {/* Snapping Controls — always visible */}
+      <div className="space-y-2 rounded-lg border border-white/10 bg-background/60 p-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Snapping
+          </span>
+          <span className="text-[10px] text-muted-foreground">Hold Shift/Alt to bypass</span>
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => toggleSnap("grid")}
+            className={`flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] transition ${
+              snapSettings.grid
+                ? "border-[#7ee85a]/50 bg-[#7ee85a]/15 text-[#7ee85a]"
+                : "border-white/10 text-muted-foreground hover:bg-secondary"
+            }`}
+          >
+            <Grid3X3 className="h-3 w-3" /> Grid (5 cm)
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleSnap("objects")}
+            className={`flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] transition ${
+              snapSettings.objects
+                ? "border-[#7ee85a]/50 bg-[#7ee85a]/15 text-[#7ee85a]"
+                : "border-white/10 text-muted-foreground hover:bg-secondary"
+            }`}
+          >
+            <Magnet className="h-3 w-3" /> Objects (12 cm)
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleSnap("walls")}
+            className={`flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] transition ${
+              snapSettings.walls
+                ? "border-[#7ee85a]/50 bg-[#7ee85a]/15 text-[#7ee85a]"
+                : "border-white/10 text-muted-foreground hover:bg-secondary"
+            }`}
+          >
+            <Magnet className="h-3 w-3" /> Walls (15 cm)
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleSnap("rotation")}
+            className={`flex h-7 items-center gap-1.5 rounded border px-2 text-[11px] transition ${
+              snapSettings.rotation
+                ? "border-[#7ee85a]/50 bg-[#7ee85a]/15 text-[#7ee85a]"
+                : "border-white/10 text-muted-foreground hover:bg-secondary"
+            }`}
+          >
+            <RotateCw className="h-3 w-3" /> Angle (15°/90°)
+          </button>
+        </div>
+      </div>
+
+      {/* Selected Furniture */}
       {selectedFurniture && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="space-y-3.5 border-t pt-3">
+          <div className="flex items-center justify-between gap-2">
             <span className="truncate font-semibold">{selectedFurniture.name}</span>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 text-destructive"
-              onClick={() => removeFurniture(selectedFurniture.id)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                title={selectedFurniture.locked ? "Unlock" : "Lock"}
+                onClick={() =>
+                  updateFurniture(selectedFurniture.id, { locked: !selectedFurniture.locked })
+                }
+              >
+                {selectedFurniture.locked ? (
+                  <Lock className="h-3.5 w-3.5 text-amber-400" />
+                ) : (
+                  <Unlock className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                title="Duplicate"
+                onClick={() =>
+                  addFurniture({
+                    ...selectedFurniture,
+                    id: `item-${Date.now()}`,
+                    x: selectedFurniture.x + 0.35,
+                    z: selectedFurniture.z + 0.35,
+                  })
+                }
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 text-destructive"
+                title="Delete"
+                onClick={() => removeFurniture(selectedFurniture.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {(["width_m", "depth_m", "height_m"] as const).map((field) => (
-              <label key={field} className="space-y-1">
-                <span className="text-[10px] uppercase text-muted-foreground">
-                  {field.replace("_m", " (m)")}
-                </span>
-                <input
-                  type="number"
-                  step="0.05"
-                  min="0.05"
-                  value={selectedFurniture[field]}
-                  onChange={(e) =>
-                    updateFurniture(selectedFurniture.id, {
-                      [field]: Math.max(0.05, parseFloat(e.target.value) || 0.1),
-                    })
-                  }
-                  className="h-8 w-full rounded border bg-background px-1.5 text-xs"
-                />
-              </label>
-            ))}
+            <NumInput
+              label="X (m)"
+              value={selectedFurniture.x}
+              onChange={(v) => updateFurniture(selectedFurniture.id, { x: v })}
+            />
+            <NumInput
+              label="Y (m)"
+              value={selectedFurniture.y}
+              onChange={(v) => updateFurniture(selectedFurniture.id, { y: Math.max(0, v) })}
+            />
+            <NumInput
+              label="Z (m)"
+              value={selectedFurniture.z}
+              onChange={(v) => updateFurniture(selectedFurniture.id, { z: v })}
+            />
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1 px-1 text-[11px]"
-              onClick={() =>
-                updateFurniture(selectedFurniture.id, {
-                  rotation_y_deg: snapRotationDeg(selectedFurniture.rotation_y_deg + 15, 15),
-                })
-              }
-            >
-              <RotateCw className="h-3 w-3" /> +15°
-            </Button>
+          <div className="grid grid-cols-3 gap-2">
+            <NumInput
+              label="Width"
+              value={selectedFurniture.width_m}
+              min={0.05}
+              onChange={(v) => updateFurniture(selectedFurniture.id, { width_m: Math.max(0.05, v) })}
+            />
+            <NumInput
+              label="Depth"
+              value={selectedFurniture.depth_m}
+              min={0.05}
+              onChange={(v) => updateFurniture(selectedFurniture.id, { depth_m: Math.max(0.05, v) })}
+            />
+            <NumInput
+              label="Height"
+              value={selectedFurniture.height_m}
+              min={0.05}
+              onChange={(v) => updateFurniture(selectedFurniture.id, { height_m: Math.max(0.05, v) })}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
+              <span>Rotation</span>
+              <span>{Math.round(selectedFurniture.rotation_y_deg)}°</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={360}
+              value={selectedFurniture.rotation_y_deg}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                const next = snapSettings.rotation ? snapRotationDeg(raw, 15) : raw;
+                updateFurniture(selectedFurniture.id, { rotation_y_deg: next });
+              }}
+              className="w-full accent-[#7ee85a]"
+            />
+            <div className="grid grid-cols-4 gap-1">
+              {[-90, -15, 15, 90].map((delta) => (
+                <Button
+                  key={delta}
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-1 text-[10px]"
+                  onClick={() =>
+                    updateFurniture(selectedFurniture.id, {
+                      rotation_y_deg: snapRotationDeg(
+                        selectedFurniture.rotation_y_deg + delta,
+                        15,
+                        !snapSettings.rotation
+                      ),
+                    })
+                  }
+                >
+                  {delta > 0 ? `+${delta}°` : `${delta}°`}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
             <Button
               size="sm"
               variant={selectedFurniture.flip_h ? "secondary" : "outline"}
-              className="h-8 gap-1 px-1 text-[11px]"
+              className="h-8 gap-1 text-[11px]"
               onClick={() => flipFurniture(selectedFurniture.id, "h")}
             >
               <FlipHorizontal2 className="h-3 w-3" /> Flip H
@@ -98,62 +316,150 @@ export function InspectorPanel() {
             <Button
               size="sm"
               variant={selectedFurniture.flip_v ? "secondary" : "outline"}
-              className="h-8 gap-1 px-1 text-[11px]"
+              className="h-8 gap-1 text-[11px]"
               onClick={() => flipFurniture(selectedFurniture.id, "v")}
             >
               <FlipVertical2 className="h-3 w-3" /> Flip V
             </Button>
           </div>
-          <p className="text-[11px] text-muted-foreground">
-            Drag items on the floor plane. Hold <kbd className="rounded border px-1">Shift</kbd> or{" "}
-            <kbd className="rounded border px-1">Alt</kbd> to bypass snapping.
-          </p>
+
+          <label className="flex items-center justify-between text-[11px]">
+            <span className="text-muted-foreground">Tint Color</span>
+            <input
+              type="color"
+              value={selectedFurniture.color}
+              onChange={(e) => updateFurniture(selectedFurniture.id, { color: e.target.value })}
+              className="h-6 w-10 cursor-pointer rounded border"
+            />
+          </label>
         </div>
       )}
 
-      {selectedWall && (
-        <div className="space-y-3">
+      {/* Selected Wall */}
+      {selectedWall && wallMetrics && (
+        <div className="space-y-3.5 border-t pt-3">
           <div className="flex items-center justify-between">
             <span className="font-semibold">Wall Segment</span>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 text-destructive"
-              onClick={() => removeWall(selectedWall.id)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="text-[10px] text-muted-foreground">Height (m)</span>
-              <input
-                type="number"
-                step="0.05"
-                min="0.5"
-                value={selectedWall.height_m}
-                onChange={(e) =>
-                  updateWall(selectedWall.id, { height_m: Math.max(0.5, parseFloat(e.target.value) || 2.7) })
-                }
-                className="h-8 w-full rounded border bg-background px-2"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[10px] text-muted-foreground">Thickness (m)</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0.05"
-                value={selectedWall.thickness_m}
-                onChange={(e) =>
-                  updateWall(selectedWall.id, {
-                    thickness_m: Math.max(0.05, parseFloat(e.target.value) || 0.15),
+            <div className="flex items-center gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                title="Duplicate wall"
+                onClick={() =>
+                  addWall({
+                    ...selectedWall,
+                    id: `wall-${Date.now()}`,
+                    z1: selectedWall.z1 + 0.6,
+                    z2: selectedWall.z2 + 0.6,
+                    openings: [],
                   })
                 }
-                className="h-8 w-full rounded border bg-background px-2"
-              />
-            </label>
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 text-destructive"
+                title="Delete wall"
+                onClick={() => removeWall(selectedWall.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <NumInput
+              label="Center X (m)"
+              value={wallMetrics.midX}
+              onChange={(v) =>
+                updateWallTransform(v, wallMetrics.midZ, wallMetrics.length, wallMetrics.angleDeg)
+              }
+            />
+            <NumInput
+              label="Center Z (m)"
+              value={wallMetrics.midZ}
+              onChange={(v) =>
+                updateWallTransform(wallMetrics.midX, v, wallMetrics.length, wallMetrics.angleDeg)
+              }
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <NumInput
+              label="Length"
+              value={wallMetrics.length}
+              min={0.2}
+              onChange={(v) =>
+                updateWallTransform(wallMetrics.midX, wallMetrics.midZ, Math.max(0.2, v), wallMetrics.angleDeg)
+              }
+            />
+            <NumInput
+              label="Height"
+              value={selectedWall.height_m}
+              min={0.5}
+              onChange={(v) => updateWall(selectedWall.id, { height_m: Math.max(0.5, v) })}
+            />
+            <NumInput
+              label="Thick"
+              value={selectedWall.thickness_m}
+              step={0.01}
+              min={0.05}
+              onChange={(v) => updateWall(selectedWall.id, { thickness_m: Math.max(0.05, v) })}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
+              <span>Rotation</span>
+              <span>{Math.round(wallMetrics.angleDeg)}°</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={360}
+              value={wallMetrics.angleDeg}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                const next = snapSettings.rotation ? snapRotationDeg(raw, 15) : raw;
+                updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, next);
+              }}
+              className="w-full accent-[#7ee85a]"
+            />
+            <div className="grid grid-cols-4 gap-1">
+              {[-90, -15, 15, 90].map((delta) => (
+                <Button
+                  key={delta}
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-1 text-[10px]"
+                  onClick={() =>
+                    updateWallTransform(
+                      wallMetrics.midX,
+                      wallMetrics.midZ,
+                      wallMetrics.length,
+                      snapRotationDeg(wallMetrics.angleDeg + delta, 15, !snapSettings.rotation)
+                    )
+                  }
+                >
+                  {delta > 0 ? `+${delta}°` : `${delta}°`}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex items-center justify-between text-[11px]">
+            <span className="text-muted-foreground">Wall Color</span>
+            <input
+              type="color"
+              value={selectedWall.color}
+              onChange={(e) => updateWall(selectedWall.id, { color: e.target.value })}
+              className="h-6 w-10 cursor-pointer rounded border"
+            />
+          </label>
+
           <div className="grid grid-cols-2 gap-1.5">
             <Button
               size="sm"
@@ -163,14 +469,14 @@ export function InspectorPanel() {
                 addOpeningToWall(selectedWall.id, {
                   id: `op-${Date.now()}`,
                   type: "door",
-                  offset_m: 0.6,
+                  offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.45),
                   width_m: 0.9,
                   height_m: 2.1,
                   sill_height_m: 0,
                 })
               }
             >
-              + Door Cutout
+              + Door
             </Button>
             <Button
               size="sm"
@@ -180,21 +486,69 @@ export function InspectorPanel() {
                 addOpeningToWall(selectedWall.id, {
                   id: `op-${Date.now()}`,
                   type: "window",
-                  offset_m: 2.0,
+                  offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.6),
                   width_m: 1.2,
                   height_m: 1.2,
                   sill_height_m: 0.9,
                 })
               }
             >
-              + Window Cutout
+              + Window
             </Button>
           </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-8 w-full text-[11px]"
+            onClick={() =>
+              addWall({
+                id: `wall-${Date.now()}`,
+                x1: selectedWall.x2,
+                z1: selectedWall.z2,
+                x2: selectedWall.x2,
+                z2: selectedWall.z2 + 3.0,
+                height_m: selectedWall.height_m,
+                thickness_m: selectedWall.thickness_m,
+                color: selectedWall.color,
+                openings: [],
+              })
+            }
+          >
+            + Add Connected Wall
+          </Button>
+
+          {selectedWall.openings.length > 0 && (
+            <div className="space-y-1">
+              <span className="text-[10px] uppercase text-muted-foreground">Openings</span>
+              {selectedWall.openings.map((op) => (
+                <div
+                  key={op.id}
+                  className="flex items-center justify-between rounded border border-white/10 px-2 py-1 text-[11px]"
+                >
+                  <span className="capitalize">
+                    {op.type} ({op.width_m.toFixed(1)}×{op.height_m.toFixed(1)} m)
+                  </span>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:text-destructive"
+                    onClick={() =>
+                      updateWall(selectedWall.id, {
+                        openings: selectedWall.openings.filter((o) => o.id !== op.id),
+                      })
+                    }
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
+      {/* Selected Divider */}
       {selectedDivider && (
-        <div className="space-y-3">
+        <div className="space-y-3.5 border-t pt-3">
           <div className="flex items-center justify-between">
             <span className="font-semibold">{selectedDivider.label}</span>
             <Button
@@ -207,38 +561,129 @@ export function InspectorPanel() {
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="text-[10px] text-muted-foreground">Width (m)</span>
-              <input
-                type="number"
-                step="0.05"
-                value={selectedDivider.width_m}
-                onChange={(e) =>
-                  updateDivider(selectedDivider.id, { width_m: Math.max(0.2, parseFloat(e.target.value) || 1) })
-                }
-                className="h-8 w-full rounded border bg-background px-2"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-[10px] text-muted-foreground">Rotation (°)</span>
-              <input
-                type="number"
-                step="15"
-                value={selectedDivider.rotation_y_deg}
-                onChange={(e) =>
-                  updateDivider(selectedDivider.id, { rotation_y_deg: parseFloat(e.target.value) || 0 })
-                }
-                className="h-8 w-full rounded border bg-background px-2"
-              />
-            </label>
+            <NumInput
+              label="X (m)"
+              value={selectedDivider.x}
+              onChange={(v) => updateDivider(selectedDivider.id, { x: v })}
+            />
+            <NumInput
+              label="Z (m)"
+              value={selectedDivider.z}
+              onChange={(v) => updateDivider(selectedDivider.id, { z: v })}
+            />
           </div>
+          <div className="grid grid-cols-3 gap-2">
+            <NumInput
+              label="Width"
+              value={selectedDivider.width_m}
+              min={0.2}
+              onChange={(v) => updateDivider(selectedDivider.id, { width_m: Math.max(0.2, v) })}
+            />
+            <NumInput
+              label="Height"
+              value={selectedDivider.height_m}
+              min={0.3}
+              onChange={(v) => updateDivider(selectedDivider.id, { height_m: Math.max(0.3, v) })}
+            />
+            <NumInput
+              label="Thick"
+              value={selectedDivider.thickness_m}
+              step={0.01}
+              min={0.02}
+              onChange={(v) => updateDivider(selectedDivider.id, { thickness_m: Math.max(0.02, v) })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
+              <span>Rotation</span>
+              <span>{Math.round(selectedDivider.rotation_y_deg)}°</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={360}
+              value={selectedDivider.rotation_y_deg}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                updateDivider(selectedDivider.id, {
+                  rotation_y_deg: snapSettings.rotation ? snapRotationDeg(raw, 15) : raw,
+                });
+              }}
+              className="w-full accent-[#7ee85a]"
+            />
+            <div className="grid grid-cols-2 gap-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 text-[10px]"
+                onClick={() =>
+                  updateDivider(selectedDivider.id, {
+                    rotation_y_deg: snapRotationDeg(selectedDivider.rotation_y_deg - 15, 15),
+                  })
+                }
+              >
+                <RotateCcw className="h-3 w-3" /> -15°
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 text-[10px]"
+                onClick={() =>
+                  updateDivider(selectedDivider.id, {
+                    rotation_y_deg: snapRotationDeg(selectedDivider.rotation_y_deg + 15, 15),
+                  })
+                }
+              >
+                <RotateCw className="h-3 w-3" /> +15°
+              </Button>
+            </div>
+          </div>
+          <label className="block space-y-1">
+            <div className="flex justify-between text-[10px] text-muted-foreground">
+              <span>Opacity</span>
+              <span>{Math.round(selectedDivider.opacity * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={selectedDivider.opacity}
+              onChange={(e) => updateDivider(selectedDivider.id, { opacity: Number(e.target.value) })}
+              className="w-full accent-[#7ee85a]"
+            />
+          </label>
+          <label className="flex items-center justify-between text-[11px]">
+            <span className="text-muted-foreground">Color</span>
+            <input
+              type="color"
+              value={selectedDivider.color}
+              onChange={(e) => updateDivider(selectedDivider.id, { color: e.target.value })}
+              className="h-6 w-10 cursor-pointer rounded border"
+            />
+          </label>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-8 w-full text-[11px]"
+            onClick={() =>
+              addDivider({
+                ...selectedDivider,
+                id: `div-${Date.now()}`,
+                x: selectedDivider.x + 0.8,
+                z: selectedDivider.z + 0.4,
+              })
+            }
+          >
+            + Add Another Divider
+          </Button>
         </div>
       )}
 
       {!selectedFurniture && !selectedWall && !selectedDivider && (
-        <p className="text-[11px] text-muted-foreground">
-          Select a wall, divider, or furniture item in the 3D viewport to edit its dimensions, rotation, or
-          mirroring.
+        <p className="rounded-lg border border-dashed border-white/10 p-3 text-[11px] leading-relaxed text-muted-foreground">
+          Click any wall, divider, or furniture piece in the 3D scene to transform its position, size,
+          rotation, cutouts, or mirroring.
         </p>
       )}
 
@@ -263,8 +708,8 @@ export function InspectorPanel() {
                 onClick={() => updateFlooring({ pattern: p })}
                 className={`rounded border px-1.5 py-1 text-[10px] capitalize ${
                   scene.flooring?.pattern === p
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "hover:bg-secondary"
+                    ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001]"
+                    : "border-white/10 hover:bg-secondary"
                 }`}
               >
                 {p}
@@ -282,18 +727,45 @@ export function InspectorPanel() {
               max={360}
               value={scene.flooring.rotation_deg}
               onChange={(e) => updateFlooring({ rotation_deg: Number(e.target.value) })}
-              className="w-full"
+              className="w-full accent-[#7ee85a]"
             />
           </label>
-          <label className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-muted-foreground">Base Color</span>
-            <input
-              type="color"
-              value={scene.flooring.base_color}
-              onChange={(e) => updateFlooring({ base_color: e.target.value })}
-              className="h-6 w-10 cursor-pointer rounded border"
+          <div className="grid grid-cols-2 gap-2">
+            <NumInput
+              label="Plank W (m)"
+              value={scene.flooring.plank_width_m}
+              step={0.02}
+              min={0.05}
+              onChange={(v) => updateFlooring({ plank_width_m: Math.max(0.05, v) })}
             />
-          </label>
+            <NumInput
+              label="Plank L (m)"
+              value={scene.flooring.plank_length_m}
+              step={0.05}
+              min={0.1}
+              onChange={(v) => updateFlooring({ plank_length_m: Math.max(0.1, v) })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <label className="flex items-center justify-between">
+              <span className="text-muted-foreground">Base</span>
+              <input
+                type="color"
+                value={scene.flooring.base_color}
+                onChange={(e) => updateFlooring({ base_color: e.target.value })}
+                className="h-6 w-8 cursor-pointer rounded border"
+              />
+            </label>
+            <label className="flex items-center justify-between">
+              <span className="text-muted-foreground">Grout</span>
+              <input
+                type="color"
+                value={scene.flooring.grout_color}
+                onChange={(e) => updateFlooring({ grout_color: e.target.value })}
+                className="h-6 w-8 cursor-pointer rounded border"
+              />
+            </label>
+          </div>
         </div>
       )}
     </aside>

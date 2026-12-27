@@ -92,8 +92,16 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     if (item.locked) return;
     draggingRef.current = true;
     setDraggingObject(true);
-    (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
     gl.domElement.style.cursor = "grabbing";
+    const stopDrag = () => {
+      draggingRef.current = false;
+      setDraggingObject(false);
+      gl.domElement.style.cursor = "auto";
+      window.removeEventListener("pointerup", stopDrag);
+      window.removeEventListener("pointercancel", stopDrag);
+    };
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
@@ -101,10 +109,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     e.stopPropagation();
     const hit = e.ray.intersectPlane(FLOOR_PLANE, hitPoint);
     if (!hit) return;
+    const clampedX = Math.max(-15, Math.min(15, hitPoint.x));
+    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z));
     const bypass = e.shiftKey || e.altKey;
     const snapped = applyDragSnapping(
-      hitPoint.x,
-      hitPoint.z,
+      clampedX,
+      clampedZ,
       item,
       furniture,
       walls,
@@ -132,7 +142,6 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
     >
       {item.model_url ? (
         <LoadedGlb url={item.model_url} item={item} />

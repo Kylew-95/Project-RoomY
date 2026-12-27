@@ -23,16 +23,28 @@ import { Sheet, SheetClose, SheetContent, SheetTrigger } from "@/components/ui/s
 import { useAuth } from "./AuthProvider";
 import { cn } from "@/lib/utils";
 
-const NAV_LINKS = [
-  { href: "/", label: "Studio" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/dashboard", label: "Dashboard" },
-];
+const getNavLinks = (user: { plan?: string; subscription_status?: string } | null) => {
+  const hasPaidPlan =
+    Boolean(user) && user?.plan !== "free" && user?.subscription_status === "active";
+  if (user) {
+    return hasPaidPlan
+      ? [{ href: "/dashboard", label: "Dashboard" }]
+      : [
+          { href: "/dashboard", label: "Dashboard" },
+          { href: "/pricing", label: "Pricing" },
+        ];
+  }
+  return [
+    { href: "/", label: "Home" },
+    { href: "/pricing", label: "Pricing" },
+  ];
+};
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
+  const navLinks = getNavLinks(user);
 
   // Keep studio viewport, full-screen auth cards, and sidebar dashboard clean without top navbar
   if (
@@ -58,7 +70,7 @@ export function Navbar() {
         {/* Centered nav links */}
         <NavigationMenu className="hidden md:flex">
           <NavigationMenuList className="gap-2">
-            {NAV_LINKS.map((link) => (
+            {navLinks.map((link) => (
               <NavigationMenuItem key={link.href}>
                 <NavigationMenuLink asChild>
                   <Link
@@ -108,7 +120,7 @@ export function Navbar() {
           </SheetTrigger>
           <SheetContent className="bg-[#050505] text-white border-white/10">
             <div className="mt-8 flex flex-col gap-3">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <SheetClose asChild key={link.href}>
                   <Link
                     href={link.href}

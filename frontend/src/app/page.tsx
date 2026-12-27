@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Layers, Plus, Ruler, ScanLine, Sofa, Video } from "lucide-react";
+import { useAuth } from "@/components/layout/AuthProvider";
 
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
@@ -46,7 +48,21 @@ const FEATURE_LIST = [
 ];
 
 export default function HomePage() {
+  const router = useRouter();
+  const { user, loading } = useAuth();
   const [sceneIdx, setSceneIdx] = useState(0);
+  const startHref = user ? "/dashboard" : "/auth/signup";
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace("/dashboard");
+    }
+  }, [loading, user, router]);
+
+  // Avoid flashing the marketing landing page when signed in
+  if (user) {
+    return null;
+  }
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -70,7 +86,7 @@ export default function HomePage() {
           </h1>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
             <Link
-              href="/auth/signup"
+              href={startHref}
               className="inline-flex h-11 items-center gap-2 rounded-sm bg-[#7ee85a] px-6 text-xs font-semibold uppercase tracking-wider text-[#000001] transition hover:bg-[#94f073]"
             >
               Open Blank Studio
@@ -231,7 +247,7 @@ export default function HomePage() {
             </div>
           ))}
           <Link
-            href="/auth/signup"
+            href={startHref}
             className="flex flex-col justify-between bg-[#7ee85a] p-7 text-[#000001] transition hover:bg-[#94f073]"
           >
             <Plus className="ml-auto h-6 w-6 opacity-75" />

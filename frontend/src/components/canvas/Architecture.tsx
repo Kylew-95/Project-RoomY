@@ -138,14 +138,25 @@ function WallMesh({ wall }: { wall: Wall }) {
     };
     setDraggingObject(true);
     gl.domElement.style.cursor = "grabbing";
+    const stopDrag = () => {
+      dragRef.current.active = false;
+      setDraggingObject(false);
+      gl.domElement.style.cursor = "auto";
+      window.removeEventListener("pointerup", stopDrag);
+      window.removeEventListener("pointercancel", stopDrag);
+    };
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (!dragRef.current.active) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
-    let dx = hitPoint.x - dragRef.current.startX;
-    let dz = hitPoint.z - dragRef.current.startZ;
+    const clampedX = Math.max(-15, Math.min(15, hitPoint.x));
+    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z));
+    let dx = clampedX - dragRef.current.startX;
+    let dz = clampedZ - dragRef.current.startZ;
     if (snapGrid && !e.shiftKey && !e.altKey) {
       dx = snapToGrid(dx);
       dz = snapToGrid(dz);
@@ -173,7 +184,6 @@ function WallMesh({ wall }: { wall: Wall }) {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
     >
       {blocks.map((b) => (
         <mesh key={b.key} position={[b.centerX, b.centerY, 0]} castShadow receiveShadow>
@@ -228,16 +238,27 @@ function DividerMesh({ divider }: { divider: Divider }) {
     draggingRef.current = true;
     setDraggingObject(true);
     gl.domElement.style.cursor = "grabbing";
+    const stopDrag = () => {
+      draggingRef.current = false;
+      setDraggingObject(false);
+      gl.domElement.style.cursor = "auto";
+      window.removeEventListener("pointerup", stopDrag);
+      window.removeEventListener("pointercancel", stopDrag);
+    };
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (!draggingRef.current) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    const clampedX = Math.max(-15, Math.min(15, hitPoint.x));
+    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z));
     const bypass = e.shiftKey || e.altKey;
     updateDivider(divider.id, {
-      x: snapGrid && !bypass ? snapToGrid(hitPoint.x) : hitPoint.x,
-      z: snapGrid && !bypass ? snapToGrid(hitPoint.z) : hitPoint.z,
+      x: snapGrid && !bypass ? snapToGrid(clampedX) : clampedX,
+      z: snapGrid && !bypass ? snapToGrid(clampedZ) : clampedZ,
     });
   };
 
@@ -258,7 +279,6 @@ function DividerMesh({ divider }: { divider: Divider }) {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
     >
       <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
       <meshStandardMaterial

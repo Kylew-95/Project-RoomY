@@ -132,6 +132,10 @@ export function SceneCanvas({
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
+          minDistance={1.5}
+          maxDistance={30}
+          minPolarAngle={0.05}
+          maxPolarAngle={Math.PI - 0.05}
         />
       </Canvas>
 
