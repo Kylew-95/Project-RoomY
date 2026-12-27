@@ -57,9 +57,8 @@ export function Navbar() {
     return null;
   }
 
-  const handleLogout = async () => {
-    await logout();
-    window.location.assign("/");
+  const handleLogout = () => {
+    void logout();
   };
 
   return (

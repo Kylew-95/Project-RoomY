@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +53,7 @@ const TIERS = [
 ];
 
 export default function PricingPage() {
+  const router = useRouter();
   const { user } = useAuth();
   const [notice, setNotice] = useState<string | null>(null);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export default function PricingPage() {
   const handleSelectPlan = async (plan: "pro" | "studio") => {
     setNotice(null);
     if (!user) {
-      setNotice("Please sign in first to select a subscription plan.");
+      router.push("/login");
       return;
     }
     setLoadingPlan(plan);

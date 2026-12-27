@@ -187,6 +187,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       await supabase.auth.signOut();
     }
+    // Redirect directly to home before clearing local state so protected pages never flash a sign-in screen
+    if (typeof window !== "undefined") {
+      window.location.replace("/");
+      return;
+    }
     setUser(null);
   }, []);
 
