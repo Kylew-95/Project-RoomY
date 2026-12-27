@@ -2,7 +2,7 @@ import type { FurnitureItem, Wall } from "./types";
 
 export const GRID_SNAP_M = 0.05; // 5 cm fine snap (hits every 0.5 m grid line cleanly)
 export const OBJECT_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic flush pull
-export const WALL_SNAP_THRESHOLD_M = 0.15; // 15 cm magnetic flush pull
+export const WALL_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic flush pull
 
 export interface SnapSettings {
   grid: boolean;
@@ -111,10 +111,11 @@ export function snapToWalls(
     const lenSq = dx * dx + dz * dz;
     if (lenSq < 1e-6) continue;
 
-    // Projection of point onto wall segment
-    const t = Math.max(0, Math.min(1, ((x - wall.x1) * dx + (z - wall.z1) * dz) / lenSq));
-    const px = wall.x1 + t * dx;
-    const pz = wall.z1 + t * dz;
+    // Projection of point onto wall segment — ignore items past wall endpoints so they never jerk sideways
+    const rawT = ((x - wall.x1) * dx + (z - wall.z1) * dz) / lenSq;
+    if (rawT <= 0.02 || rawT >= 0.98) continue;
+    const px = wall.x1 + rawT * dx;
+    const pz = wall.z1 + rawT * dz;
 
     const len = Math.sqrt(lenSq);
     const nx = -dz / len;
@@ -131,8 +132,10 @@ export function snapToWalls(
 
     if (delta < bestDist) {
       bestDist = delta;
-      bestX = px + nx * side * wallOffset;
-      bestZ = pz + nz * side * wallOffset;
+      // Shift ONLY along the wall normal so sliding along a wall stays smooth and never jumps X/Z together
+      const shift = (wallOffset - Math.abs(signedDist)) * side;
+      bestX = x + nx * shift;
+      bestZ = z + nz * shift;
       snapped = true;
     }
   }
