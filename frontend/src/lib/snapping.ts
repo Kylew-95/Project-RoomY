@@ -1,4 +1,4 @@
-import type { FurnitureItem, Wall } from "./types";
+import type { FlooringConfig, FurnitureItem, Wall } from "./types";
 
 export const GRID_SNAP_M = 0.05; // 5 cm fine snap (hits every 0.5 m grid line cleanly)
 export const OBJECT_SNAP_THRESHOLD_M = 0.09; // 9 cm magnetic flush pull
@@ -210,13 +210,36 @@ export function applyDragSnapping(
   return { x, z, snappedTo };
 }
 
-export function isOutsideRoomBounds(item: FurnitureItem, walls: Wall[]): boolean {
-  if (walls.length < 2) return false;
+export function isOutsideRoomBounds(
+  item: FurnitureItem,
+  walls: Wall[],
+  floors: FlooringConfig[] = []
+): boolean {
+  // If the item is resting on any floor slab at roughly its elevation, it is valid (never red!)
+  const onAnyFloor = floors.some((fl) => {
+    const fy = fl.y ?? 0;
+    if (Math.abs(item.y - fy) > 0.6) return false;
+    const hw = (fl.width_m ?? 8) / 2;
+    const hd = (fl.depth_m ?? 8) / 2;
+    const fx = fl.x ?? 0;
+    const fz = fl.z ?? 0;
+    return (
+      item.x >= fx - hw - 0.15 &&
+      item.x <= fx + hw + 0.15 &&
+      item.z >= fz - hd - 0.15 &&
+      item.z <= fz + hd + 0.15
+    );
+  });
+  if (onAnyFloor) return false;
+
+  // Only compare against walls on the same level (within 1.0 m of item.y)
+  const levelWalls = walls.filter((w) => Math.abs((w.y ?? 0) - item.y) < 1.0);
+  if (levelWalls.length < 2) return false;
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
   let maxZ = -Infinity;
-  for (const w of walls) {
+  for (const w of levelWalls) {
     minX = Math.min(minX, w.x1, w.x2);
     maxX = Math.max(maxX, w.x1, w.x2);
     minZ = Math.min(minZ, w.z1, w.z2);

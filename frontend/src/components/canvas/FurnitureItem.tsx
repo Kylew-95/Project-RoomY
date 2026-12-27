@@ -76,6 +76,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
   const walls = useSceneStore((s) => s.scene.walls);
+  const flooring = useSceneStore((s) => s.scene.flooring);
+  const floorings = useSceneStore((s) => s.scene.floorings);
+  const allFloors = useMemo(
+    () => [...(flooring ? [flooring] : []), ...(floorings || [])],
+    [flooring, floorings]
+  );
   const furniture = useSceneStore((s) => s.scene.furniture);
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const updateFurniture = useSceneStore((s) => s.updateFurniture);
@@ -83,7 +89,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
 
   const isSelected = selectedId === item.id;
-  const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls), [item, walls]);
+  const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
     offsetX: 0,
