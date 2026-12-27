@@ -169,8 +169,8 @@ export default function StudioPage() {
       if (projErr) throw projErr;
 
       markSaved();
-      setSavedNotice("Saved to Supabase ✓");
-      window.setTimeout(() => setSavedNotice(null), 2500);
+      setSavedNotice("File saved");
+      window.setTimeout(() => setSavedNotice(null), 2200);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save room to Supabase.");
     } finally {
@@ -191,11 +191,6 @@ export default function StudioPage() {
           {error}
         </div>
       )}
-      {savedNotice && !error && (
-        <div className="border-b border-[#7ee85a]/30 bg-[#7ee85a]/10 px-4 py-1 text-xs text-[#7ee85a]">
-          {savedNotice}
-        </div>
-      )}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <div
           className={`shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -206,6 +201,11 @@ export default function StudioPage() {
           <UploadPanel onCollapse={() => setLeftOpen(false)} />
         </div>
         <div className="relative min-w-0 flex-1">
+          {savedNotice && !error && (
+            <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full border border-[#7ee85a]/40 bg-[#0d0d0d]/90 px-3.5 py-1 text-[11px] font-medium text-[#7ee85a] shadow-lg backdrop-blur transition-opacity duration-300">
+              {savedNotice}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setLeftOpen(true)}

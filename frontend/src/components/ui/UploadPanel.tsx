@@ -511,8 +511,9 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
             {savedMaterials.map((m) => {
               const isApplied =
                 Boolean(currentFlooring) &&
-                (currentFlooring?.id === m.id ||
-                  (Boolean(m.albedo_url) && currentFlooring?.albedo_url === m.albedo_url));
+                (m.albedo_url
+                  ? currentFlooring?.albedo_url === m.albedo_url
+                  : currentFlooring?.id === m.id);
               return (
                 <div
                   key={m.id}
