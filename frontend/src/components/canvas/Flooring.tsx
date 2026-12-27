@@ -257,7 +257,6 @@ function usePbrTextures(flooring: FlooringConfig | null) {
 export function Flooring() {
   const { gl, camera, controls } = useThree();
   const flooring = useSceneStore((s) => s.scene.flooring);
-  const snapGrid = useSceneStore((s) => s.snapSettings.grid);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
@@ -311,9 +310,9 @@ export function Flooring() {
     };
 
     const onCapturePointerDown = (ev: PointerEvent) => {
-      // Only intercept right-click (button 2) or Shift/Alt + left-click on the floor mesh
+      // Intercept right-click (button 2) or Shift/Alt/Ctrl + left-click on the floor mesh
       const isRightClick = ev.button === 2;
-      const isModLeft = ev.button === 0 && (ev.shiftKey || ev.altKey);
+      const isModLeft = ev.button === 0 && (ev.shiftKey || ev.altKey || ev.ctrlKey);
       if (!isRightClick && !isModLeft) return;
       if (!meshRef.current) return;
 
@@ -352,10 +351,11 @@ export function Flooring() {
         if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
         const nx = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
         const nz = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
-        const bypass = moveEv.shiftKey || moveEv.altKey;
+        const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
+        const gridOn = useSceneStore.getState().snapSettings.grid;
         updateFlooring({
-          x: snapGrid && !bypass ? snapToGrid(nx) : nx,
-          z: snapGrid && !bypass ? snapToGrid(nz) : nz,
+          x: gridOn && !bypass ? snapToGrid(nx) : nx,
+          z: gridOn && !bypass ? snapToGrid(nz) : nz,
         });
       };
 
@@ -374,11 +374,20 @@ export function Flooring() {
       window.addEventListener("pointercancel", stopDrag);
     };
 
+    const onCaptureMouseDown = (ev: MouseEvent) => {
+      if (dragRef.current.active) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    };
+
     dom.addEventListener("pointerdown", onCapturePointerDown, { capture: true });
+    dom.addEventListener("mousedown", onCaptureMouseDown, { capture: true });
     return () => {
       dom.removeEventListener("pointerdown", onCapturePointerDown, { capture: true });
+      dom.removeEventListener("mousedown", onCaptureMouseDown, { capture: true });
     };
-  }, [gl, camera, controls, flooring !== null, snapGrid, commitHistory, setDraggingObject, updateFlooring, hitPoint, raycaster, ndc]);
+  }, [gl, camera, controls, flooring !== null, commitHistory, setDraggingObject, updateFlooring, hitPoint, raycaster, ndc]);
 
   // Blank canvas has no flooring until configured
   if (!flooring) return null;
