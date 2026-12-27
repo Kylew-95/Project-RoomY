@@ -489,6 +489,48 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           <Button variant="outline" size="sm" onClick={handleQuickAddFurniture} className="h-8 gap-1 px-1.5 text-[11px]">
             <Plus className="h-3 w-3" /> Block
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const all = [
+                ...(currentFlooring ? [currentFlooring] : []),
+                ...(extraFloors || []),
+              ];
+              const maxElev = all.length > 0 ? Math.max(...all.map((f) => f.y ?? 0)) : -2.7;
+              const baseFloor = all[all.length - 1];
+              const id = `floor-lvl-${Date.now()}`;
+              const nextY = Number((maxElev + 2.7).toFixed(2));
+              const upperSlab = {
+                id,
+                name: `Level ${all.length + 1}`,
+                pattern: (baseFloor?.pattern || "herringbone") as FlooringPattern,
+                rotation_deg: 0,
+                plank_width_m: baseFloor?.plank_width_m ?? 0.16,
+                plank_length_m: baseFloor?.plank_length_m ?? 0.9,
+                grout_width_m: 0.004,
+                grout_color: baseFloor?.grout_color || "#5b554c",
+                base_color: baseFloor?.base_color || "#b8956a",
+                roughness: 0.65,
+                metalness: 0.0,
+                width_m: baseFloor?.width_m ?? 6,
+                depth_m: baseFloor?.depth_m ?? 6,
+                thickness_m: baseFloor?.thickness_m ?? 0.08,
+                x: baseFloor?.x ?? 0,
+                y: nextY,
+                z: baseFloor?.z ?? 0,
+              };
+              if (!currentFlooring) {
+                setFlooring({ ...upperSlab, y: 0, name: "Level 1" });
+                select(id, "floor");
+              } else {
+                addExtraFloor(upperSlab);
+              }
+            }}
+            className="col-span-2 h-8 gap-1 border-[#7ee85a]/40 px-2 text-[11px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+          >
+            <Plus className="h-3 w-3" /> Upper Level (Stack Floor)
+          </Button>
         </div>
       </CollapsibleSection>
 

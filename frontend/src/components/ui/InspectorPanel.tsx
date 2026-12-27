@@ -448,6 +448,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       style={{ backgroundColor: fl.base_color || "#b8956a" }}
                     />
                     <span className="truncate">{fl.name || `Floor ${idx + 1}`}</span>
+                    {(fl.y ?? 0) !== 0 && (
+                      <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] text-muted-foreground">
+                        {(fl.y ?? 0).toFixed(1)}m
+                      </span>
+                    )}
                   </button>
                   <Button
                     type="button"
@@ -841,13 +846,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <NumInput
               label="Center X (m)"
               value={wallMetrics.midX}
               onChange={(v) =>
                 updateWallTransform(v, wallMetrics.midZ, wallMetrics.length, wallMetrics.angleDeg)
               }
+            />
+            <NumInput
+              label="Base Y (m)"
+              value={selectedWall.y ?? 0}
+              step={0.1}
+              onChange={(v) => updateWall(selectedWall.id, { y: v })}
             />
             <NumInput
               label="Center Z (m)"
@@ -1587,6 +1598,24 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 onChange={(v) => updateActiveFloor({ y: v })}
               />
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 w-full border-[#7ee85a]/40 text-[11px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+              onClick={() => {
+                const nextY = Number(((activeFloor.y ?? 0) + 2.7).toFixed(2));
+                addExtraFloor({
+                  ...activeFloor,
+                  id: `floor-lvl-${Date.now()}`,
+                  name: `Level ${allFloors.length + 1}`,
+                  y: nextY,
+                  cutouts: [],
+                });
+              }}
+            >
+              + Upper Level Above (+2.7 m)
+            </Button>
           </div>
           <div className="space-y-2 border-t border-white/10 pt-2">
             <div className="flex items-center justify-between">

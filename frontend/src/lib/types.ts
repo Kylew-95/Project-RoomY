@@ -37,6 +37,7 @@ export interface Wall {
   z1: number;
   x2: number;
   z2: number;
+  y?: number;
   height_m: number;
   thickness_m: number;
   color: string;
@@ -50,6 +51,7 @@ export interface Wall {
 export interface Divider {
   id: string;
   x: number;
+  y?: number;
   z: number;
   width_m: number;
   height_m: number;

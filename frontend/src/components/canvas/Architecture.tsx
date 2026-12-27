@@ -446,7 +446,7 @@ function WallMesh({ wall }: { wall: Wall }) {
   const endpointDragRef = React.useRef<"start" | "end" | null>(null);
 
   return (
-    <group>
+    <group position={[0, wall.y ?? 0, 0]}>
       {/* Seamless corner post caps at both wall endpoints (polygonOffset prevents clipping/z-fighting) */}
       <mesh
         position={[wall.x1, wall.height_m / 2, wall.z1]}
@@ -741,7 +741,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
 
   return (
     <mesh
-      position={[divider.x, divider.height_m / 2, divider.z]}
+      position={[divider.x, (divider.y ?? 0) + divider.height_m / 2, divider.z]}
       rotation={[0, rotY, 0]}
       castShadow
       receiveShadow
