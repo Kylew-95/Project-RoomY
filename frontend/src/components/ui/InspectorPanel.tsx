@@ -556,7 +556,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Openings
               </span>
-              {selectedWall.openings.map((op) => {
+              {selectedWall.openings.map((op, opIdx) => {
+                const sameTypeBefore = selectedWall.openings
+                  .slice(0, opIdx + 1)
+                  .filter((o) => o.type === op.type).length;
+                const opLabel = `${op.type === "door" ? "Door" : "Window"} ${sameTypeBefore}`;
                 const patchOpening = (patch: Partial<typeof op>) =>
                   updateWall(selectedWall.id, {
                     openings: selectedWall.openings.map((o) =>
@@ -570,8 +574,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     className="space-y-2 rounded-md border border-white/10 bg-background/60 p-2"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium capitalize text-foreground/90">
-                        {op.type}
+                      <span className="text-[11px] font-medium text-foreground/90">
+                        {opLabel}
                       </span>
                       <Button
                         size="icon"
