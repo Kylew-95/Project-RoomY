@@ -727,13 +727,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           title="Flooring"
           defaultOpen
           headerAction={
-            <button
-              type="button"
-              className="text-[10px] text-muted-foreground hover:text-destructive"
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7 text-destructive"
+              title="Delete flooring"
               onClick={() => setFlooring(null)}
             >
-              Remove
-            </button>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
           }
         >
           <div className="grid grid-cols-3 gap-1">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Box, ImagePlus, Layers, Link2, PanelLeftClose, Plus, ScanLine, Video } from "lucide-react";
+import { Box, ImagePlus, Layers, Link2, PanelLeftClose, Plus, ScanLine, Trash2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { useAuth } from "@/components/layout/AuthProvider";
@@ -150,6 +150,40 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       category: asset.category || "imported",
     });
     setStatusMessage(null);
+  };
+
+  const handleDeleteAsset = async (asset: SavedAsset) => {
+    if (!supabase || !user) return;
+    const { error } = await supabase.from("furniture_assets").delete().eq("id", asset.id);
+    if (error) {
+      setStatusMessage(`Could not delete asset: ${error.message}`);
+      return;
+    }
+    setSavedAssets((prev) => prev.filter((a) => a.id !== asset.id));
+  };
+
+  const handleDeleteMaterial = async (mat: SavedMaterial) => {
+    if (!supabase || !user) return;
+    // Also remove the backing image file from Supabase Storage (room-media) if present
+    if (mat.albedo_url && mat.albedo_url.includes("/room-media/")) {
+      try {
+        const afterBucket = mat.albedo_url.split("/room-media/")[1]?.split("?")[0];
+        if (afterBucket) {
+          await supabase.storage.from("room-media").remove([decodeURIComponent(afterBucket)]);
+        }
+      } catch {
+        // Proceed with deleting DB row even if file was already removed
+      }
+    }
+    const { error } = await supabase.from("flooring_materials").delete().eq("id", mat.id);
+    if (error) {
+      setStatusMessage(`Could not delete material: ${error.message}`);
+      return;
+    }
+    setSavedMaterials((prev) => prev.filter((m) => m.id !== mat.id));
+    if (currentFlooring?.id === mat.id || (mat.albedo_url && currentFlooring?.albedo_url === mat.albedo_url)) {
+      setFlooring(null);
+    }
   };
 
   const handleApplySavedMaterial = (mat: SavedMaterial) => {
@@ -423,16 +457,30 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         ) : (
           <div className="grid grid-cols-1 gap-1">
             {savedAssets.map((a) => (
-              <button
+              <div
                 key={a.id}
-                type="button"
-                onClick={() => handlePlaceSavedAsset(a)}
-                className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-left text-[11px] transition hover:border-[#7ee85a]/60 hover:bg-secondary"
+                className="flex items-center gap-1 rounded border border-white/10 bg-background/60 pl-2 pr-1 py-1 text-[11px] transition hover:border-[#7ee85a]/60 hover:bg-secondary"
               >
-                <Box className="h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
-                <span className="flex-1 truncate">{a.name}</span>
-                <span className="text-[9px] text-muted-foreground">+ Place</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handlePlaceSavedAsset(a)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                >
+                  <Box className="h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
+                  <span className="flex-1 truncate">{a.name}</span>
+                  <span className="text-[9px] text-muted-foreground">+ Place</span>
+                </button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  title="Delete asset"
+                  className="h-6 w-6 shrink-0 text-destructive"
+                  onClick={() => void handleDeleteAsset(a)}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
             ))}
           </div>
         )}
@@ -460,25 +508,47 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                 (currentFlooring?.id === m.id ||
                   (Boolean(m.albedo_url) && currentFlooring?.albedo_url === m.albedo_url));
               return (
-                <button
+                <div
                   key={m.id}
-                  type="button"
-                  onClick={() => handleApplySavedMaterial(m)}
-                  className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11px] transition ${
+                  className={`flex items-center gap-1 rounded border pl-2 pr-1 py-1 text-[11px] transition ${
                     isApplied
                       ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
                       : "border-white/10 bg-background/60 hover:border-[#7ee85a]/60 hover:bg-secondary"
                   }`}
                 >
-                  <span
-                    className="h-3.5 w-3.5 shrink-0 rounded border border-white/20"
-                    style={{ backgroundColor: m.base_color || "#b8956a" }}
-                  />
-                  <span className="flex-1 truncate">{m.name}</span>
-                  <span className="text-[9px] font-medium">
-                    {isApplied ? "Applied ✓" : "Apply"}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApplySavedMaterial(m)}
+                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  >
+                    {m.albedo_url ? (
+                      <img
+                        src={m.albedo_url}
+                        alt={m.name}
+                        className="h-5 w-5 shrink-0 rounded border border-white/20 object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="h-5 w-5 shrink-0 rounded border border-white/20"
+                        style={{ backgroundColor: m.base_color || "#b8956a" }}
+                      />
+                    )}
+                    <span className="flex-1 truncate">{m.name}</span>
+                    <span className="text-[9px] font-medium">
+                      {isApplied ? "Applied ✓" : "Apply"}
+                    </span>
+                  </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete material and image"
+                    className="h-6 w-6 shrink-0 text-destructive"
+                    onClick={() => void handleDeleteMaterial(m)}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
               );
             })}
           </div>
