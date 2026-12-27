@@ -1324,7 +1324,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             })}
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
             <Button
               size="sm"
               variant="outline"
@@ -1359,6 +1359,25 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             >
               + Window
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-[#7ee85a]/40 text-[11px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+              onClick={() =>
+                addOpeningToWall(selectedWall.id, {
+                  id: `op-${Date.now()}`,
+                  type: "door",
+                  has_door: false,
+                  offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.6),
+                  width_m: 1.2,
+                  height_m: 2.1,
+                  sill_height_m: 0,
+                  shape: "rect",
+                })
+              }
+            >
+              + Cutout
+            </Button>
           </div>
           <Button
             size="sm"
@@ -1387,10 +1406,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 Openings
               </span>
               {selectedWall.openings.map((op, opIdx) => {
+                const isCutout = op.type === "door" && op.has_door === false;
                 const sameTypeBefore = selectedWall.openings
                   .slice(0, opIdx + 1)
-                  .filter((o) => o.type === op.type).length;
-                const opLabel = `${op.type === "door" ? "Door" : "Window"} ${sameTypeBefore}`;
+                  .filter((o) =>
+                    isCutout
+                      ? o.type === "door" && o.has_door === false
+                      : o.type === op.type && (op.type !== "door" || o.has_door !== false)
+                  ).length;
+                const opLabel = `${isCutout ? "Cutout" : op.type === "door" ? "Door" : "Window"} ${sameTypeBefore}`;
                 const patchOpening = (patch: Partial<typeof op>) =>
                   updateWall(selectedWall.id, {
                     openings: selectedWall.openings.map((o) =>
