@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { PanelLeft, PanelRight } from "lucide-react";
+import { PanelLeftOpen, PanelRightOpen } from "lucide-react";
 import { Toolbar } from "@/components/ui/Toolbar";
 import { UploadPanel } from "@/components/ui/UploadPanel";
 import { InspectorPanel } from "@/components/ui/InspectorPanel";
@@ -197,27 +197,47 @@ export default function StudioPage() {
         </div>
       )}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        {leftOpen && <UploadPanel />}
+        <div
+          className={`shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            leftOpen ? "w-72 opacity-100" : "w-0 opacity-0"
+          }`}
+          aria-hidden={!leftOpen}
+        >
+          <UploadPanel onCollapse={() => setLeftOpen(false)} />
+        </div>
         <div className="relative min-w-0 flex-1">
           <button
             type="button"
-            onClick={() => setLeftOpen((v) => !v)}
-            title={leftOpen ? "Collapse Build panel" : "Show Build panel"}
-            className="absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#0d0d0d]/85 text-white/80 backdrop-blur transition hover:border-[#7ee85a] hover:text-[#7ee85a]"
+            onClick={() => setLeftOpen(true)}
+            title="Show Build panel"
+            aria-label="Show Build panel"
+            className={`absolute left-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#0d0d0d]/85 text-white/80 backdrop-blur transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#7ee85a] hover:text-[#7ee85a] ${
+              leftOpen ? "pointer-events-none -translate-x-2 opacity-0" : "translate-x-0 opacity-100"
+            }`}
           >
-            <PanelLeft className="h-4 w-4" />
+            <PanelLeftOpen className="h-4 w-4" />
           </button>
           <button
             type="button"
-            onClick={() => setRightOpen((v) => !v)}
-            title={rightOpen ? "Collapse Inspector panel" : "Show Inspector panel"}
-            className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#0d0d0d]/85 text-white/80 backdrop-blur transition hover:border-[#7ee85a] hover:text-[#7ee85a]"
+            onClick={() => setRightOpen(true)}
+            title="Show Inspector panel"
+            aria-label="Show Inspector panel"
+            className={`absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#0d0d0d]/85 text-white/80 backdrop-blur transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#7ee85a] hover:text-[#7ee85a] ${
+              rightOpen ? "pointer-events-none translate-x-2 opacity-0" : "translate-x-0 opacity-100"
+            }`}
           >
-            <PanelRight className="h-4 w-4" />
+            <PanelRightOpen className="h-4 w-4" />
           </button>
           <SceneCanvas onRegisterExport={handleRegisterExport} />
         </div>
-        {rightOpen && <InspectorPanel />}
+        <div
+          className={`shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            rightOpen ? "w-80 opacity-100" : "w-0 opacity-0"
+          }`}
+          aria-hidden={!rightOpen}
+        >
+          <InspectorPanel onCollapse={() => setRightOpen(false)} />
+        </div>
       </div>
     </div>
   );

@@ -33,12 +33,14 @@ interface SceneStore {
   snapSettings: SnapSettings;
   viewMode: ViewMode;
   dirty: boolean;
+  libraryRevision: number;
 
   setScene: (scene: SceneState) => void;
   resetScene: () => void;
   undo: () => void;
   redo: () => void;
   markSaved: () => void;
+  bumpLibraryRevision: () => void;
   select: (id: string | null, type?: "wall" | "divider" | "furniture" | "floor" | null) => void;
   setDraggingObject: (dragging: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
@@ -88,6 +90,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
   },
   viewMode: "perspective",
   dirty: false,
+  libraryRevision: 0,
 
   setScene: (scene) => set({ scene, past: [], future: [], dirty: false, selectedId: null, selectedType: null }),
   resetScene: () =>
@@ -122,6 +125,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
       };
     }),
   markSaved: () => set({ dirty: false }),
+  bumpLibraryRevision: () => set((state) => ({ libraryRevision: state.libraryRevision + 1 })),
   select: (id, type = null) => set({ selectedId: id, selectedType: id ? type : null }),
   setDraggingObject: (isDraggingObject) => set({ isDraggingObject }),
   setViewMode: (viewMode) => set({ viewMode }),

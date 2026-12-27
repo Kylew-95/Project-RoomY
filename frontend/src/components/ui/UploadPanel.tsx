@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Box, ImagePlus, Layers, Link2, Plus, ScanLine, Video } from "lucide-react";
+import { Box, ImagePlus, Layers, Link2, PanelLeftClose, Plus, ScanLine, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { useAuth } from "@/components/layout/AuthProvider";
@@ -36,13 +36,14 @@ interface SavedMaterial {
   roughness_url?: string | null;
 }
 
-export function UploadPanel() {
+export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const { user } = useAuth();
   const addWall = useSceneStore((s) => s.addWall);
   const addDivider = useSceneStore((s) => s.addDivider);
   const addFurniture = useSceneStore((s) => s.addFurniture);
   const setFlooring = useSceneStore((s) => s.setFlooring);
   const setScaleMode = useSceneStore((s) => s.setScaleMode);
+  const libraryRevision = useSceneStore((s) => s.libraryRevision);
 
   const [productUrl, setProductUrl] = useState("");
   const [floorUrl, setFloorUrl] = useState("");
@@ -77,7 +78,7 @@ export function UploadPanel() {
 
   useEffect(() => {
     void refreshLibrary();
-  }, [refreshLibrary]);
+  }, [refreshLibrary, libraryRevision]);
 
   const handleQuickAddWall = () => {
     const id = `wall-${Date.now()}`;
@@ -368,7 +369,23 @@ export function UploadPanel() {
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-2.5 overflow-y-auto border-r bg-card p-3 text-xs">
+    <aside className="flex h-full w-72 shrink-0 flex-col gap-2.5 overflow-y-auto border-r bg-card p-3 text-xs">
+      <div className="flex items-center justify-between px-0.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Studio Build
+        </span>
+        {onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            title="Collapse Build panel"
+            aria-label="Collapse Build panel"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-white/10 hover:text-[#7ee85a]"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
+      </div>
       <CollapsibleSection title="Build" defaultOpen>
         <div className="grid grid-cols-3 gap-1.5">
           <Button variant="outline" size="sm" onClick={handleQuickAddWall} className="h-8 gap-1 px-1.5 text-[11px]">

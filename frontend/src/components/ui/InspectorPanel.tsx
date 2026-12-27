@@ -9,6 +9,7 @@ import {
   Link2,
   Lock,
   Magnet,
+  PanelRightClose,
   RotateCcw,
   RotateCw,
   Trash2,
@@ -70,7 +71,7 @@ function NumInput({
   );
 }
 
-export function InspectorPanel() {
+export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const { user } = useAuth();
   const [texStatus, setTexStatus] = React.useState<string | null>(null);
   const scene = useSceneStore((s) => s.scene);
@@ -97,6 +98,7 @@ export function InspectorPanel() {
   const [linkFloor, setLinkFloor] = React.useState(true);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const setFlooring = useSceneStore((s) => s.setFlooring);
+  const bumpLibraryRevision = useSceneStore((s) => s.bumpLibraryRevision);
 
   const selectedFurniture =
     selectedType === "furniture" ? scene.furniture.find((f) => f.id === selectedId) : null;
@@ -130,9 +132,22 @@ export function InspectorPanel() {
   };
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-3.5 text-xs">
+    <aside className="flex h-full w-80 shrink-0 flex-col gap-4 overflow-y-auto border-l bg-card p-3.5 text-xs">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold uppercase tracking-wider text-muted-foreground">Inspector</h2>
+        <div className="flex items-center gap-2">
+          {onCollapse && (
+            <button
+              type="button"
+              onClick={onCollapse}
+              title="Collapse Inspector panel"
+              aria-label="Collapse Inspector panel"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-200 hover:bg-white/10 hover:text-[#7ee85a]"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
+          )}
+          <h2 className="font-semibold uppercase tracking-wider text-muted-foreground">Inspector</h2>
+        </div>
         {selectedType && (
           <span className="rounded bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-medium capitalize text-[#7ee85a]">
             {selectedType}
@@ -1016,7 +1031,7 @@ export function InspectorPanel() {
                     .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
                   const persistentUrl = signed?.signedUrl || localUrl;
 
-                  await supabase.from("flooring_materials").insert({
+                  const { error: matErr } = await supabase.from("flooring_materials").insert({
                     user_id: user.id,
                     name: f.name.replace(/\.[^.]+$/, ""),
                     pattern: scene.flooring?.pattern || "straight",
@@ -1026,8 +1041,10 @@ export function InspectorPanel() {
                     plank_length_m: scene.flooring?.plank_length_m || 1.2,
                     albedo_url: persistentUrl,
                   });
+                  if (matErr) throw matErr;
 
                   updateFlooring({ albedo_url: persistentUrl, name: f.name });
+                  bumpLibraryRevision();
                   setTexStatus("Saved to Materials library ✓");
                 } catch (err) {
                   setTexStatus(
@@ -1038,7 +1055,15 @@ export function InspectorPanel() {
             />
           </label>
           {texStatus && (
-            <p className="text-[10px] text-[#7ee85a]">{texStatus}</p>
+            <p
+              className={`text-[10px] ${
+                texStatus.toLowerCase().includes("fail") || texStatus.toLowerCase().includes("could not")
+                  ? "text-amber-300"
+                  : "text-[#7ee85a]"
+              }`}
+            >
+              {texStatus}
+            </p>
           )}
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <label className="flex items-center justify-between">

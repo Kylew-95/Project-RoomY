@@ -31,10 +31,10 @@ export function CollapsibleSection({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground/90 transition hover:text-[#7ee85a]"
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-foreground/90 transition-colors duration-200 hover:text-[#7ee85a]"
         >
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ${
+            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               open ? "rotate-0" : "-rotate-90"
             }`}
           />
@@ -44,7 +44,15 @@ export function CollapsibleSection({
         </button>
         {headerAction && <div className="shrink-0">{headerAction}</div>}
       </div>
-      {open && <div className="space-y-2 border-t border-white/10 px-2.5 pb-2.5 pt-2">{children}</div>}
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div className="space-y-2 border-t border-white/10 px-2.5 pb-2.5 pt-2">{children}</div>
+        </div>
+      </div>
     </section>
   );
 }
