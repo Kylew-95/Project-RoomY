@@ -640,7 +640,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         ref={meshRef}
         name={`flooring-${floor.id}`}
         geometry={boxGeo}
-        position={[centerX, elevY - thickness / 2, centerZ]}
+        position={[centerX, elevY - thickness / 2 + 0.003, centerZ]}
         receiveShadow
         castShadow
         onClick={(e) => {
@@ -659,6 +659,9 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           color={floor.albedo_url ? floor.base_color : (albedo ? "#ffffff" : floor.base_color)}
           roughness={floor.roughness ?? 0.65}
           metalness={floor.metalness ?? 0.0}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
         />
       </mesh>
       {isSelected && (

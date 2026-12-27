@@ -83,6 +83,7 @@ interface SceneStore {
   toggleItemInGroup: (groupId: string, itemId: string) => void;
   moveGroup: (groupId: string, dx: number, dz: number) => void;
   moveGroupLive: (groupId: string, dx: number, dz: number) => void;
+  moveGroupY: (groupId: string, dy: number) => void;
   duplicateGroup: (groupId: string) => void;
 
   // Scale mode
@@ -510,6 +511,36 @@ export const useSceneStore = create<SceneStore>((set) => ({
             members.has(fl.id)
               ? { ...fl, x: (fl.x ?? 0) + dx, z: (fl.z ?? 0) + dz }
               : fl
+          ),
+        },
+        dirty: true,
+      };
+    }),
+  moveGroupY: (groupId, dy) =>
+    set((state) => {
+      const grp = (state.scene.groups || []).find((g) => g.id === groupId);
+      if (!grp || grp.memberIds.length === 0) return state;
+      const members = new Set(grp.memberIds);
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: {
+          ...state.scene,
+          walls: state.scene.walls.map((w) =>
+            members.has(w.id) ? { ...w, y: Number(((w.y ?? 0) + dy).toFixed(3)) } : w
+          ),
+          dividers: state.scene.dividers.map((d) =>
+            members.has(d.id) ? { ...d, y: Number(((d.y ?? 0) + dy).toFixed(3)) } : d
+          ),
+          furniture: state.scene.furniture.map((f) =>
+            members.has(f.id) ? { ...f, y: Number((f.y + dy).toFixed(3)) } : f
+          ),
+          flooring:
+            state.scene.flooring && members.has(state.scene.flooring.id)
+              ? { ...state.scene.flooring, y: Number(((state.scene.flooring.y ?? 0) + dy).toFixed(3)) }
+              : state.scene.flooring,
+          floorings: (state.scene.floorings || []).map((fl) =>
+            members.has(fl.id) ? { ...fl, y: Number(((fl.y ?? 0) + dy).toFixed(3)) } : fl
           ),
         },
         dirty: true,

@@ -111,6 +111,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const removeGroup = useSceneStore((s) => s.removeGroup);
   const toggleItemInGroup = useSceneStore((s) => s.toggleItemInGroup);
   const moveGroup = useSceneStore((s) => s.moveGroup);
+  const moveGroupY = useSceneStore((s) => s.moveGroupY);
   const duplicateGroup = useSceneStore((s) => s.duplicateGroup);
   const [expandedGroupId, setExpandedGroupId] = React.useState<string | null>(null);
 
@@ -257,21 +258,31 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       <Trash2 className="h-3 w-3" />
                     </Button>
                   </div>
-                  {/* Quick move whole group controls */}
+                  {/* Quick move whole group controls (X, Z, and Level Y elevation) */}
                   {grp.memberIds.length > 0 && (
-                    <div className="grid grid-cols-4 gap-1">
-                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, -0.5, 0)}>
-                        ← X
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0.5, 0)}>
-                        X →
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0, -0.5)}>
-                        ↑ Z
-                      </Button>
-                      <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0, 0.5)}>
-                        Z ↓
-                      </Button>
+                    <div className="space-y-1">
+                      <div className="grid grid-cols-4 gap-1">
+                        <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, -0.5, 0)}>
+                          ← X
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0.5, 0)}>
+                          X →
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0, -0.5)}>
+                          ↑ Z
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroup(grp.id, 0, 0.5)}>
+                          Z ↓
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1">
+                        <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroupY(grp.id, -0.1)}>
+                          ↓ Level Y (-0.1m)
+                        </Button>
+                        <Button size="sm" variant="outline" className="h-6 px-1 text-[9px]" onClick={() => moveGroupY(grp.id, 0.1)}>
+                          ↑ Level Y (+0.1m)
+                        </Button>
+                      </div>
                     </div>
                   )}
                   {isExpanded && (
@@ -1736,7 +1747,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 onChange={(v) => updateActiveFloor({ thickness_m: Math.max(0.01, v) })}
               />
               <NumInput
-                label="Height / Elevation (m)"
+                label="Level Y / Elevation (m)"
                 value={activeFloor.y ?? 0}
                 step={0.1}
                 onChange={(v) => updateActiveFloor({ y: v })}
