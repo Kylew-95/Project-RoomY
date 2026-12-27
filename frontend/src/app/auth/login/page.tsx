@@ -3,38 +3,16 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Eye, EyeOff } from "lucide-react";
+import { AuthCardShell, AppleIcon, GoogleIcon } from "@/components/layout/AuthCardShell";
 import { useAuth } from "@/components/layout/AuthProvider";
-
-function GoogleIcon() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-      />
-    </svg>
-  );
-}
 
 export default function LoginPage() {
   const router = useRouter();
   const { login, loginWithGoogle, supabaseConfigured } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -71,88 +49,101 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md items-center px-4 py-12">
-      <Card className="w-full">
-        <CardHeader>
-          <CardTitle className="text-2xl">Sign in</CardTitle>
-          <CardDescription>Access your saved rooms and 3D Studio workspace.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!supabaseConfigured && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              Supabase keys are not configured yet. Add{" "}
-              <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-              <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> to <code>frontend/.env.local</code>.
-            </div>
-          )}
-          {error && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </div>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full gap-2"
-            disabled={googleLoading || submitting}
-            onClick={handleGoogle}
-          >
-            <GoogleIcon />
-            {googleLoading ? "Redirecting to Google..." : "Continue with Google"}
-          </Button>
-
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t" />
-            <span className="mx-3 text-xs uppercase text-muted-foreground">or</span>
-            <div className="flex-grow border-t" />
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium" htmlFor="email">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium" htmlFor="password">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={submitting || googleLoading}>
-              {submitting ? "Signing in..." : "Sign in with email"}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="justify-center">
-          <p className="text-center text-sm text-muted-foreground">
-            New here?{" "}
-            <Link href="/auth/signup" className="font-medium text-foreground underline underline-offset-4">
-              Create an account
+    <AuthCardShell>
+      <div className="w-full space-y-6">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-[36px]">
+            Log in
+          </h1>
+          <p className="text-sm text-[#9e97b0]">
+            Don&apos;t have an account?{" "}
+            <Link href="/auth/signup" className="text-[#a89cf0] underline underline-offset-4 hover:text-white">
+              Create one
             </Link>
           </p>
-        </CardFooter>
-      </Card>
-    </div>
+        </div>
+
+        {!supabaseConfigured && (
+          <div className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
+            Supabase keys are not configured yet. Add{" "}
+            <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+            <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> to <code>frontend/.env.local</code>.
+          </div>
+        )}
+        {error && (
+          <div className="rounded-lg border border-rose-400/40 bg-rose-500/15 px-3 py-2.5 text-sm text-rose-200">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email"
+            className="h-12 w-full rounded-lg border border-transparent bg-[#3b364c] px-4 text-sm text-white placeholder-[#8e88a1] outline-none transition focus:border-[#7c6ae6] focus:ring-2 focus:ring-[#7c6ae6]/40"
+          />
+
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="h-12 w-full rounded-lg border border-transparent bg-[#3b364c] pl-4 pr-11 text-sm text-white placeholder-[#8e88a1] outline-none transition focus:border-[#7c6ae6] focus:ring-2 focus:ring-[#7c6ae6]/40"
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8e88a1] transition hover:text-white"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || googleLoading}
+            className="mt-2 h-12 w-full rounded-lg bg-[#6e54b5] text-sm font-medium text-white transition hover:bg-[#7d63c4] disabled:opacity-60"
+          >
+            {submitting ? "Signing in..." : "Log in"}
+          </button>
+        </form>
+
+        <div className="relative flex items-center py-1">
+          <div className="flex-grow border-t border-white/10" />
+          <span className="mx-3 text-xs text-[#8e88a1]">Or continue with</span>
+          <div className="flex-grow border-t border-white/10" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            disabled={googleLoading || submitting}
+            onClick={handleGoogle}
+            className="flex h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-transparent text-sm font-medium text-white transition hover:bg-white/5 disabled:opacity-60"
+          >
+            <GoogleIcon />
+            {googleLoading ? "Connecting..." : "Google"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setError("Apple sign-in will be enabled once configured in Supabase Auth.")}
+            className="flex h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-transparent text-sm font-medium text-white transition hover:bg-white/5"
+          >
+            <AppleIcon />
+            Apple
+          </button>
+        </div>
+      </div>
+    </AuthCardShell>
   );
 }

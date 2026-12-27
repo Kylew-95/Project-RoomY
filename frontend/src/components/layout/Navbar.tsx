@@ -33,8 +33,8 @@ export function Navbar() {
   const router = useRouter();
   const { user, logout } = useAuth();
 
-  // Keep studio viewport maximized with its own dedicated Toolbar
-  if (pathname?.startsWith("/studio/")) {
+  // Keep studio viewport and full-screen auth cards clean without top navbar
+  if (pathname?.startsWith("/studio/") || pathname?.startsWith("/auth/")) {
     return null;
   }
 
