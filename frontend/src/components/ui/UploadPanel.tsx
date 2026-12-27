@@ -93,7 +93,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   useEffect(() => {
     if (!statusMessage) return;
     const isPersistent =
-      /fail|error|unable|timed out|unavailable|generating 3d mesh/i.test(statusMessage);
+      /fail|error|unable|timed out|unavailable|generating 3d mesh|creating 3d model/i.test(statusMessage);
     if (isPersistent) return;
     const t = window.setTimeout(() => setStatusMessage(null), 4000);
     return () => window.clearTimeout(t);
@@ -315,56 +315,46 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         category: "imported",
       };
       const furnId = `furn-${Date.now()}`;
-      addFurniture({
-        id: furnId,
-        ...newAsset,
-        price: p.price,
-        currency: p.currency,
-        x: 0,
-        y: 0,
-        z: 0,
-        rotation_y_deg: 0,
-        flip_h: false,
-        flip_v: false,
-      });
-      let savedAssetId: string | null = null;
-      if (supabase && user) {
-        const { data: inserted } = await supabase
-          .from("furniture_assets")
-          .insert({
-            user_id: user.id,
-            name: newAsset.name,
-            source_url: newAsset.source_url,
-            image_url: newAsset.image_url,
-            model_url: newAsset.model_url,
-            width_m: newAsset.width_m,
-            depth_m: newAsset.depth_m,
-            height_m: newAsset.height_m,
-            color: newAsset.color,
-            category: newAsset.category,
-          })
-          .select("id")
-          .single();
-        savedAssetId = inserted?.id ?? null;
-        void refreshLibrary();
-      }
-      const meshTask = res.mesh as { provider?: string; task_id?: string; message?: string } | null;
-      if (meshTask?.provider === "tripo" && meshTask?.task_id) {
-        const taskId = meshTask.task_id;
-        setStatusMessage(`Generating 3D mesh for "${p.name}"... 0%`);
-        // Poll Tripo v3 asynchronously until .glb is ready, then swap proxy box with the real mesh
+      const meshTask = res.mesh as { provider?: string; task_id?: string; message?: string; status?: string } | null;
+      const shouldWaitForTripo = meshTask?.provider === "tripo" && Boolean(meshTask?.task_id);
+
+      if (shouldWaitForTripo) {
+        const taskId = meshTask!.task_id!;
+        setStatusMessage(`Creating 3D model for "${p.name}"... 0%`);
+        setProductUrl("");
+        // Poll Tripo v3 asynchronously — do NOT drop a proxy block while generating!
         void (async () => {
           for (let attempt = 0; attempt < 90; attempt++) {
             await new Promise((r) => window.setTimeout(r, 2500));
             try {
               const poll = await api.pollTripoTask(taskId);
               if (poll.status === "completed" && poll.model_url) {
-                updateFurniture(furnId, { model_url: poll.model_url });
-                if (supabase && user && savedAssetId) {
-                  await supabase
-                    .from("furniture_assets")
-                    .update({ model_url: poll.model_url })
-                    .eq("id", savedAssetId);
+                const completedAsset = { ...newAsset, model_url: poll.model_url };
+                addFurniture({
+                  id: furnId,
+                  ...completedAsset,
+                  price: p.price,
+                  currency: p.currency,
+                  x: 0,
+                  y: 0,
+                  z: 0,
+                  rotation_y_deg: 0,
+                  flip_h: false,
+                  flip_v: false,
+                });
+                if (supabase && user) {
+                  await supabase.from("furniture_assets").insert({
+                    user_id: user.id,
+                    name: completedAsset.name,
+                    source_url: completedAsset.source_url,
+                    image_url: completedAsset.image_url,
+                    model_url: completedAsset.model_url,
+                    width_m: completedAsset.width_m,
+                    depth_m: completedAsset.depth_m,
+                    height_m: completedAsset.height_m,
+                    color: completedAsset.color,
+                    category: completedAsset.category,
+                  });
                   void refreshLibrary();
                 }
                 setStatusMessage(`3D mesh loaded for "${p.name}"!`);
@@ -385,14 +375,44 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           setStatusMessage("Timed out waiting for Tripo 3D mesh.");
         })();
       } else {
+        // No async 3D generation running — surface explicit status (and only place if a real .glb exists)
+        if (newAsset.model_url) {
+          addFurniture({
+            id: furnId,
+            ...newAsset,
+            price: p.price,
+            currency: p.currency,
+            x: 0,
+            y: 0,
+            z: 0,
+            rotation_y_deg: 0,
+            flip_h: false,
+            flip_v: false,
+          });
+          if (supabase && user) {
+            await supabase.from("furniture_assets").insert({
+              user_id: user.id,
+              name: newAsset.name,
+              source_url: newAsset.source_url,
+              image_url: newAsset.image_url,
+              model_url: newAsset.model_url,
+              width_m: newAsset.width_m,
+              depth_m: newAsset.depth_m,
+              height_m: newAsset.height_m,
+              color: newAsset.color,
+              category: newAsset.category,
+            });
+            void refreshLibrary();
+          }
+        }
         setStatusMessage(
           meshTask?.message ||
             (p.dimensions_detected
               ? `Imported "${p.name}" with detected dimensions.`
               : `Imported "${p.name}". Dimensions were not found — adjust in Inspector.`)
         );
+        setProductUrl("");
       }
-      setProductUrl("");
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Failed to scrape product URL.");
     } finally {
