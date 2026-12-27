@@ -82,14 +82,53 @@ async def _run_meshy(*, image_url: str, api_key: str, name: str) -> dict[str, An
         }
 
 
+async def _upload_image_to_tripo(*, client: httpx.AsyncClient, image_url: str, api_key: str) -> str:
+    """Download a product image and upload it to Tripo v3 /files to obtain a file_token."""
+    img_res = await client.get(
+        image_url,
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
+        follow_redirects=True,
+    )
+    print(
+        f"[tripo] download image status={img_res.status_code} "
+        f"content_type={img_res.headers.get('content-type')} bytes={len(img_res.content)}",
+        flush=True,
+    )
+    if img_res.status_code >= 400:
+        raise RuntimeError(f"Failed to download product image (HTTP {img_res.status_code}).")
+
+    content_type = (img_res.headers.get("content-type") or "image/png").split(";")[0].strip()
+    ext = "png"
+    if "jpeg" in content_type or "jpg" in content_type:
+        ext = "jpg"
+    elif "webp" in content_type:
+        ext = "webp"
+    filename = f"product.{ext}"
+
+    upload_res = await client.post(
+        "https://openapi.tripo3d.ai/v3/files",
+        headers={"Authorization": f"Bearer {api_key}"},
+        files={"file": (filename, img_res.content, content_type)},
+    )
+    print(f"[tripo] upload /v3/files status={upload_res.status_code} body={upload_res.text[:500]}", flush=True)
+    if upload_res.status_code >= 400:
+        raise RuntimeError(f"Tripo file upload HTTP {upload_res.status_code}: {upload_res.text[:300]}")
+    upload_data = upload_res.json()
+    file_token = (upload_data.get("data") or {}).get("file_token")
+    if not file_token:
+        raise RuntimeError(f"Tripo /v3/files did not return a file_token: {upload_data}")
+    return file_token
+
+
 async def _run_tripo(*, image_url: str, api_key: str) -> dict[str, Any]:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    body = {
-        "input": image_url,
-        "model": "v3.5-20261108",
-    }
     print(f"[tripo] POST image-to-model image_url={image_url}", flush=True)
-    async with httpx.AsyncClient(timeout=30.0) as client:
+    async with httpx.AsyncClient(timeout=45.0) as client:
+        file_token = await _upload_image_to_tripo(client=client, image_url=image_url, api_key=api_key)
+        body = {
+            "input": file_token,
+            "model": "v3.5-20261108",
+        }
         res = await client.post(
             "https://openapi.tripo3d.ai/v3/generation/image-to-model",
             headers=headers,
@@ -128,7 +167,9 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
             f"https://openapi.tripo3d.ai/v3/tasks/{task_id}",
             headers=headers,
         )
-        res.raise_for_status()
+        print(f"[tripo] poll task_id={task_id} status={res.status_code} body={res.text[:600]}", flush=True)
+        if res.status_code >= 400:
+            raise RuntimeError(f"Tripo poll HTTP {res.status_code}: {res.text[:300]}")
         payload = res.json()
 
     task = payload.get("data") or {}
@@ -142,7 +183,7 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
                 "status": "failed",
                 "progress": progress,
                 "model_url": None,
-                "message": "Tripo task succeeded but returned no model_url.",
+                "message": f"Tripo task succeeded but returned no model_url. output={task.get('output')}",
             }
         # Download locally so the short-lived signed URL doesn't expire
         async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
@@ -157,11 +198,12 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
         }
 
     if status in ("failed", "cancelled", "banned", "expired"):
+        detail = task.get("error") or task.get("error_msg") or task.get("message") or payload.get("message") or task
         return {
             "status": "failed",
             "progress": progress,
             "model_url": None,
-            "message": f"Tripo 3D task {status}.",
+            "message": f"Tripo 3D task {status}: {detail}",
         }
 
     return {

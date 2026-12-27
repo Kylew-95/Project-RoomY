@@ -89,9 +89,12 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
     void refreshLibrary();
   }, [refreshLibrary, libraryRevision]);
 
-  // Auto-dismiss transient status / error messages after 4 seconds
+  // Auto-dismiss transient success messages after 4 seconds (keep errors & active progress visible)
   useEffect(() => {
     if (!statusMessage) return;
+    const isPersistent =
+      /fail|error|unable|timed out|unavailable|generating 3d mesh/i.test(statusMessage);
+    if (isPersistent) return;
     const t = window.setTimeout(() => setStatusMessage(null), 4000);
     return () => window.clearTimeout(t);
   }, [statusMessage]);
