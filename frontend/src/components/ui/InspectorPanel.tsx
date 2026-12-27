@@ -641,6 +641,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             />
           </div>
 
+          <div className="space-y-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Quick Scale</span>
+            <div className="grid grid-cols-4 gap-1">
+              {[0.75, 1.15, 1.25, 1.5].map((factor) => (
+                <Button
+                  key={factor}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-1 text-[10px]"
+                  onClick={() =>
+                    updateFurniture(selectedFurniture.id, {
+                      width_m: Number(Math.max(0.05, selectedFurniture.width_m * factor).toFixed(2)),
+                      depth_m: Number(Math.max(0.05, selectedFurniture.depth_m * factor).toFixed(2)),
+                      height_m: Number(Math.max(0.05, selectedFurniture.height_m * factor).toFixed(2)),
+                    })
+                  }
+                >
+                  {factor}×
+                </Button>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
               <span>Rotation</span>
