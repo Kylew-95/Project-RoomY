@@ -290,7 +290,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const innerRadius = Math.max(0.05, item.stair_radius_m ?? 0.25);
                 const treadLen = Math.max(0.5, item.width_m * 0.75);
                 const outerRadius = innerRadius + treadLen;
-                const treadW = Math.max(0.22, ((Math.abs(totalRad) * outerRadius) / steps) * 1.15);
+                const treadW = Math.max(0.26, ((Math.abs(totalRad) * outerRadius) / steps) * 1.32);
                 const showPole = Math.abs(curveDeg) >= 90 && innerRadius <= 0.4;
                 return (
                   <group>
