@@ -23,7 +23,7 @@ function CameraController() {
     } else {
       camera.position.set(6.5, 5.2, 6.5);
     }
-    camera.lookAt(0, 0.8, 0);
+    camera.lookAt(0, 1.5, 0);
   }, [viewMode, camera]);
 
   return null;
@@ -180,6 +180,7 @@ export function SceneCanvas({
         <OrbitControls
           ref={controlsRef}
           makeDefault
+          target={[0, 1.5, 0]}
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
