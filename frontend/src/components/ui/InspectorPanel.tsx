@@ -189,6 +189,128 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         )}
       </div>
 
+      {/* Dedicated Levels section — clear Level 1 / Level 2 / Level 3 elevation & visibility */}
+      <CollapsibleSection
+        title="Levels"
+        defaultOpen
+        badge={
+          <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+            {allFloors.length}
+          </span>
+        }
+        headerAction={
+          <button
+            type="button"
+            onClick={() => {
+              const sorted = [...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+              const maxElev = sorted.length > 0 ? Math.max(...sorted.map((f) => f.y ?? 0)) : -2.7;
+              const baseFloor = sorted[sorted.length - 1];
+              const usedNames = new Set(allFloors.map((f) => (f.name || "").trim().toLowerCase()));
+              let lvlNum = sorted.length === 0 ? 1 : 2;
+              while (usedNames.has(`level ${lvlNum}`)) lvlNum++;
+              const nextY = sorted.length === 0 ? 0 : Number((maxElev + 2.7).toFixed(2));
+              const newSlab = {
+                id: `floor-lvl-${Date.now()}`,
+                name: `Level ${lvlNum}`,
+                pattern: (baseFloor?.pattern || "herringbone") as FlooringPattern,
+                rotation_deg: 0,
+                plank_width_m: baseFloor?.plank_width_m ?? 0.16,
+                plank_length_m: baseFloor?.plank_length_m ?? 0.9,
+                grout_width_m: 0.004,
+                grout_color: baseFloor?.grout_color || "#5b554c",
+                base_color: baseFloor?.base_color || "#b8956a",
+                roughness: 0.65,
+                metalness: 0.0,
+                width_m: baseFloor?.width_m ?? 6,
+                depth_m: baseFloor?.depth_m ?? 6,
+                thickness_m: baseFloor?.thickness_m ?? 0.08,
+                x: baseFloor?.x ?? 0,
+                y: nextY,
+                z: baseFloor?.z ?? 0,
+              };
+              if (!scene.flooring) {
+                setFlooring(newSlab);
+                select(newSlab.id, "floor");
+              } else {
+                addExtraFloor(newSlab);
+              }
+            }}
+            className="rounded border border-[#7ee85a]/50 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:bg-[#7ee85a]/10"
+          >
+            + Level
+          </button>
+        }
+      >
+        {allFloors.length === 0 ? (
+          <p className="text-[10px] leading-snug text-muted-foreground">
+            Click <strong>+ Level</strong> to add Level 1 (ground floor), then stack Level 2, Level 3, etc. above it.
+          </p>
+        ) : (
+          <div className="space-y-1.5">
+            {[...allFloors]
+              .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))
+              .map((fl, idx) => {
+                const active = selectedType === "floor" && selectedId === fl.id;
+                const displayLevel = `Level ${idx + 1}`;
+                return (
+                  <div
+                    key={fl.id}
+                    className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
+                      active
+                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                        : "border-white/10 bg-background/50 hover:bg-secondary"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => select(fl.id, "floor")}
+                      className={`min-w-0 flex-1 truncate text-left font-medium ${
+                        fl.hidden ? "line-through opacity-50" : ""
+                      }`}
+                    >
+                      {displayLevel}
+                    </button>
+                    <label className="flex items-center gap-1 text-[9px] text-muted-foreground">
+                      <span>Y</span>
+                      <input
+                        type="number"
+                        step={0.1}
+                        value={Number((fl.y ?? 0).toFixed(2))}
+                        onChange={(e) => {
+                          const parsed = parseFloat(e.target.value);
+                          if (Number.isFinite(parsed)) updateFloorById(fl.id, { y: parsed });
+                        }}
+                        className="h-6 w-12 rounded border border-white/15 bg-background px-1 text-center text-[10px] text-foreground outline-none focus:border-[#7ee85a]"
+                        aria-label={`${displayLevel} elevation Y`}
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      title={fl.hidden ? "Show level" : "Hide level"}
+                      className={`h-6 w-6 shrink-0 ${fl.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                      onClick={() => updateFloorById(fl.id, { hidden: !fl.hidden })}
+                    >
+                      {fl.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      title="Delete level"
+                      className="h-6 w-6 shrink-0 text-destructive"
+                      onClick={() => removeFloorById(fl.id)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+      </CollapsibleSection>
+
       {/* User-created, renameable Groups (rooms/collections) */}
       <CollapsibleSection
         title="Groups"
@@ -1680,7 +1802,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           {/* Floor Width [link icon] Floor Length + Thickness + Height */}
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Floor Size &amp; Height
+              Floor Size
             </span>
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
               <NumInput
@@ -1737,21 +1859,26 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 }}
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <NumInput
-                label="Thickness (m)"
-                value={activeFloor.thickness_m ?? 0.04}
-                step={0.01}
-                min={0.01}
-                max={0.5}
-                onChange={(v) => updateActiveFloor({ thickness_m: Math.max(0.01, v) })}
-              />
-              <NumInput
-                label="Level Y / Elevation (m)"
-                value={activeFloor.y ?? 0}
-                step={0.1}
-                onChange={(v) => updateActiveFloor({ y: v })}
-              />
+            <div className="space-y-1 border-t border-white/10 pt-2">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Floor Level
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <NumInput
+                  label="Thickness (m)"
+                  value={activeFloor.thickness_m ?? 0.04}
+                  step={0.01}
+                  min={0.01}
+                  max={0.5}
+                  onChange={(v) => updateActiveFloor({ thickness_m: Math.max(0.01, v) })}
+                />
+                <NumInput
+                  label="Level Y / Elevation (m)"
+                  value={activeFloor.y ?? 0}
+                  step={0.1}
+                  onChange={(v) => updateActiveFloor({ y: v })}
+                />
+              </div>
             </div>
             <Button
               type="button"

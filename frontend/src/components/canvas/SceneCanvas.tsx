@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, OrbitControls } from "@react-three/drei";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { Architecture } from "./Architecture";
@@ -25,6 +25,68 @@ function CameraController() {
     }
     camera.lookAt(0, 1.5, 0);
   }, [viewMode, camera]);
+
+  return null;
+}
+
+/**
+ * Smooth free-fly / walk navigation (WASD / Arrow keys, Q/E down/up)
+ * moves BOTH camera.position and OrbitControls.target so you can walk straight
+ * into rooms, up stairs, and look 360° around without OrbitControls slowing to zero.
+ */
+function WalkControls() {
+  const { camera, controls } = useThree();
+  const keysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName.toLowerCase();
+      return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
+    };
+    const onDown = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
+      keysRef.current.add(e.key.toLowerCase());
+    };
+    const onUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase());
+    };
+    const onBlur = () => keysRef.current.clear();
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    const keys = keysRef.current;
+    if (keys.size === 0) return;
+    const speed = (keys.has("shift") ? 8.5 : 4.2) * Math.min(delta, 0.05);
+    const forward = new THREE.Vector3();
+    camera.getWorldDirection(forward);
+    forward.y = 0;
+    if (forward.lengthSq() > 1e-6) forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, THREE.Object3D.DEFAULT_UP).normalize();
+    const move = new THREE.Vector3();
+    if (keys.has("w") || keys.has("arrowup")) move.add(forward);
+    if (keys.has("s") || keys.has("arrowdown")) move.sub(forward);
+    if (keys.has("d") || keys.has("arrowright")) move.add(right);
+    if (keys.has("a") || keys.has("arrowleft")) move.sub(right);
+    if (keys.has("e")) move.y += 1;
+    if (keys.has("q")) move.y -= 1;
+    if (move.lengthSq() === 0) return;
+    move.normalize().multiplyScalar(speed);
+    camera.position.add(move);
+    const orbit = controls as { target?: THREE.Vector3; update?: () => void } | null;
+    if (orbit?.target) {
+      orbit.target.add(move);
+      orbit.update?.();
+    }
+  });
 
   return null;
 }
@@ -119,14 +181,67 @@ export function SceneCanvas({
   onRegisterExport: (fn: () => void) => void;
 }) {
   const furniture = useSceneStore((s) => s.scene.furniture);
-  const walls = useSceneStore((s) => s.scene.walls);
-  const dividers = useSceneStore((s) => s.scene.dividers);
-  const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
+  const flooring = useSceneStore((s) => s.scene.flooring);
+  const floorings = useSceneStore((s) => s.scene.floorings);
+  const selectedId = useSceneStore((s) => s.selectedId);
+  const selectedType = useSceneStore((s) => s.selectedType);
   const select = useSceneStore((s) => s.select);
-  const controlsRef = useRef(null);
+  const orbitMode = useSceneStore((s) => s.orbitMode);
+  const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
+  const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+
+  const allFloors = React.useMemo(() => {
+    const list = [];
+    if (flooring) list.push(flooring);
+    if (floorings && floorings.length > 0) {
+      for (const f of floorings) {
+        if (!list.some((existing) => existing.id === f.id)) list.push(f);
+      }
+    }
+    return list.sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
+  }, [flooring, floorings]);
+
+  const activeFloorLabel =
+    selectedType === "floor"
+      ? allFloors.find((f) => f.id === selectedId)?.name ?? null
+      : null;
 
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
+      {allFloors.length > 0 && (
+        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-[#0d0d0d]/85 px-2 py-1 text-[11px] text-white/90 shadow-lg backdrop-blur">
+          {allFloors.map((fl, idx) => {
+            const isActive = selectedType === "floor" && selectedId === fl.id;
+            return (
+              <button
+                key={fl.id}
+                type="button"
+                onClick={() => {
+                  select(fl.id, "floor");
+                  const orbit = controlsRef.current;
+                  if (orbit?.target) {
+                    orbit.target.set(fl.x ?? 0, (fl.y ?? 0) + 1.5, fl.z ?? 0);
+                    orbit.update?.();
+                  }
+                }}
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium transition ${
+                  isActive
+                    ? "bg-[#7ee85a] text-[#000001]"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                {fl.name || `Level ${idx + 1}`}
+                {(fl.y ?? 0) !== 0 ? ` · ${(fl.y ?? 0).toFixed(1)}m` : ""}
+              </button>
+            );
+          })}
+          {orbitMode && (
+            <span className="ml-1 border-l border-white/15 pl-2 text-[10px] text-[#7ee85a]">
+              {activeFloorLabel ? `${activeFloorLabel} · ` : ""}WASD walk · Q/E height
+            </span>
+          )}
+        </div>
+      )}
       <Canvas
         shadows
         camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.08, far: 300 }}
@@ -152,6 +267,7 @@ export function SceneCanvas({
 
         <Environment preset="apartment" />
         <CameraController />
+        <WalkControls />
         <SceneExporterHandle onRegisterExport={onRegisterExport} />
 
         <Grid
@@ -184,8 +300,8 @@ export function SceneCanvas({
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
-          zoomSpeed={1.6}
-          panSpeed={1.15}
+          zoomSpeed={3.2}
+          panSpeed={1.25}
           minDistance={0.05}
           maxDistance={80}
           minPolarAngle={0.05}
