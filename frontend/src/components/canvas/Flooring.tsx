@@ -257,7 +257,6 @@ function usePbrTextures(flooring: FlooringConfig | null) {
 export function Flooring() {
   const { gl } = useThree();
   const flooring = useSceneStore((s) => s.scene.flooring);
-  const walls = useSceneStore((s) => s.scene.walls);
   const snapGrid = useSceneStore((s) => s.snapSettings.grid);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
@@ -270,32 +269,12 @@ export function Flooring() {
   });
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
 
-  const autoBounds = useMemo(() => {
-    if (walls.length === 0) {
-      return { width: 8, depth: 8, centerX: 0, centerZ: 0 };
-    }
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    for (const w of walls) {
-      minX = Math.min(minX, w.x1, w.x2);
-      maxX = Math.max(maxX, w.x1, w.x2);
-      minZ = Math.min(minZ, w.z1, w.z2);
-      maxZ = Math.max(maxZ, w.z1, w.z2);
-    }
-    return {
-      width: Math.max(0.5, maxX - minX),
-      depth: Math.max(0.5, maxZ - minZ),
-      centerX: (minX + maxX) / 2,
-      centerZ: (minZ + maxZ) / 2,
-    };
-  }, [walls]);
-
-  const width = flooring?.width_m ?? autoBounds.width;
-  const depth = flooring?.depth_m ?? autoBounds.depth;
-  const centerX = flooring?.x ?? autoBounds.centerX;
-  const centerZ = flooring?.z ?? autoBounds.centerZ;
+  // Floor is an independent object — never auto-shrink/reposition when walls are added or removed.
+  // Use the "Snap Floor to Walls" button in Inspector when you want to fit it to walls.
+  const width = flooring?.width_m ?? 8;
+  const depth = flooring?.depth_m ?? 8;
+  const centerX = flooring?.x ?? 0;
+  const centerZ = flooring?.z ?? 0;
 
   useEffect(() => {
     if (!flooring) return;

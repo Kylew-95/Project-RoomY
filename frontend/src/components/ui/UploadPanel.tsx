@@ -168,6 +168,11 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       roughness_url: mat.roughness_url,
       roughness: 0.65,
       metalness: 0.0,
+      width_m: currentFlooring?.width_m ?? 8,
+      depth_m: currentFlooring?.depth_m ?? 8,
+      thickness_m: currentFlooring?.thickness_m ?? 0.04,
+      x: currentFlooring?.x ?? 0,
+      z: currentFlooring?.z ?? 0,
     });
     setStatusMessage(null);
   };
@@ -561,6 +566,11 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                 base_color: "#b8956a",
                 roughness: 0.65,
                 metalness: 0.0,
+                width_m: 8,
+                depth_m: 8,
+                thickness_m: 0.04,
+                x: 0,
+                z: 0,
               })
             }
           >
