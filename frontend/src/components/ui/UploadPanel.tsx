@@ -162,7 +162,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       plank_length_m: mat.plank_length_m || 1.2,
       grout_width_m: 0.004,
       grout_color: mat.grout_color || "#5b554c",
-      base_color: mat.base_color || "#b8956a",
+      base_color: mat.albedo_url ? "#ffffff" : mat.base_color || "#b8956a",
       albedo_url: mat.albedo_url,
       normal_url: mat.normal_url,
       roughness_url: mat.roughness_url,

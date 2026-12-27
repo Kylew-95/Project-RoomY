@@ -1005,63 +1005,86 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
 
           {/* Custom texture upload -> saves persistently to Supabase Storage & Materials library */}
-          <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 text-[11px] text-white/80 hover:bg-secondary">
-            Upload Custom Texture Image
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                // Show immediately in viewport at true original colors (Default tint)
-                const localUrl = URL.createObjectURL(f);
-                updateFlooring({ albedo_url: localUrl, name: f.name, base_color: "#ffffff" });
+          <div className="flex items-center gap-1.5">
+            <label className="flex h-8 flex-1 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 px-2 text-[11px] text-white/80 hover:bg-secondary">
+              Upload Custom Texture Image
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  // Show immediately in viewport at true original colors (Default tint)
+                  const localUrl = URL.createObjectURL(f);
+                  updateFlooring({ albedo_url: localUrl, name: f.name, base_color: "#ffffff" });
 
-                if (!supabase || !user) {
-                  setTexStatus("Previewing locally (sign in to save permanently).");
-                  return;
-                }
-                setTexStatus("Uploading to Materials library...");
-                try {
-                  const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-                  const storagePath = `${user.id}/materials/${Date.now()}_${safeName}`;
-                  const { error: upErr } = await supabase.storage
-                    .from("room-media")
-                    .upload(storagePath, f, { upsert: true, contentType: f.type });
-                  if (upErr) throw upErr;
-
-                  const { data: signed, error: signErr } = await supabase.storage
-                    .from("room-media")
-                    .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
-                  if (signErr || !signed?.signedUrl) {
-                    throw signErr || new Error("Could not create a persistent signed URL for this texture.");
+                  if (!supabase || !user) {
+                    setTexStatus("Previewing locally (sign in to save permanently).");
+                    return;
                   }
-                  const persistentUrl = signed.signedUrl;
+                  setTexStatus("Uploading to Materials library...");
+                  try {
+                    const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+                    const storagePath = `${user.id}/materials/${Date.now()}_${safeName}`;
+                    const { error: upErr } = await supabase.storage
+                      .from("room-media")
+                      .upload(storagePath, f, { upsert: true, contentType: f.type });
+                    if (upErr) throw upErr;
 
-                  const { error: matErr } = await supabase.from("flooring_materials").insert({
-                    user_id: user.id,
-                    name: f.name.replace(/\.[^.]+$/, ""),
-                    pattern: scene.flooring?.pattern || "straight",
-                    base_color: "#ffffff",
-                    grout_color: scene.flooring?.grout_color || "#5b554c",
-                    plank_width_m: scene.flooring?.plank_width_m || 0.18,
-                    plank_length_m: scene.flooring?.plank_length_m || 1.2,
-                    albedo_url: persistentUrl,
+                    const { data: signed, error: signErr } = await supabase.storage
+                      .from("room-media")
+                      .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
+                    if (signErr || !signed?.signedUrl) {
+                      throw signErr || new Error("Could not create a persistent signed URL for this texture.");
+                    }
+                    const persistentUrl = signed.signedUrl;
+
+                    const { error: matErr } = await supabase.from("flooring_materials").insert({
+                      user_id: user.id,
+                      name: f.name.replace(/\.[^.]+$/, ""),
+                      pattern: scene.flooring?.pattern || "straight",
+                      base_color: "#ffffff",
+                      grout_color: scene.flooring?.grout_color || "#5b554c",
+                      plank_width_m: scene.flooring?.plank_width_m || 0.18,
+                      plank_length_m: scene.flooring?.plank_length_m || 1.2,
+                      albedo_url: persistentUrl,
+                    });
+                    if (matErr) throw matErr;
+
+                    updateFlooring({ albedo_url: persistentUrl, name: f.name, base_color: "#ffffff" });
+                    bumpLibraryRevision();
+                    setTexStatus("Saved to Materials library ✓");
+                  } catch (err) {
+                    setTexStatus(
+                      err instanceof Error ? `Upload failed: ${err.message}` : "Could not save texture."
+                    );
+                  }
+                }}
+              />
+            </label>
+            {scene.flooring.albedo_url && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                title="Remove custom texture"
+                onClick={() => {
+                  const curBase = scene.flooring?.base_color?.toLowerCase();
+                  updateFlooring({
+                    albedo_url: null,
+                    normal_url: null,
+                    roughness_url: null,
+                    base_color: !curBase || curBase === "#ffffff" ? "#b8956a" : scene.flooring?.base_color,
                   });
-                  if (matErr) throw matErr;
-
-                  updateFlooring({ albedo_url: persistentUrl, name: f.name, base_color: "#ffffff" });
-                  bumpLibraryRevision();
-                  setTexStatus("Saved to Materials library ✓");
-                } catch (err) {
-                  setTexStatus(
-                    err instanceof Error ? `Upload failed: ${err.message}` : "Could not save texture."
-                  );
-                }
-              }}
-            />
-          </label>
+                  setTexStatus("Custom texture removed.");
+                }}
+                className="h-8 shrink-0 px-2 text-[10px] text-destructive hover:border-destructive/50 hover:text-destructive"
+              >
+                Clear
+              </Button>
+            )}
+          </div>
           {texStatus && (
             <p
               className={`text-[10px] ${
