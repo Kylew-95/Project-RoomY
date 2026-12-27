@@ -1006,6 +1006,20 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             </div>
           </div>
 
+          {/* Active texture preview label above upload control */}
+          {scene.flooring.albedo_url && (
+            <div className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-[11px]">
+              <img
+                src={scene.flooring.albedo_url}
+                alt={scene.flooring.name}
+                className="h-6 w-6 shrink-0 rounded border border-white/20 object-cover"
+              />
+              <span className="min-w-0 flex-1 truncate text-foreground/90">
+                {scene.flooring.name}
+              </span>
+            </div>
+          )}
+
           {/* Custom texture upload -> saves persistently to Supabase Storage & Materials library */}
           <div className="flex items-center gap-1.5">
             <label className="flex h-8 flex-1 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 px-2 text-[11px] text-white/80 hover:bg-secondary">
