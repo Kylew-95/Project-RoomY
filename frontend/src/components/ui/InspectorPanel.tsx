@@ -23,6 +23,7 @@ import { useSceneStore } from "@/store/useSceneStore";
 const PATTERNS: { id: FlooringPattern; label: string }[] = [
   { id: "straight", label: "Straight" },
   { id: "herringbone", label: "Herringbone" },
+  { id: "herringbone_zigzag", label: "Zig-Zag HB" },
   { id: "double_herringbone", label: "Double HB" },
   { id: "chevron", label: "Chevron" },
   { id: "basketweave", label: "Crisscross" },

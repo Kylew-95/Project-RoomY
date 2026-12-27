@@ -94,6 +94,26 @@ function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutC
         }
       }
     }
+  } else if (pattern === "herringbone_zigzag") {
+    // Classic 45° triangular zig-zag herringbone (sharp alternating V-points)
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(Math.PI / 4);
+    const step = 48;
+    for (let y = -size; y < size; y += step) {
+      for (let x = -size; x < size; x += step) {
+        const alt = (Math.floor(x / step) + Math.floor(y / step)) % 2 === 0;
+        ctx.fillStyle = shade(baseColor, alt ? 0.9 : 1.08);
+        if (alt) {
+          ctx.fillRect(x + gap / 2, y + gap / 2, step * 2 - gap, step - gap);
+          drawGrain(x + gap / 2, y + gap / 2, step * 2 - gap, step - gap, false);
+        } else {
+          ctx.fillRect(x + gap / 2, y + gap / 2, step - gap, step * 2 - gap);
+          drawGrain(x + gap / 2, y + gap / 2, step - gap, step * 2 - gap, true);
+        }
+      }
+    }
+    ctx.restore();
   } else if (pattern === "double_herringbone") {
     const cell = 64;
     for (let r = 0; r < 8; r++) {
@@ -293,6 +313,8 @@ export function Flooring() {
   if (!flooring) return null;
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    // Let normal left-click drag orbit the camera smoothly; hold Shift/Alt to drag the floor slab
+    if (!e.shiftKey && !e.altKey) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
     dragRef.current = {

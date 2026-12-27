@@ -2,6 +2,7 @@ export type OpeningType = "door" | "window";
 export type FlooringPattern =
   | "straight"
   | "herringbone"
+  | "herringbone_zigzag"
   | "double_herringbone"
   | "chevron"
   | "basketweave"
