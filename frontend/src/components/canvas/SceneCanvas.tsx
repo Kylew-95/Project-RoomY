@@ -71,6 +71,7 @@ export function SceneCanvas({
   const furniture = useSceneStore((s) => s.scene.furniture);
   const walls = useSceneStore((s) => s.scene.walls);
   const dividers = useSceneStore((s) => s.scene.dividers);
+  const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
   const select = useSceneStore((s) => s.select);
   const controlsRef = useRef(null);
 
@@ -125,7 +126,13 @@ export function SceneCanvas({
         ))}
 
         <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={20} blur={2} far={4} />
-        <OrbitControls ref={controlsRef} makeDefault enableDamping dampingFactor={0.08} />
+        <OrbitControls
+          ref={controlsRef}
+          makeDefault
+          enabled={!isDraggingObject}
+          enableDamping
+          dampingFactor={0.08}
+        />
       </Canvas>
 
       {isEmpty && (

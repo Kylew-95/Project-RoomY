@@ -79,6 +79,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const furniture = useSceneStore((s) => s.scene.furniture);
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const updateFurniture = useSceneStore((s) => s.updateFurniture);
+  const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
 
   const isSelected = selectedId === item.id;
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls), [item, walls]);
@@ -90,6 +91,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     select(item.id, "furniture");
     if (item.locked) return;
     draggingRef.current = true;
+    setDraggingObject(true);
     (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
     gl.domElement.style.cursor = "grabbing";
   };
@@ -116,6 +118,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     if (!draggingRef.current) return;
     e.stopPropagation();
     draggingRef.current = false;
+    setDraggingObject(false);
     gl.domElement.style.cursor = "auto";
   };
 

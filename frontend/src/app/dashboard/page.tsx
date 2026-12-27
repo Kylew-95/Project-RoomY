@@ -20,6 +20,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { supabase } from "@/lib/supabase";
 
@@ -33,12 +34,13 @@ interface DashboardProject {
   updated_at: string;
 }
 
-const SIDEBAR_ITEMS = [
-  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard", active: true },
-  { icon: FolderKanban, label: "Projects", href: "/dashboard" },
-  { icon: Sofa, label: "Assets", href: "/dashboard" },
-  { icon: Layers, label: "Materials", href: "/dashboard" },
-  { icon: Settings, label: "Settings", href: "/profile" },
+type ActiveTab = "dashboard" | "projects" | "assets" | "materials";
+
+const SIDEBAR_TABS: { key: ActiveTab; icon: typeof LayoutDashboard; label: string }[] = [
+  { key: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { key: "projects", icon: FolderKanban, label: "Projects" },
+  { key: "assets", icon: Sofa, label: "Assets" },
+  { key: "materials", icon: Layers, label: "Materials" },
 ];
 
 const WORKFLOW_STEPS = [
@@ -77,7 +79,14 @@ const WORKFLOW_STEPS = [
 export default function DashboardPage() {
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
+  const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
   const [projects, setProjects] = useState<DashboardProject[]>([]);
+  const [assets, setAssets] = useState<
+    { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string }[]
+  >([]);
+  const [materials, setMaterials] = useState<
+    { id: string; name: string; pattern: string; base_color: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -113,6 +122,14 @@ export default function DashboardPage() {
           updated_at: row.updated_at,
         }))
       );
+
+      // Load saved libraries quietly
+      const [{ data: assetRows }, { data: matRows }] = await Promise.all([
+        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category").order("created_at", { ascending: false }),
+        supabase.from("flooring_materials").select("id, name, pattern, base_color").order("created_at", { ascending: false }),
+      ]);
+      setAssets(assetRows || []);
+      setMaterials(matRows || []);
     } catch (err) {
       setError(
         err instanceof Error
@@ -237,20 +254,31 @@ export default function DashboardPage() {
             ROOMY
           </Link>
           <nav className="mt-8 space-y-1">
-            {SIDEBAR_ITEMS.map(({ icon: Icon, label, href, active }) => (
-              <Link
-                key={label}
-                href={href}
-                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
-                  active
-                    ? "bg-white/[0.08] font-medium text-white"
-                    : "text-white/55 hover:bg-white/[0.04] hover:text-white"
-                }`}
-              >
-                <Icon className={`h-4 w-4 ${active ? "text-[#7ee85a]" : ""}`} />
-                <span>{label}</span>
-              </Link>
-            ))}
+            {SIDEBAR_TABS.map(({ key, icon: Icon, label }) => {
+              const isActive = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key)}
+                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                    isActive
+                      ? "bg-white/[0.08] font-medium text-white"
+                      : "text-white/55 hover:bg-white/[0.04] hover:text-white"
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 ${isActive ? "text-[#7ee85a]" : ""}`} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+            <Link
+              href="/profile"
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-white/55 transition hover:bg-white/[0.04] hover:text-white"
+            >
+              <Settings className="h-4 w-4" />
+              <span>Settings</span>
+            </Link>
           </nav>
         </div>
 
@@ -302,13 +330,7 @@ export default function DashboardPage() {
             <span className="hidden rounded-full border border-white/10 bg-[#121212] px-3 py-1 text-xs text-white/80 sm:inline-flex">
               {projects.length} Rooms
             </span>
-            <Link
-              href="/profile"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d2e6d1] text-xs font-bold text-[#000001]"
-              title={user?.full_name || "Profile"}
-            >
-              {initials}
-            </Link>
+            <ProfileMenu />
           </div>
         </header>
 
@@ -319,6 +341,162 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {activeTab === "projects" && (
+            <section className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-semibold">Projects</h1>
+                  <p className="text-sm text-white/50">All saved 3D rooms synced to your Supabase account.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCreate((v) => !v)}
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-[#7ee85a] px-5 text-xs font-semibold text-[#000001] hover:bg-[#94f073]"
+                >
+                  <Plus className="h-4 w-4" />
+                  New Blank Room
+                </button>
+              </div>
+              {showCreate && (
+                <form
+                  onSubmit={handleCreate}
+                  className="flex flex-col gap-3 rounded-xl border border-[#7ee85a]/40 bg-[#111111] p-4 sm:flex-row sm:items-center"
+                >
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    placeholder="Room name (e.g. Living Room)"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    className="h-10 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-sm text-white outline-none focus:border-[#7ee85a]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Optional note"
+                    value={newDesc}
+                    onChange={(e) => setNewDesc(e.target.value)}
+                    className="h-10 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-sm text-white outline-none focus:border-[#7ee85a]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={creating || !newName.trim()}
+                    className="h-10 rounded-md bg-[#7ee85a] px-5 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+                  >
+                    {creating ? "Creating..." : "Create & Open"}
+                  </button>
+                </form>
+              )}
+              {filteredProjects.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center text-sm text-white/50">
+                  No saved rooms yet. Click &ldquo;New Blank Room&rdquo; above.
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {filteredProjects.map((project) => (
+                    <div
+                      key={project.id}
+                      className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#101010] p-5 transition hover:border-white/25"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="truncate text-base font-semibold">{project.name}</h3>
+                          <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
+                            {project.status.replace("_", " ")}
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-white/50">
+                          {project.description || "Blank-canvas 3D room"}
+                        </p>
+                      </div>
+                      <div className="mt-5 flex items-center justify-between">
+                        <Link
+                          href={`/studio/${project.id}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#7ee85a] px-3 text-xs font-semibold text-[#000001] hover:bg-[#94f073]"
+                        >
+                          Open Studio
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleSoftDelete(project.id)}
+                          className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                          aria-label="Move to trash"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === "assets" && (
+            <section className="space-y-5">
+              <div>
+                <h1 className="text-2xl font-semibold">Furniture &amp; Assets</h1>
+                <p className="text-sm text-white/50">Reusable .glb items and scraped product specs saved to your library.</p>
+              </div>
+              {assets.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
+                  <Sofa className="mx-auto h-7 w-7 text-white/30" />
+                  <p className="mt-3 text-sm font-medium text-white/80">No saved assets yet</p>
+                  <p className="mt-1 text-xs text-white/45">
+                    Open a room studio to import furniture URLs or upload .glb meshes.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {assets.map((a) => (
+                    <div key={a.id} className="rounded-xl border border-white/10 bg-[#101010] p-4">
+                      <p className="text-sm font-semibold">{a.name}</p>
+                      <p className="mt-1 text-xs text-white/50">
+                        {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === "materials" && (
+            <section className="space-y-5">
+              <div>
+                <h1 className="text-2xl font-semibold">Flooring &amp; Materials</h1>
+                <p className="text-sm text-white/50">Saved seamless PBR flooring swatches ready to drop into any room.</p>
+              </div>
+              {materials.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
+                  <Layers className="mx-auto h-7 w-7 text-white/30" />
+                  <p className="mt-3 text-sm font-medium text-white/80">No saved materials yet</p>
+                  <p className="mt-1 text-xs text-white/45">
+                    Upload a flooring swatch inside the 3D studio to generate seamless PBR maps.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {materials.map((m) => (
+                    <div key={m.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#101010] p-4">
+                      <span
+                        className="h-10 w-10 shrink-0 rounded-md border border-white/15"
+                        style={{ backgroundColor: m.base_color }}
+                      />
+                      <div>
+                        <p className="text-sm font-semibold">{m.name}</p>
+                        <p className="text-xs capitalize text-white/50">{m.pattern}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === "dashboard" && (
+          <>
           {/* Hero welcome banner with 3 numbered quick-action cards */}
           <section className="grid gap-6 rounded-2xl border border-white/10 bg-[#101010] p-6 xl:grid-cols-[1.05fr_1.2fr] xl:p-8">
             <div className="flex flex-col justify-between gap-6">
@@ -528,6 +706,8 @@ export default function DashboardPage() {
               )}
             </section>
           </div>
+          </>
+          )}
         </main>
       </div>
     </div>

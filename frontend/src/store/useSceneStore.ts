@@ -27,6 +27,7 @@ interface SceneStore {
   scene: SceneState;
   selectedId: string | null;
   selectedType: "wall" | "divider" | "furniture" | null;
+  isDraggingObject: boolean;
   snapSettings: SnapSettings;
   viewMode: ViewMode;
   dirty: boolean;
@@ -35,6 +36,7 @@ interface SceneStore {
   resetScene: () => void;
   markSaved: () => void;
   select: (id: string | null, type?: "wall" | "divider" | "furniture" | null) => void;
+  setDraggingObject: (dragging: boolean) => void;
   setViewMode: (mode: ViewMode) => void;
   toggleSnap: (key: keyof SnapSettings) => void;
 
@@ -68,6 +70,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
   scene: EMPTY_SCENE_STATE,
   selectedId: null,
   selectedType: null,
+  isDraggingObject: false,
   snapSettings: {
     grid: true,
     objects: true,
@@ -87,6 +90,7 @@ export const useSceneStore = create<SceneStore>((set) => ({
     }),
   markSaved: () => set({ dirty: false }),
   select: (id, type = null) => set({ selectedId: id, selectedType: id ? type : null }),
+  setDraggingObject: (isDraggingObject) => set({ isDraggingObject }),
   setViewMode: (viewMode) => set({ viewMode }),
   toggleSnap: (key) =>
     set((state) => ({

@@ -3,7 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, ChevronDown, LayoutDashboard, LogOut, Menu, User as UserIcon } from "lucide-react";
+import { ArrowRight, Menu } from "lucide-react";
+import { ProfileMenu } from "./ProfileMenu";
 import { Button } from "@/components/ui/button";
 import {
   NavigationMenu,
@@ -78,30 +79,7 @@ export function Navbar() {
         {/* Desktop actions */}
         <div className="hidden items-center gap-3 md:flex">
           {user ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-2 border-white/15 bg-transparent text-white hover:bg-white/10">
-                  <UserIcon className="h-3.5 w-3.5 text-[#7ee85a]" />
-                  <span>{user.full_name}</span>
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48 bg-[#111111] text-white border-white/15">
-                <DropdownMenuItem onClick={() => router.push("/dashboard")}>
-                  <LayoutDashboard className="mr-2 h-4 w-4 text-[#7ee85a]" />
-                  Dashboard
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push("/profile")}>
-                  <UserIcon className="mr-2 h-4 w-4 text-[#7ee85a]" />
-                  Profile &amp; Settings
-                </DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-white/10" />
-                <DropdownMenuItem onClick={handleLogout} className="text-rose-400">
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Sign out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <ProfileMenu />
           ) : (
             <>
               <Link

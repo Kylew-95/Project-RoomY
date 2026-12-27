@@ -3,7 +3,11 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Divider, Opening, Wall } from "@/lib/types";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { snapToGrid } from "@/lib/snapping";
 import { useSceneStore } from "@/store/useSceneStore";
+
+const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 interface WallBlock {
   key: string;
@@ -88,9 +92,23 @@ function buildWallBlocks(wall: Wall, length: number): WallBlock[] {
 }
 
 function WallMesh({ wall }: { wall: Wall }) {
+  const { gl } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
+  const snapGrid = useSceneStore((s) => s.snapSettings.grid);
+  const updateWall = useSceneStore((s) => s.updateWall);
+  const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === wall.id;
+  const dragRef = React.useRef<{
+    active: boolean;
+    startX: number;
+    startZ: number;
+    origX1: number;
+    origZ1: number;
+    origX2: number;
+    origZ2: number;
+  }>({ active: false, startX: 0, startZ: 0, origX1: 0, origZ1: 0, origX2: 0, origZ2: 0 });
+  const hitPoint = useMemo(() => new THREE.Vector3(), []);
 
   const { length, midX, midZ, angleY, blocks } = useMemo(() => {
     const dx = wall.x2 - wall.x1;
@@ -105,14 +123,57 @@ function WallMesh({ wall }: { wall: Wall }) {
     };
   }, [wall]);
 
+  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    select(wall.id, "wall");
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    dragRef.current = {
+      active: true,
+      startX: hitPoint.x,
+      startZ: hitPoint.z,
+      origX1: wall.x1,
+      origZ1: wall.z1,
+      origX2: wall.x2,
+      origZ2: wall.z2,
+    };
+    setDraggingObject(true);
+    gl.domElement.style.cursor = "grabbing";
+  };
+
+  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragRef.current.active) return;
+    e.stopPropagation();
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    let dx = hitPoint.x - dragRef.current.startX;
+    let dz = hitPoint.z - dragRef.current.startZ;
+    if (snapGrid && !e.shiftKey && !e.altKey) {
+      dx = snapToGrid(dx);
+      dz = snapToGrid(dz);
+    }
+    updateWall(wall.id, {
+      x1: dragRef.current.origX1 + dx,
+      z1: dragRef.current.origZ1 + dz,
+      x2: dragRef.current.origX2 + dx,
+      z2: dragRef.current.origZ2 + dz,
+    });
+  };
+
+  const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
+    if (!dragRef.current.active) return;
+    e.stopPropagation();
+    dragRef.current.active = false;
+    setDraggingObject(false);
+    gl.domElement.style.cursor = "auto";
+  };
+
   return (
     <group
       position={[midX, 0, midZ]}
       rotation={[0, angleY, 0]}
-      onClick={(e) => {
-        e.stopPropagation();
-        select(wall.id, "wall");
-      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
     >
       {blocks.map((b) => (
         <mesh key={b.key} position={[b.centerX, b.centerY, 0]} castShadow receiveShadow>
@@ -150,10 +211,43 @@ function WallMesh({ wall }: { wall: Wall }) {
 }
 
 function DividerMesh({ divider }: { divider: Divider }) {
+  const { gl } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
+  const snapGrid = useSceneStore((s) => s.snapSettings.grid);
+  const updateDivider = useSceneStore((s) => s.updateDivider);
+  const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === divider.id;
   const rotY = (divider.rotation_y_deg * Math.PI) / 180;
+  const draggingRef = React.useRef(false);
+  const hitPoint = useMemo(() => new THREE.Vector3(), []);
+
+  const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    select(divider.id, "divider");
+    draggingRef.current = true;
+    setDraggingObject(true);
+    gl.domElement.style.cursor = "grabbing";
+  };
+
+  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!draggingRef.current) return;
+    e.stopPropagation();
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    const bypass = e.shiftKey || e.altKey;
+    updateDivider(divider.id, {
+      x: snapGrid && !bypass ? snapToGrid(hitPoint.x) : hitPoint.x,
+      z: snapGrid && !bypass ? snapToGrid(hitPoint.z) : hitPoint.z,
+    });
+  };
+
+  const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
+    if (!draggingRef.current) return;
+    e.stopPropagation();
+    draggingRef.current = false;
+    setDraggingObject(false);
+    gl.domElement.style.cursor = "auto";
+  };
 
   return (
     <mesh
@@ -161,10 +255,10 @@ function DividerMesh({ divider }: { divider: Divider }) {
       rotation={[0, rotY, 0]}
       castShadow
       receiveShadow
-      onClick={(e) => {
-        e.stopPropagation();
-        select(divider.id, "divider");
-      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
     >
       <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
       <meshStandardMaterial
