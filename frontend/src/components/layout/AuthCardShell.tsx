@@ -4,85 +4,95 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+
 const SLIDES = [
   {
-    headline: ["Designing Spaces,", "Shaping Your Home"],
+    headline: ["Design Real-World Rooms,", "Before You Move a Wall"],
     gradient:
-      "radial-gradient(circle at 30% 15%, rgba(139,92,246,0.65) 0%, rgba(76,29,149,0.5) 38%, rgba(24,20,38,0.96) 100%)",
+      "radial-gradient(circle at 28% 18%, rgba(139,92,246,0.72) 0%, rgba(76,29,149,0.54) 38%, rgba(24,20,38,0.98) 100%)",
+    driftX: "0%",
+    cloudShift: "0px",
   },
   {
-    headline: ["Measure Once,", "Fit Every Piece"],
+    headline: ["Upload a Floorplan,", "Step Inside in 3D"],
     gradient:
-      "radial-gradient(circle at 75% 20%, rgba(124,106,230,0.68) 0%, rgba(67,56,202,0.45) 42%, rgba(22,19,36,0.97) 100%)",
+      "radial-gradient(circle at 74% 22%, rgba(124,106,230,0.74) 0%, rgba(67,56,202,0.48) 42%, rgba(22,19,36,0.98) 100%)",
+    driftX: "-6%",
+    cloudShift: "42px",
   },
   {
-    headline: ["From Blank Canvas,", "To Live 3D Studio"],
+    headline: ["Swap Flooring & Furniture,", "Verified to the Millimeter"],
     gradient:
-      "radial-gradient(circle at 50% 10%, rgba(167,139,250,0.58) 0%, rgba(88,28,135,0.48) 45%, rgba(20,17,33,0.98) 100%)",
+      "radial-gradient(circle at 48% 12%, rgba(167,139,250,0.62) 0%, rgba(88,28,135,0.52) 45%, rgba(20,17,33,0.98) 100%)",
+    driftX: "4%",
+    cloudShift: "-36px",
   },
 ];
 
-function SculptedWaveArt({ slideIndex }: { slideIndex: number }) {
+function SculptedWaveArt({ driftX, cloudShift }: { driftX: string; cloudShift: string }) {
   return (
-    <svg
-      viewBox="0 0 600 720"
-      preserveAspectRatio="xMidYMax slice"
-      className="pointer-events-none absolute inset-0 h-full w-full"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="dune1" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#6d5d9e" stopOpacity="0.65" />
-          <stop offset="55%" stopColor="#2e2742" stopOpacity="0.92" />
-          <stop offset="100%" stopColor="#171324" stopOpacity="1" />
-        </linearGradient>
-        <linearGradient id="dune2" x1="0" y1="0" x2="0.8" y2="1">
-          <stop offset="0%" stopColor="#524675" stopOpacity="0.72" />
-          <stop offset="100%" stopColor="#120f1c" stopOpacity="0.98" />
-        </linearGradient>
-        <linearGradient id="ridgeGlow" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#c4b5fd" stopOpacity="0" />
-          <stop offset="50%" stopColor="#c4b5fd" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#c4b5fd" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-
-      {/* Soft atmospheric horizon clouds */}
-      <ellipse
-        cx={190 + slideIndex * 40}
-        cy={210}
-        rx={170}
-        ry={16}
-        fill="#a78bfa"
-        fillOpacity="0.14"
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {/* Horizon atmosphere glows (GPU-composited transform) */}
+      <div
+        className="absolute left-[10%] top-[24%] h-12 w-72 rounded-full bg-violet-400/20 blur-2xl"
+        style={{
+          transform: `translate3d(${cloudShift}, 0, 0)`,
+          transition: `transform 1100ms ${EASE_OUT}`,
+        }}
       />
-      <ellipse
-        cx={430 - slideIndex * 35}
-        cy={255}
-        rx={130}
-        ry={11}
-        fill="#c4b5fd"
-        fillOpacity="0.1"
+      <div
+        className="absolute right-[6%] top-[33%] h-10 w-56 rounded-full bg-indigo-300/15 blur-2xl"
+        style={{
+          transform: `translate3d(calc(${cloudShift} * -0.8), 0, 0)`,
+          transition: `transform 1200ms ${EASE_OUT}`,
+        }}
       />
 
-      {/* Back sculptural dune / architectural sweep */}
-      <path
-        d="M-40,420 Q160,295 310,360 T640,390 L640,760 L-40,760 Z"
-        fill="url(#dune1)"
-      />
-      {/* Highlight ridge line */}
-      <path
-        d="M-40,420 Q160,295 310,360 T640,390"
-        fill="none"
-        stroke="url(#ridgeGlow)"
-        strokeWidth="2"
-      />
-      {/* Foreground shadow sweep */}
-      <path
-        d="M-40,515 Q210,355 410,490 T640,455 L640,760 L-40,760 Z"
-        fill="url(#dune2)"
-      />
-    </svg>
+      {/* Fluid wave silhouettes using GPU translate3d */}
+      <svg
+        viewBox="0 0 720 720"
+        preserveAspectRatio="xMidYMax slice"
+        className="absolute inset-y-0 -left-[10%] h-full w-[120%]"
+        style={{
+          transform: `translate3d(${driftX}, 0, 0)`,
+          transition: `transform 1100ms ${EASE_OUT}`,
+          willChange: "transform",
+        }}
+      >
+        <defs>
+          <linearGradient id="dune1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#7c68b8" stopOpacity="0.62" />
+            <stop offset="55%" stopColor="#2e2742" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#171324" stopOpacity="1" />
+          </linearGradient>
+          <linearGradient id="dune2" x1="0" y1="0" x2="0.8" y2="1">
+            <stop offset="0%" stopColor="#564a7a" stopOpacity="0.78" />
+            <stop offset="100%" stopColor="#120f1c" stopOpacity="0.98" />
+          </linearGradient>
+          <linearGradient id="ridgeGlow" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#c4b5fd" stopOpacity="0" />
+            <stop offset="50%" stopColor="#ddd6fe" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#c4b5fd" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+
+        <path
+          d="M-60,415 Q190,285 370,355 T780,385 L780,760 L-60,760 Z"
+          fill="url(#dune1)"
+        />
+        <path
+          d="M-60,415 Q190,285 370,355 T780,385"
+          fill="none"
+          stroke="url(#ridgeGlow)"
+          strokeWidth="2"
+        />
+        <path
+          d="M-60,510 Q250,350 480,485 T780,450 L780,760 L-60,760 Z"
+          fill="url(#dune2)"
+        />
+      </svg>
+    </div>
   );
 }
 
@@ -119,13 +129,15 @@ export function AppleIcon() {
 
 export function AuthCardShell({ children }: { children: React.ReactNode }) {
   const [activeSlide, setActiveSlide] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
+    if (paused) return;
     const id = window.setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % SLIDES.length);
-    }, 5500);
+    }, 5200);
     return () => window.clearInterval(id);
-  }, []);
+  }, [paused]);
 
   const current = SLIDES[activeSlide];
 
@@ -140,10 +152,24 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
       <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-[22px] bg-[#2b2738] p-3 shadow-[0_32px_80px_rgba(15,12,28,0.55)] ring-1 ring-white/10 lg:min-h-[640px] lg:grid-cols-[1.02fr_1fr] lg:p-4">
         {/* Left visual showcase panel */}
         <div
-          className="relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-2xl p-6 text-white transition-all duration-700 sm:p-8 lg:min-h-full"
-          style={{ background: current.gradient }}
+          className="relative flex min-h-[260px] flex-col justify-between overflow-hidden rounded-2xl p-6 text-white sm:p-8 lg:min-h-full"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
         >
-          <SculptedWaveArt slideIndex={activeSlide} />
+          {/* Cross-fading stacked gradient backgrounds */}
+          {SLIDES.map((slide, idx) => (
+            <div
+              key={idx}
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background: slide.gradient,
+                opacity: idx === activeSlide ? 1 : 0,
+                transition: `opacity 900ms ${EASE_OUT}`,
+              }}
+            />
+          ))}
+
+          <SculptedWaveArt driftX={current.driftX} cloudShift={current.cloudShift} />
 
           {/* Top bar */}
           <div className="relative z-10 flex items-center justify-between">
@@ -162,25 +188,49 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Bottom headline & carousel dots */}
+          {/* Smooth ease-out sliding headline stack */}
           <div className="relative z-10 mt-auto pt-16 text-center">
-            <h2 className="text-2xl font-medium leading-snug tracking-tight text-white sm:text-[28px]">
-              {current.headline[0]}
-              <br />
-              {current.headline[1]}
-            </h2>
-            <div className="mt-6 flex items-center justify-center gap-2">
-              {SLIDES.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  aria-label={`Slide ${idx + 1}`}
-                  onClick={() => setActiveSlide(idx)}
-                  className={`h-1 rounded-full transition-all duration-300 ${
-                    idx === activeSlide ? "w-7 bg-white" : "w-4 bg-white/35 hover:bg-white/60"
-                  }`}
-                />
-              ))}
+            <div className="relative h-[4.4rem] overflow-hidden sm:h-[4.9rem]">
+              {SLIDES.map((slide, idx) => {
+                const isActive = idx === activeSlide;
+                const offsetY = isActive ? "0%" : idx < activeSlide ? "-45%" : "45%";
+                return (
+                  <h2
+                    key={idx}
+                    className="absolute inset-x-0 top-0 text-2xl font-medium leading-snug tracking-tight text-white sm:text-[28px]"
+                    style={{
+                      opacity: isActive ? 1 : 0,
+                      transform: `translate3d(0, ${offsetY}, 0)`,
+                      transition: `transform 750ms ${EASE_OUT}, opacity 600ms ${EASE_OUT}`,
+                      willChange: "transform, opacity",
+                    }}
+                  >
+                    {slide.headline[0]}
+                    <br />
+                    {slide.headline[1]}
+                  </h2>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex items-center justify-center gap-2">
+              {SLIDES.map((_, idx) => {
+                const isActive = idx === activeSlide;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`Slide ${idx + 1}`}
+                    onClick={() => setActiveSlide(idx)}
+                    className="h-1 rounded-full bg-white/35 hover:bg-white/60"
+                    style={{
+                      width: isActive ? "28px" : "16px",
+                      backgroundColor: isActive ? "#ffffff" : "rgba(255,255,255,0.35)",
+                      transition: `width 700ms ${EASE_OUT}, background-color 500ms ${EASE_OUT}`,
+                    }}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>
