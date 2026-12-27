@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 interface CollapsibleSectionProps {
   title: React.ReactNode;
   storageKey?: string;
+  persist?: boolean;
   icon?: React.ReactNode;
   defaultOpen?: boolean;
   badge?: React.ReactNode;
@@ -17,6 +18,7 @@ interface CollapsibleSectionProps {
 export function CollapsibleSection({
   title,
   storageKey,
+  persist = true,
   icon,
   defaultOpen = true,
   badge,
@@ -25,8 +27,10 @@ export function CollapsibleSection({
   children,
 }: CollapsibleSectionProps) {
   const key =
-    storageKey ||
-    (typeof title === "string" ? `roomy_section_${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}` : undefined);
+    persist
+      ? storageKey ||
+        (typeof title === "string" ? `roomy_section_${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}` : undefined)
+      : undefined;
 
   const [open, setOpen] = useState<boolean>(defaultOpen);
 

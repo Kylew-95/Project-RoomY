@@ -1456,10 +1456,12 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         </p>
       )}
 
-      {/* Live Flooring controls — ONLY shown when a floor layer is selected */}
+      {/* Live Flooring controls — ONLY shown when a floor layer is selected; always re-expands on re-select */}
       {selectedFloor && (
         <CollapsibleSection
-          title={`Floor · ${activeFloor.name || "Floor"}`}
+          key={selectedFloor.id}
+          persist={false}
+          title={`Floor · ${selectedFloor.name || "Floor"}`}
           defaultOpen
           headerAction={
             <Button
