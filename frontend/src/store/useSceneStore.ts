@@ -25,6 +25,8 @@ export type ViewMode = "perspective" | "top" | "front";
 
 interface SceneStore {
   scene: SceneState;
+  past: SceneState[];
+  future: SceneState[];
   selectedId: string | null;
   selectedType: "wall" | "divider" | "furniture" | null;
   isDraggingObject: boolean;
@@ -34,6 +36,8 @@ interface SceneStore {
 
   setScene: (scene: SceneState) => void;
   resetScene: () => void;
+  undo: () => void;
+  redo: () => void;
   markSaved: () => void;
   select: (id: string | null, type?: "wall" | "divider" | "furniture" | null) => void;
   setDraggingObject: (dragging: boolean) => void;
@@ -66,8 +70,13 @@ interface SceneStore {
   addCalibrationReference: (ref: CalibrationReference) => void;
 }
 
+const pushHistory = (past: SceneState[], scene: SceneState) =>
+  [...past.slice(-29), scene];
+
 export const useSceneStore = create<SceneStore>((set) => ({
   scene: EMPTY_SCENE_STATE,
+  past: [],
+  future: [],
   selectedId: null,
   selectedType: null,
   isDraggingObject: false,
@@ -80,13 +89,37 @@ export const useSceneStore = create<SceneStore>((set) => ({
   viewMode: "perspective",
   dirty: false,
 
-  setScene: (scene) => set({ scene, dirty: false, selectedId: null, selectedType: null }),
+  setScene: (scene) => set({ scene, past: [], future: [], dirty: false, selectedId: null, selectedType: null }),
   resetScene: () =>
-    set({
+    set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: { ...EMPTY_SCENE_STATE, walls: [], dividers: [], furniture: [], calibration_references: [] },
       selectedId: null,
       selectedType: null,
       dirty: true,
+    })),
+  undo: () =>
+    set((state) => {
+      if (state.past.length === 0) return state;
+      const previous = state.past[state.past.length - 1];
+      return {
+        scene: previous,
+        past: state.past.slice(0, -1),
+        future: [state.scene, ...state.future.slice(0, 29)],
+        dirty: true,
+      };
+    }),
+  redo: () =>
+    set((state) => {
+      if (state.future.length === 0) return state;
+      const next = state.future[0];
+      return {
+        scene: next,
+        past: pushHistory(state.past, state.scene),
+        future: state.future.slice(1),
+        dirty: true,
+      };
     }),
   markSaved: () => set({ dirty: false }),
   select: (id, type = null) => set({ selectedId: id, selectedType: id ? type : null }),
@@ -99,6 +132,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
 
   addWall: (wall) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: { ...state.scene, walls: [...state.scene.walls, wall] },
       selectedId: wall.id,
       selectedType: "wall",
@@ -114,6 +149,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
     })),
   removeWall: (id) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: {
         ...state.scene,
         walls: state.scene.walls.filter((w) => w.id !== id),
@@ -124,6 +161,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
     })),
   addOpeningToWall: (wallId, opening) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: {
         ...state.scene,
         walls: state.scene.walls.map((w) =>
@@ -135,6 +174,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
 
   addDivider: (divider) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: { ...state.scene, dividers: [...state.scene.dividers, divider] },
       selectedId: divider.id,
       selectedType: "divider",
@@ -150,6 +191,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
     })),
   removeDivider: (id) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: {
         ...state.scene,
         dividers: state.scene.dividers.filter((d) => d.id !== id),
@@ -161,6 +204,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
 
   addFurniture: (item) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: { ...state.scene, furniture: [...state.scene.furniture, item] },
       selectedId: item.id,
       selectedType: "furniture",
@@ -176,6 +221,8 @@ export const useSceneStore = create<SceneStore>((set) => ({
     })),
   removeFurniture: (id) =>
     set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
       scene: {
         ...state.scene,
         furniture: state.scene.furniture.filter((f) => f.id !== id),

@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Grid3X3, Magnet, RotateCcw, Save } from "lucide-react";
+import { ArrowLeft, Download, Grid3X3, Magnet, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScaleBadge } from "./ScaleBadge";
 import { useSceneStore, type ViewMode } from "@/store/useSceneStore";
@@ -27,6 +27,22 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const toggleSnap = useSceneStore((s) => s.toggleSnap);
   const resetScene = useSceneStore((s) => s.resetScene);
+  const undo = useSceneStore((s) => s.undo);
+  const redo = useSceneStore((s) => s.redo);
+  const canUndo = useSceneStore((s) => s.past.length > 0);
+  const canRedo = useSceneStore((s) => s.future.length > 0);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-3 sm:px-4">
@@ -95,6 +111,12 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
       </div>
 
       <div className="flex items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
+          <Undo2 className="h-4 w-4" />
+        </Button>
+        <Button variant="ghost" size="icon" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
+          <Redo2 className="h-4 w-4" />
+        </Button>
         <ScaleBadge />
         <Button variant="ghost" size="icon" onClick={resetScene} title="Clear blank canvas">
           <RotateCcw className="h-4 w-4" />

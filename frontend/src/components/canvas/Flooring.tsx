@@ -334,17 +334,19 @@ export function Flooring() {
     gl.domElement.style.cursor = "auto";
   };
 
+  const thickness = Math.max(0.01, flooring.thickness_m ?? 0.04);
+
   return (
     <mesh
       name="flooring"
-      position={[centerX, -0.002, centerZ]}
-      rotation={[-Math.PI / 2, 0, 0]}
+      position={[centerX, -thickness / 2, centerZ]}
       receiveShadow
+      castShadow
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
-      <planeGeometry args={[width, depth]} />
+      <boxGeometry args={[width, thickness, depth]} />
       <meshStandardMaterial
         map={albedo || undefined}
         normalMap={normal || undefined}

@@ -729,20 +729,28 @@ export function InspectorPanel() {
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <NumInput
-              label="Floor W (m)"
+              label="Floor W"
               value={scene.flooring.width_m ?? 8}
               step={0.1}
               min={0.5}
               onChange={(v) => updateFlooring({ width_m: Math.max(0.5, v) })}
             />
             <NumInput
-              label="Floor D (m)"
+              label="Floor D"
               value={scene.flooring.depth_m ?? 8}
               step={0.1}
               min={0.5}
               onChange={(v) => updateFlooring({ depth_m: Math.max(0.5, v) })}
+            />
+            <NumInput
+              label="Thick"
+              value={scene.flooring.thickness_m ?? 0.04}
+              step={0.01}
+              min={0.01}
+              max={0.5}
+              onChange={(v) => updateFlooring({ thickness_m: Math.max(0.01, v) })}
             />
           </div>
           <Button

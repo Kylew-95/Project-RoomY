@@ -89,6 +89,7 @@ export interface FlooringConfig {
   z?: number;
   width_m?: number;
   depth_m?: number;
+  thickness_m?: number;
 }
 
 export interface CalibrationReference {
