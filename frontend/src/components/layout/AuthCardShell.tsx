@@ -8,7 +8,7 @@ const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const SLIDES = [
   {
-    headline: ["Design Real-World Rooms,", "Before You Move a Wall"],
+    headline: ["Design Real-World Spaces,", "Before You Move a Wall"],
     gradient:
       "radial-gradient(circle at 28% 18%, rgba(139,92,246,0.72) 0%, rgba(76,29,149,0.54) 38%, rgba(24,20,38,0.98) 100%)",
     driftX: "0%",
