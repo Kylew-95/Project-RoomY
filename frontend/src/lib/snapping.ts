@@ -1,8 +1,8 @@
 import type { FurnitureItem, Wall } from "./types";
 
-export const GRID_SNAP_M = 0.05; // 5 cm
-export const OBJECT_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic flush
-export const WALL_SNAP_THRESHOLD_M = 0.15; // 15 cm magnetic flush
+export const GRID_SNAP_M = 0.10; // 10 cm crisp grid snap
+export const OBJECT_SNAP_THRESHOLD_M = 0.28; // 28 cm magnetic flush pull
+export const WALL_SNAP_THRESHOLD_M = 0.35; // 35 cm magnetic flush pull
 
 export interface SnapSettings {
   grid: boolean;

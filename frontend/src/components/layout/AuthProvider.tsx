@@ -2,7 +2,6 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
-import { api } from "@/lib/api";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { User } from "@/lib/types";
 
@@ -23,6 +22,12 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function extractAvatarUrl(sbUser: SupabaseUser): string | null {
+  const meta = sbUser.user_metadata;
+  const raw = meta?.avatar_url || meta?.picture;
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
 function fallbackProfileFromSupabase(sbUser: SupabaseUser): User {
   const email = sbUser.email || "";
   const fullName =
@@ -35,6 +40,7 @@ function fallbackProfileFromSupabase(sbUser: SupabaseUser): User {
     id: sbUser.id,
     email,
     full_name: fullName,
+    avatar_url: extractAvatarUrl(sbUser),
     plan: "free",
     subscription_status: "inactive",
     stripe_customer_id: null,
@@ -47,18 +53,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const syncWithBackend = useCallback(async (sbUser: SupabaseUser | null) => {
+  const syncWithSupabase = useCallback(async (sbUser: SupabaseUser | null) => {
     if (!sbUser) {
       setUser(null);
       setLoading(false);
       return;
     }
+    const base = fallbackProfileFromSupabase(sbUser);
+    if (!supabase) {
+      setUser(base);
+      setLoading(false);
+      return;
+    }
     try {
-      const profile = await api.me();
-      setUser(profile);
+      const [{ data: profile }, { data: sub }] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("full_name, avatar_url, created_at, updated_at")
+          .eq("id", sbUser.id)
+          .maybeSingle(),
+        supabase
+          .from("subscriptions")
+          .select("plan, status, stripe_customer_id")
+          .eq("user_id", sbUser.id)
+          .maybeSingle(),
+      ]);
+
+      setUser({
+        ...base,
+        full_name: profile?.full_name?.trim() || base.full_name,
+        avatar_url: profile?.avatar_url || base.avatar_url,
+        plan: sub?.plan || "free",
+        subscription_status: sub?.status || "inactive",
+        stripe_customer_id: sub?.stripe_customer_id || null,
+        created_at: profile?.created_at || base.created_at,
+        updated_at: profile?.updated_at || base.updated_at,
+      });
     } catch {
-      // Keep Supabase session active even if backend is temporarily unreachable
-      setUser(fallbackProfileFromSupabase(sbUser));
+      setUser(base);
     } finally {
       setLoading(false);
     }
@@ -71,8 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const { data } = await supabase.auth.getUser();
-    await syncWithBackend(data.user ?? null);
-  }, [syncWithBackend]);
+    await syncWithSupabase(data.user ?? null);
+  }, [syncWithSupabase]);
 
   useEffect(() => {
     if (!supabase) {
@@ -81,17 +113,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     void supabase.auth.getSession().then(({ data }) => {
-      void syncWithBackend(data.session?.user ?? null);
+      void syncWithSupabase(data.session?.user ?? null);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      void syncWithBackend(session?.user ?? null);
+      void syncWithSupabase(session?.user ?? null);
     });
 
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, [syncWithBackend]);
+  }, [syncWithSupabase]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -103,51 +135,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message);
       if (data.user) {
-        try {
-          const profile = await api.me();
-          setUser(profile);
-          return profile;
-        } catch {
-          const fallback = fallbackProfileFromSupabase(data.user);
-          setUser(fallback);
-          return fallback;
-        }
+        await syncWithSupabase(data.user);
+        return fallbackProfileFromSupabase(data.user);
       }
       return null;
     },
-    []
+    [syncWithSupabase]
   );
-
-  const signup = useCallback(async (email: string, fullName: string, password: string) => {
-    if (!supabase) {
-      throw new Error(
-        "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in frontend/.env.local."
-      );
-    }
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { full_name: fullName.trim() },
-      },
-    });
-    if (error) throw new Error(error.message);
-
-    // If email confirmations are enabled, Supabase returns no active session yet
-    if (!data.session || !data.user) {
-      return { user: null, needsEmailConfirmation: true };
-    }
-
-    try {
-      const profile = await api.me();
-      setUser(profile);
-      return { user: profile, needsEmailConfirmation: false };
-    } catch {
-      const fallback = fallbackProfileFromSupabase(data.user);
-      setUser(fallback);
-      return { user: fallback, needsEmailConfirmation: false };
-    }
-  }, []);
 
   const loginWithGoogle = useCallback(async () => {
     if (!supabase) {
@@ -162,6 +156,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     if (error) throw new Error(error.message);
   }, []);
+
+  const signup = useCallback(
+    async (email: string, fullName: string, password: string) => {
+      if (!supabase) {
+        throw new Error(
+          "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in frontend/.env.local."
+        );
+      }
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: fullName.trim() },
+        },
+      });
+      if (error) throw new Error(error.message);
+
+      if (!data.session || !data.user) {
+        return { user: null, needsEmailConfirmation: true };
+      }
+
+      await syncWithSupabase(data.user);
+      return { user: fallbackProfileFromSupabase(data.user), needsEmailConfirmation: false };
+    },
+    [syncWithSupabase]
+  );
 
   const logout = useCallback(async () => {
     if (supabase) {

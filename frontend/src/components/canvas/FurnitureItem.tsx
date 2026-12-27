@@ -83,18 +83,27 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
 
   const isSelected = selectedId === item.id;
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls), [item, walls]);
-  const draggingRef = useRef(false);
+  const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
+    active: false,
+    offsetX: 0,
+    offsetZ: 0,
+  });
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(item.id, "furniture");
     if (item.locked) return;
-    draggingRef.current = true;
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    dragRef.current = {
+      active: true,
+      offsetX: item.x - hitPoint.x,
+      offsetZ: item.z - hitPoint.z,
+    };
     setDraggingObject(true);
     gl.domElement.style.cursor = "grabbing";
     const stopDrag = () => {
-      draggingRef.current = false;
+      dragRef.current.active = false;
       setDraggingObject(false);
       gl.domElement.style.cursor = "auto";
       window.removeEventListener("pointerup", stopDrag);
@@ -105,12 +114,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!draggingRef.current) return;
+    if (!dragRef.current.active) return;
     e.stopPropagation();
     const hit = e.ray.intersectPlane(FLOOR_PLANE, hitPoint);
     if (!hit) return;
-    const clampedX = Math.max(-15, Math.min(15, hitPoint.x));
-    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z));
+    const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
+    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
     const bypass = e.shiftKey || e.altKey;
     const snapped = applyDragSnapping(
       clampedX,
@@ -125,9 +134,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   };
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
-    if (!draggingRef.current) return;
+    if (!dragRef.current.active) return;
     e.stopPropagation();
-    draggingRef.current = false;
+    dragRef.current.active = false;
     setDraggingObject(false);
     gl.domElement.style.cursor = "auto";
   };

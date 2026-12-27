@@ -17,6 +17,7 @@ export function ProfileMenu() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,6 +46,8 @@ export function ProfileMenu() {
     .slice(0, 2)
     .toUpperCase();
 
+  const showAvatar = Boolean(user.avatar_url) && !imgError;
+
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -54,7 +57,17 @@ export function ProfileMenu() {
         aria-label="Open profile menu"
         aria-expanded={open}
       >
-        {initials}
+        {showAvatar ? (
+          <img
+            src={user.avatar_url!}
+            alt={user.full_name}
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="h-full w-full rounded-full object-cover"
+          />
+        ) : (
+          initials
+        )}
         <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#080808] bg-[#7ee85a]" />
       </button>
 
@@ -63,7 +76,17 @@ export function ProfileMenu() {
           {/* Header */}
           <div className="flex items-center gap-3 px-2.5 py-2.5">
             <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#d2e6d1] text-sm font-bold text-[#000001]">
-              {initials}
+              {showAvatar ? (
+                <img
+                  src={user.avatar_url!}
+                  alt={user.full_name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgError(true)}
+                  className="h-full w-full rounded-full object-cover"
+                />
+              ) : (
+                initials
+              )}
               <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#101010] bg-[#7ee85a]" />
             </div>
             <div className="min-w-0">
@@ -93,7 +116,7 @@ export function ProfileMenu() {
               Settings
             </Link>
             <Link
-              href="/pricing"
+              href="/billing"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/85 transition hover:bg-[#7ee85a]/10 hover:text-[#7ee85a]"
             >

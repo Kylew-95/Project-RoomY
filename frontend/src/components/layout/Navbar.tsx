@@ -46,11 +46,13 @@ export function Navbar() {
   const { user, logout } = useAuth();
   const navLinks = getNavLinks(user);
 
-  // Keep studio viewport, full-screen auth cards, and sidebar dashboard clean without top navbar
+  // Keep studio viewport, full-screen auth cards, and authenticated workspace pages clean without marketing navbar
   if (
     pathname?.startsWith("/studio/") ||
     pathname?.startsWith("/auth/") ||
-    pathname === "/dashboard"
+    pathname === "/dashboard" ||
+    pathname === "/billing" ||
+    pathname === "/profile"
   ) {
     return null;
   }

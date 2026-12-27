@@ -291,7 +291,7 @@ export default function DashboardPage() {
             <p className="text-sm font-bold leading-snug">Level up your studio</p>
             <p className="mt-1 text-xs opacity-75">Unlock video-to-3D &amp; unlimited rooms.</p>
             <Link
-              href="/pricing"
+              href="/billing"
               className="mt-3 flex h-8 items-center justify-between rounded-md bg-[#000001] px-3 text-xs font-semibold text-white transition hover:bg-[#1a1a1a]"
             >
               View Plans

@@ -6,6 +6,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, OrbitControls } from "@react-three/drei";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { Architecture } from "./Architecture";
+import { DistanceGuides } from "./DistanceGuides";
 import { Flooring } from "./Flooring";
 import { FurnitureItemMesh } from "./FurnitureItem";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -121,6 +122,7 @@ export function SceneCanvas({
 
         <Flooring />
         <Architecture />
+        <DistanceGuides />
         {furniture.map((item) => (
           <FurnitureItemMesh key={item.id} item={item} />
         ))}

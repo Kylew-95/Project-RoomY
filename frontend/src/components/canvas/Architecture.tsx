@@ -95,7 +95,9 @@ function WallMesh({ wall }: { wall: Wall }) {
   const { gl } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
+  const allWalls = useSceneStore((s) => s.scene.walls);
   const snapGrid = useSceneStore((s) => s.snapSettings.grid);
+  const snapWalls = useSceneStore((s) => s.snapSettings.walls);
   const updateWall = useSceneStore((s) => s.updateWall);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === wall.id;
@@ -161,11 +163,52 @@ function WallMesh({ wall }: { wall: Wall }) {
       dx = snapToGrid(dx);
       dz = snapToGrid(dz);
     }
+
+    let nextX1 = dragRef.current.origX1 + dx;
+    let nextZ1 = dragRef.current.origZ1 + dz;
+    let nextX2 = dragRef.current.origX2 + dx;
+    let nextZ2 = dragRef.current.origZ2 + dz;
+
+    // Magnetic wall-to-wall corner snapping (0.35 m) to eliminate gaps
+    if (snapWalls && !e.shiftKey && !e.altKey) {
+      const CORNER_SNAP_M = 0.35;
+      let bestDist = CORNER_SNAP_M;
+      let snapDx = 0;
+      let snapDz = 0;
+      const myPts = [
+        { x: nextX1, z: nextZ1 },
+        { x: nextX2, z: nextZ2 },
+      ];
+      for (const other of allWalls) {
+        if (other.id === wall.id) continue;
+        const otherPts = [
+          { x: other.x1, z: other.z1 },
+          { x: other.x2, z: other.z2 },
+        ];
+        for (const mp of myPts) {
+          for (const op of otherPts) {
+            const dist = Math.hypot(op.x - mp.x, op.z - mp.z);
+            if (dist < bestDist) {
+              bestDist = dist;
+              snapDx = op.x - mp.x;
+              snapDz = op.z - mp.z;
+            }
+          }
+        }
+      }
+      if (bestDist < CORNER_SNAP_M) {
+        nextX1 += snapDx;
+        nextZ1 += snapDz;
+        nextX2 += snapDx;
+        nextZ2 += snapDz;
+      }
+    }
+
     updateWall(wall.id, {
-      x1: dragRef.current.origX1 + dx,
-      z1: dragRef.current.origZ1 + dz,
-      x2: dragRef.current.origX2 + dx,
-      z2: dragRef.current.origZ2 + dz,
+      x1: nextX1,
+      z1: nextZ1,
+      x2: nextX2,
+      z2: nextZ2,
     });
   };
 
@@ -229,17 +272,26 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === divider.id;
   const rotY = (divider.rotation_y_deg * Math.PI) / 180;
-  const draggingRef = React.useRef(false);
+  const dragRef = React.useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
+    active: false,
+    offsetX: 0,
+    offsetZ: 0,
+  });
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     select(divider.id, "divider");
-    draggingRef.current = true;
+    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    dragRef.current = {
+      active: true,
+      offsetX: divider.x - hitPoint.x,
+      offsetZ: divider.z - hitPoint.z,
+    };
     setDraggingObject(true);
     gl.domElement.style.cursor = "grabbing";
     const stopDrag = () => {
-      draggingRef.current = false;
+      dragRef.current.active = false;
       setDraggingObject(false);
       gl.domElement.style.cursor = "auto";
       window.removeEventListener("pointerup", stopDrag);
@@ -250,11 +302,11 @@ function DividerMesh({ divider }: { divider: Divider }) {
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!draggingRef.current) return;
+    if (!dragRef.current.active) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
-    const clampedX = Math.max(-15, Math.min(15, hitPoint.x));
-    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z));
+    const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
+    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
     const bypass = e.shiftKey || e.altKey;
     updateDivider(divider.id, {
       x: snapGrid && !bypass ? snapToGrid(clampedX) : clampedX,
@@ -263,9 +315,9 @@ function DividerMesh({ divider }: { divider: Divider }) {
   };
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
-    if (!draggingRef.current) return;
+    if (!dragRef.current.active) return;
     e.stopPropagation();
-    draggingRef.current = false;
+    dragRef.current.active = false;
     setDraggingObject(false);
     gl.domElement.style.cursor = "auto";
   };

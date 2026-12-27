@@ -265,12 +265,15 @@ export function UploadPanel() {
         </label>
       </div>
 
-      {/* Live Flooring */}
+      {/* Assets & Materials */}
       <div className="space-y-2 border-t pt-3">
         <div className="flex items-center gap-1.5 font-semibold">
           <Layers className="h-3.5 w-3.5" />
-          Flooring Swatch (PBR)
+          Flooring &amp; Materials
         </div>
+        <p className="text-[10px] leading-snug text-muted-foreground">
+          Paste a floor image URL or upload a photo to generate a seamless tiled floor texture.
+        </p>
         <div className="flex gap-1.5">
           <input
             type="url"
@@ -291,7 +294,7 @@ export function UploadPanel() {
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed text-[11px] text-muted-foreground hover:bg-secondary">
-            Upload Swatch
+            Upload Floor Image
             <input
               type="file"
               accept="image/*"
@@ -324,15 +327,15 @@ export function UploadPanel() {
         </div>
       </div>
 
-      {/* Vision Reconstruction */}
+      {/* 2D to 3D Room Upload */}
       <div className="space-y-2 border-t pt-3">
         <div className="flex items-center gap-1.5 font-semibold">
           <ScanLine className="h-3.5 w-3.5" />
-          AI Reconstruction
+          2D to 3D Room Upload
         </div>
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded border border-dashed px-2.5 text-[11px] hover:bg-secondary">
           <ScanLine className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>2D Floorplan Image</span>
+          <span>Floorplan Image → 3D Walls</span>
           <input
             type="file"
             accept="image/*"
@@ -342,7 +345,7 @@ export function UploadPanel() {
         </label>
         <label className="flex h-9 cursor-pointer items-center gap-2 rounded border border-dashed px-2.5 text-[11px] hover:bg-secondary">
           <ImagePlus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>Room Photo (Depth + SAM)</span>
+          <span>Room Photo → 3D Scene</span>
           <input
             type="file"
             accept="image/*"
