@@ -736,6 +736,46 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   onChange={(e) => setSteps(Number(e.target.value))}
                   className="w-full accent-[#7ee85a]"
                 />
+                <div className="grid grid-cols-2 gap-1 pt-0.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-1 text-[10px] text-[#7ee85a] border-[#7ee85a]/40 hover:bg-[#7ee85a]/10"
+                    onClick={() => {
+                      const above = allFloors
+                        .filter((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)
+                        .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
+                      if (!above) return;
+                      updateFurniture(selectedFurniture.id, {
+                        height_m: Number(((above.y ?? 0) - selectedFurniture.y).toFixed(3)),
+                      });
+                    }}
+                    disabled={!allFloors.some((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)}
+                  >
+                    Match Floor Height
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-1 text-[10px]"
+                    onClick={() => {
+                      const sameLevelWall = scene.walls.find(
+                        (w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8
+                      );
+                      if (!sameLevelWall) return;
+                      updateFurniture(selectedFurniture.id, {
+                        height_m: Number(sameLevelWall.height_m.toFixed(3)),
+                      });
+                    }}
+                    disabled={
+                      !scene.walls.some((w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8)
+                    }
+                  >
+                    Match Wall Height
+                  </Button>
+                </div>
               </div>
             );
           })()}

@@ -554,14 +554,30 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
               variant="outline"
               size="sm"
               className="h-8 justify-start gap-1.5 px-2 text-[10px]"
-              onClick={() =>
+              onClick={() => {
+                const state = useSceneStore.getState().scene;
+                let autoHeight = preset.h;
+                if (preset.shape === "stairs") {
+                  const all = [
+                    ...(state.flooring ? [state.flooring] : []),
+                    ...(state.floorings || []),
+                  ];
+                  const upper = all
+                    .filter((fl) => (fl.y ?? 0) > 0.15)
+                    .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
+                  if (upper) {
+                    autoHeight = Number((upper.y ?? 2.7).toFixed(3));
+                  } else if (state.walls.length > 0) {
+                    autoHeight = Number(state.walls[0].height_m.toFixed(3));
+                  }
+                }
                 addFurniture({
                   id: `${preset.shape}-${Date.now()}`,
                   name: preset.name,
                   shape: preset.shape,
                   width_m: preset.w,
                   depth_m: preset.d,
-                  height_m: preset.h,
+                  height_m: autoHeight,
                   x: 0,
                   y: 0,
                   z: 0,
@@ -570,8 +586,8 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                   flip_v: false,
                   color: preset.color,
                   category: "stock",
-                })
-              }
+                });
+              }}
             >
               <Plus className="h-3 w-3 shrink-0 text-[#7ee85a]" />
               <span className="truncate">{preset.name}</span>
