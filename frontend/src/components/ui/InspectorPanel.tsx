@@ -672,7 +672,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                                 : "border-white/10 text-muted-foreground hover:bg-secondary"
                             }`}
                           >
-                            {op.has_door !== false ? "Door Leaf ✓" : "Open Cutout"}
+                            {op.has_door !== false ? "Door Panel ✓" : "No Door"}
                           </button>
                           <button
                             type="button"
@@ -687,6 +687,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     </div>
                     {op.type === "door" && op.has_door !== false && (
                       <div className="space-y-1.5 pt-0.5">
+                        <div className="grid grid-cols-2 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => patchOpening({ swing_out: false })}
+                            className={`flex h-6 items-center justify-center rounded border text-[10px] transition ${
+                              !op.swing_out
+                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                : "border-white/10 text-muted-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            Inward
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => patchOpening({ swing_out: true })}
+                            className={`flex h-6 items-center justify-center rounded border text-[10px] transition ${
+                              op.swing_out
+                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                : "border-white/10 text-muted-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            Outward
+                          </button>
+                        </div>
                         <div className="flex justify-between text-[10px] text-muted-foreground">
                           <span>Door Open</span>
                           <span>{Math.round(op.door_open_deg ?? 0)}°</span>

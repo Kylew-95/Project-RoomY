@@ -82,6 +82,13 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
     void refreshLibrary();
   }, [refreshLibrary, libraryRevision]);
 
+  // Auto-dismiss transient status / error messages after 4 seconds
+  useEffect(() => {
+    if (!statusMessage) return;
+    const t = window.setTimeout(() => setStatusMessage(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [statusMessage]);
+
   const handleQuickAddWall = () => {
     const id = `wall-${Date.now()}`;
     const offset = useSceneStore.getState().scene.walls.length * 0.5;

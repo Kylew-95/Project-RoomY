@@ -33,10 +33,21 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+    });
+  } catch (err) {
+    console.error(`[RoomY API] Request to ${API_BASE_URL}${path} failed:`, err);
+    if (API_BASE_URL.includes("localhost:8000")) {
+      throw new Error(
+        "Backend API isn't connected yet. Set NEXT_PUBLIC_API_URL on Vercel to your live Railway backend URL."
+      );
+    }
+    throw new Error(`Could not reach backend API (${API_BASE_URL}).`);
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;

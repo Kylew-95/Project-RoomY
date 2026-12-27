@@ -144,34 +144,68 @@ function HingedDoorLeaf({
 }) {
   const isLeftHinge = !opening.flip_swing;
   const openRad = ((opening.door_open_deg ?? 0) * Math.PI) / 180;
-  const swingAngle = isLeftHinge ? -openRad : openRad;
+  // Combine hinge side (Left/Right) with swing direction (Inward/Outward)
+  const dir = (isLeftHinge ? -1 : 1) * (opening.swing_out ? -1 : 1);
+  const swingAngle = dir * openRad;
   const hingeX = isLeftHinge ? centerX - opening.width_m / 2 : centerX + opening.width_m / 2;
   const leafOffsetX = isLeftHinge ? opening.width_m / 2 : -opening.width_m / 2;
   const leafThickness = Math.max(0.035, Math.min(0.055, thickness * 0.45));
   const handleX = isLeftHinge ? opening.width_m - 0.1 : -(opening.width_m - 0.1);
-  const doorHeight = opening.arched ? Math.max(0.4, opening.height_m - opening.width_m / 2) : opening.height_m;
+  const doorW = Math.max(0.1, opening.width_m - 0.02);
   const leafColor = opening.door_color || "#8c6244";
+  const handleY = Math.min(1.0, opening.height_m * 0.48);
+
+  const archedGeo = useMemo(() => {
+    if (!opening.arched) return null;
+    const hw = doorW / 2;
+    const r = Math.min(hw, opening.height_m - 0.05);
+    const straightH = Math.max(0.05, opening.height_m - r);
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw, 0);
+    shape.lineTo(hw, 0);
+    shape.lineTo(hw, straightH);
+    shape.absarc(0, straightH, r, 0, Math.PI, false);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: leafThickness, bevelEnabled: false });
+    geo.translate(0, 0, -leafThickness / 2);
+    return geo;
+  }, [opening.arched, doorW, opening.height_m, leafThickness]);
 
   return (
     <group position={[hingeX, 0, 0]} rotation={[0, swingAngle, 0]}>
-      <mesh
-        position={[leafOffsetX, doorHeight / 2, 0]}
-        castShadow
-        receiveShadow
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onToggleOpen();
-        }}
-      >
-        <boxGeometry args={[Math.max(0.1, opening.width_m - 0.02), doorHeight - 0.01, leafThickness]} />
-        <meshStandardMaterial color={leafColor} roughness={0.62} metalness={0.05} />
-      </mesh>
+      {opening.arched && archedGeo ? (
+        <mesh
+          position={[leafOffsetX, 0, 0]}
+          geometry={archedGeo}
+          castShadow
+          receiveShadow
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onToggleOpen();
+          }}
+        >
+          <meshStandardMaterial color={leafColor} roughness={0.62} metalness={0.05} />
+        </mesh>
+      ) : (
+        <mesh
+          position={[leafOffsetX, opening.height_m / 2, 0]}
+          castShadow
+          receiveShadow
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onToggleOpen();
+          }}
+        >
+          <boxGeometry args={[doorW, Math.max(0.1, opening.height_m - 0.01), leafThickness]} />
+          <meshStandardMaterial color={leafColor} roughness={0.62} metalness={0.05} />
+        </mesh>
+      )}
       {/* Door handle (front & back) */}
-      <mesh position={[handleX, Math.min(1.0, doorHeight * 0.48), leafThickness / 2 + 0.02]}>
+      <mesh position={[handleX, handleY, leafThickness / 2 + 0.02]}>
         <boxGeometry args={[0.11, 0.025, 0.035]} />
         <meshStandardMaterial color="#d4d4d8" roughness={0.25} metalness={0.85} />
       </mesh>
-      <mesh position={[handleX, Math.min(1.0, doorHeight * 0.48), -leafThickness / 2 - 0.02]}>
+      <mesh position={[handleX, handleY, -leafThickness / 2 - 0.02]}>
         <boxGeometry args={[0.11, 0.025, 0.035]} />
         <meshStandardMaterial color="#d4d4d8" roughness={0.25} metalness={0.85} />
       </mesh>

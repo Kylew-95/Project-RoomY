@@ -85,7 +85,7 @@ export default function DashboardPage() {
     { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string }[]
   >([]);
   const [materials, setMaterials] = useState<
-    { id: string; name: string; pattern: string; base_color: string }[]
+    { id: string; name: string; pattern: string; base_color: string; albedo_url?: string | null }[]
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export default function DashboardPage() {
       // Load saved libraries quietly
       const [{ data: assetRows }, { data: matRows }] = await Promise.all([
         supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category").order("created_at", { ascending: false }),
-        supabase.from("flooring_materials").select("id, name, pattern, base_color").order("created_at", { ascending: false }),
+        supabase.from("flooring_materials").select("id, name, pattern, base_color, albedo_url").order("created_at", { ascending: false }),
       ]);
       setAssets(assetRows || []);
       setMaterials(matRows || []);
@@ -192,6 +192,36 @@ export default function DashboardPage() {
       setProjects((prev) => prev.filter((p) => p.id !== projectId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to move project to trash.");
+    }
+  };
+
+  const handleDeleteAsset = async (assetId: string) => {
+    if (!supabase) return;
+    setError(null);
+    try {
+      const { error: delErr } = await supabase.from("furniture_assets").delete().eq("id", assetId);
+      if (delErr) throw delErr;
+      setAssets((prev) => prev.filter((a) => a.id !== assetId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete asset.");
+    }
+  };
+
+  const handleDeleteMaterial = async (mat: { id: string; albedo_url?: string | null }) => {
+    if (!supabase) return;
+    setError(null);
+    try {
+      if (mat.albedo_url && mat.albedo_url.includes("/room-media/")) {
+        const afterBucket = mat.albedo_url.split("/room-media/")[1]?.split("?")[0];
+        if (afterBucket) {
+          await supabase.storage.from("room-media").remove([decodeURIComponent(afterBucket)]);
+        }
+      }
+      const { error: delErr } = await supabase.from("flooring_materials").delete().eq("id", mat.id);
+      if (delErr) throw delErr;
+      setMaterials((prev) => prev.filter((m) => m.id !== mat.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete material.");
     }
   };
 
@@ -450,11 +480,25 @@ export default function DashboardPage() {
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {assets.map((a) => (
-                    <div key={a.id} className="rounded-xl border border-white/10 bg-[#101010] p-4">
-                      <p className="text-sm font-semibold">{a.name}</p>
-                      <p className="mt-1 text-xs text-white/50">
-                        {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
-                      </p>
+                    <div
+                      key={a.id}
+                      className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-[#101010] p-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{a.name}</p>
+                        <p className="mt-1 text-xs text-white/50">
+                          {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteAsset(a.id)}
+                        className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                        title="Delete asset"
+                        aria-label="Delete asset"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -479,15 +523,37 @@ export default function DashboardPage() {
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {materials.map((m) => (
-                    <div key={m.id} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#101010] p-4">
-                      <span
-                        className="h-10 w-10 shrink-0 rounded-md border border-white/15"
-                        style={{ backgroundColor: m.base_color }}
-                      />
-                      <div>
-                        <p className="text-sm font-semibold">{m.name}</p>
-                        <p className="text-xs capitalize text-white/50">{m.pattern}</p>
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        {m.albedo_url ? (
+                          <img
+                            src={m.albedo_url}
+                            alt={m.name}
+                            className="h-10 w-10 shrink-0 rounded-md border border-white/15 object-cover"
+                          />
+                        ) : (
+                          <span
+                            className="h-10 w-10 shrink-0 rounded-md border border-white/15"
+                            style={{ backgroundColor: m.base_color }}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">{m.name}</p>
+                          <p className="text-xs capitalize text-white/50">{m.pattern}</p>
+                        </div>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteMaterial(m)}
+                        className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                        title="Delete material and image"
+                        aria-label="Delete material and image"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     </div>
                   ))}
                 </div>

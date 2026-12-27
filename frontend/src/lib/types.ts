@@ -20,6 +20,7 @@ export interface Opening {
   height_m: number;
   sill_height_m: number;
   flip_swing?: boolean;
+  swing_out?: boolean;
   arched?: boolean;
   has_door?: boolean;
   door_open_deg?: number;
