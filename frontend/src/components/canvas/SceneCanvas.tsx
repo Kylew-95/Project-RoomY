@@ -196,43 +196,54 @@ export function SceneCanvas({
     [flooring, floorings]
   );
 
-  const activeFloorLabel =
+  const activeFloorIdx =
     selectedType === "floor"
-      ? allFloors.find((f) => f.id === selectedId)?.name ?? null
-      : null;
+      ? allFloors.findIndex((f) => f.id === selectedId)
+      : -1;
+  const activeFloorLabel = activeFloorIdx >= 0 ? `Level ${activeFloorIdx + 1}` : null;
 
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
       {allFloors.length > 0 && (
-        <div className="pointer-events-auto absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-[#0d0d0d]/85 px-2 py-1 text-[11px] text-white/90 shadow-lg backdrop-blur">
-          {allFloors.map((fl, idx) => {
-            const isActive = selectedType === "floor" && selectedId === fl.id;
-            return (
-              <button
-                key={fl.id}
-                type="button"
-                onClick={() => {
-                  select(fl.id, "floor");
-                  const orbit = controlsRef.current;
-                  if (orbit?.target) {
-                    orbit.target.set(fl.x ?? 0, (fl.y ?? 0) + 1.5, fl.z ?? 0);
-                    orbit.update?.();
-                  }
-                }}
-                className={`rounded-full px-2.5 py-0.5 text-[10px] font-medium transition ${
-                  isActive
-                    ? "bg-[#7ee85a] text-[#000001]"
-                    : "text-white/75 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                {fl.name || `Level ${idx + 1}`}
-                {(fl.y ?? 0) !== 0 ? ` · ${(fl.y ?? 0).toFixed(1)}m` : ""}
-              </button>
-            );
-          })}
+        <div className="pointer-events-auto absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-xl border border-white/15 bg-[#0d0d0d]/85 p-1.5 text-[11px] text-white/90 shadow-lg backdrop-blur">
+          <span className="px-1.5 pb-0.5 text-center text-[9px] font-semibold uppercase tracking-wider text-white/50">
+            Levels
+          </span>
+          {[...allFloors]
+            .map((fl, idx) => ({ fl, levelNum: idx + 1 }))
+            .reverse()
+            .map(({ fl, levelNum }) => {
+              const isActive = selectedType === "floor" && selectedId === fl.id;
+              return (
+                <button
+                  key={fl.id}
+                  type="button"
+                  onClick={() => {
+                    select(fl.id, "floor");
+                    const orbit = controlsRef.current;
+                    if (orbit?.target) {
+                      orbit.target.set(fl.x ?? 0, (fl.y ?? 0) + 1.5, fl.z ?? 0);
+                      orbit.update?.();
+                    }
+                  }}
+                  className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1 text-[10px] font-medium transition ${
+                    isActive
+                      ? "bg-[#7ee85a] text-[#000001]"
+                      : "text-white/75 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <span>{`Level ${levelNum}`}</span>
+                  {(fl.y ?? 0) !== 0 && (
+                    <span className={`text-[9px] ${isActive ? "text-[#000001]/70" : "text-white/45"}`}>
+                      {(fl.y ?? 0).toFixed(1)}m
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           {orbitMode && (
-            <span className="ml-1 border-l border-white/15 pl-2 text-[10px] text-[#7ee85a]">
-              {activeFloorLabel ? `${activeFloorLabel} · ` : ""}WASD walk · Q/E height
+            <span className="mt-0.5 border-t border-white/15 px-1 pt-1 text-center text-[9px] text-[#7ee85a]">
+              {activeFloorLabel ? `${activeFloorLabel} · ` : ""}WASD · Q/E
             </span>
           )}
         </div>
