@@ -41,13 +41,14 @@ function computeCompletion(scene: SceneState): { pct: number; step: string } {
 export default function StudioPage() {
   const params = useParams<{ projectId: string }>();
   const projectId = params?.projectId;
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const setScene = useSceneStore((s) => s.setScene);
   const markSaved = useSceneStore((s) => s.markSaved);
 
   const [projectName, setProjectName] = useState("Untitled Room");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -58,11 +59,20 @@ export default function StudioPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
-    // Always initialize with a truly empty blank canvas while loading
-    setScene(EMPTY_SCENE_STATE);
+    setLoading(true);
+    setError(null);
 
     if (!projectId || !supabase) {
+      setScene(EMPTY_SCENE_STATE);
+      setLoading(false);
+      return;
+    }
+
+    if (!user) {
+      setScene(EMPTY_SCENE_STATE);
+      setError("Sign in to load and save your room.");
       setLoading(false);
       return;
     }
@@ -81,18 +91,21 @@ export default function StudioPage() {
         if (!active) return;
         setProjectName(project.name || "Untitled Room");
 
-        // Load latest scene version from room_scenes (if any)
-        const { data: sceneRow } = await sb
+        // Load latest scene version from room_scenes (most recently updated)
+        const { data: sceneRow, error: sceneErr } = await sb
           .from("room_scenes")
-          .select("scene_json")
+          .select("scene_json, version, updated_at")
           .eq("project_id", projectId)
-          .eq("is_current", true)
-          .order("version", { ascending: false })
+          .order("updated_at", { ascending: false })
           .limit(1)
           .maybeSingle();
 
-        if (active && sceneRow?.scene_json) {
+        if (sceneErr) {
+          if (active) setError(`Could not load saved scene: ${sceneErr.message}`);
+        } else if (active && sceneRow?.scene_json) {
           setScene(sceneRow.scene_json as SceneState);
+        } else if (active) {
+          setScene(EMPTY_SCENE_STATE);
         }
 
         // Update last_opened_at quietly
@@ -117,7 +130,7 @@ export default function StudioPage() {
     return () => {
       active = false;
     };
-  }, [projectId, setScene]);
+  }, [projectId, user?.id, authLoading, setScene]);
 
   const handleSave = async () => {
     if (!projectId || !supabase || !user) {
@@ -126,6 +139,7 @@ export default function StudioPage() {
     }
     setSaving(true);
     setError(null);
+    setSavedNotice(null);
     try {
       const currentScene = useSceneStore.getState().scene;
       const { pct, step } = computeCompletion(currentScene);
@@ -155,6 +169,8 @@ export default function StudioPage() {
       if (projErr) throw projErr;
 
       markSaved();
+      setSavedNotice("Saved to Supabase ✓");
+      window.setTimeout(() => setSavedNotice(null), 2500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save room to Supabase.");
     } finally {
@@ -173,6 +189,11 @@ export default function StudioPage() {
       {error && (
         <div className="border-b border-amber-400/40 bg-amber-500/15 px-4 py-1.5 text-xs text-amber-200">
           {error}
+        </div>
+      )}
+      {savedNotice && !error && (
+        <div className="border-b border-[#7ee85a]/30 bg-[#7ee85a]/10 px-4 py-1 text-xs text-[#7ee85a]">
+          {savedNotice}
         </div>
       )}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">

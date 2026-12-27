@@ -737,6 +737,30 @@ export function InspectorPanel() {
               </button>
             ))}
           </div>
+          {/* Floor Position (drag with Shift/Alt in 3D, or adjust precisely here) */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Floor Position
+              </span>
+              <span className="text-[9px] text-muted-foreground">Shift/Alt + drag in 3D</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <NumInput
+                label="X (m)"
+                value={scene.flooring.x ?? 0}
+                step={0.1}
+                onChange={(v) => updateFlooring({ x: v })}
+              />
+              <NumInput
+                label="Z (m)"
+                value={scene.flooring.z ?? 0}
+                step={0.1}
+                onChange={(v) => updateFlooring({ z: v })}
+              />
+            </div>
+          </div>
+
           {/* Floor Width [link icon] Floor Length + Thickness */}
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
