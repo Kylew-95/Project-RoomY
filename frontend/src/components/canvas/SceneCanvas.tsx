@@ -64,6 +64,23 @@ function SceneExporterHandle({
   return null;
 }
 
+function NonBlockingContactShadows() {
+  const groupRef = useRef<THREE.Group>(null);
+  useEffect(() => {
+    if (!groupRef.current) return;
+    groupRef.current.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        (obj as THREE.Mesh).raycast = () => {};
+      }
+    });
+  }, []);
+  return (
+    <group ref={groupRef}>
+      <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={20} blur={2} far={4} />
+    </group>
+  );
+}
+
 export function SceneCanvas({
   onRegisterExport,
 }: {
@@ -125,7 +142,7 @@ export function SceneCanvas({
           <FurnitureItemMesh key={item.id} item={item} />
         ))}
 
-        <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={20} blur={2} far={4} />
+        <NonBlockingContactShadows />
         <OrbitControls
           ref={controlsRef}
           makeDefault
