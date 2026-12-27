@@ -98,6 +98,7 @@ export default function DashboardPage() {
   const [creating, setCreating] = useState(false);
   const [tripoTaskId, setTripoTaskId] = useState("");
   const [recovering, setRecovering] = useState(false);
+  const [recoverProgress, setRecoverProgress] = useState<number>(0);
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
 
   const loadProjects = useCallback(async () => {
@@ -205,39 +206,21 @@ export default function DashboardPage() {
     const id = tripoTaskId.trim();
     if (!id || !supabase || !user) return;
     setRecovering(true);
+    setRecoverProgress(15);
     setError(null);
     setAssetStatus(`Fetching Tripo task ${id}...`);
     try {
       const poll = await api.pollTripoTask(id);
       if (poll.status !== "completed" || !poll.model_url) {
+        setRecoverProgress(0);
         setAssetStatus(poll.message || `Task status: ${poll.status}`);
         return;
       }
+      setRecoverProgress(55);
       const name = `Tripo Model (${id.slice(0, 8)})`;
-      let finalModelUrl = poll.model_url;
-      const resolved = resolveAssetUrl(poll.model_url);
-      if (resolved) {
-        try {
-          setAssetStatus("Saving 3D mesh to your library...");
-          const resp = await fetch(resolved);
-          if (resp.ok) {
-            const blob = await resp.blob();
-            const storagePath = `${user.id}/models/${Date.now()}_${id.slice(0, 8)}.glb`;
-            const { error: uploadErr } = await supabase.storage
-              .from("room-models")
-              .upload(storagePath, blob, {
-                contentType: "model/gltf-binary",
-                upsert: false,
-              });
-            if (!uploadErr) {
-              const { data } = supabase.storage.from("room-models").getPublicUrl(storagePath);
-              if (data?.publicUrl) finalModelUrl = data.publicUrl;
-            }
-          }
-        } catch {
-          // Keep backend URL fallback if storage rejects large file size
-        }
-      }
+      const finalModelUrl = poll.model_url;
+      setRecoverProgress(85);
+      setAssetStatus("Saving asset record to your library...");
       const { data: inserted, error: dbErr } = await supabase
         .from("furniture_assets")
         .insert({
@@ -255,9 +238,11 @@ export default function DashboardPage() {
         .single();
       if (dbErr) throw dbErr;
       if (inserted) setAssets((prev) => [inserted, ...prev]);
+      setRecoverProgress(100);
       setTripoTaskId("");
       setAssetStatus(`Recovered "${name}" and saved to your Assets library.`);
     } catch (err) {
+      setRecoverProgress(0);
       setAssetStatus(null);
       setError(err instanceof Error ? err.message : "Could not recover Tripo task.");
     } finally {
@@ -299,6 +284,26 @@ export default function DashboardPage() {
       setAssetStatus("Asset restored to your library.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to restore asset.");
+    }
+  };
+
+  const handlePermanentlyDeleteAsset = async (assetId: string) => {
+    if (!supabase) return;
+    setError(null);
+    try {
+      const target = assets.find((a) => a.id === assetId);
+      if (target?.model_url && target.model_url.includes("/room-models/")) {
+        const afterBucket = target.model_url.split("/room-models/")[1]?.split("?")[0];
+        if (afterBucket) {
+          await supabase.storage.from("room-models").remove([decodeURIComponent(afterBucket)]);
+        }
+      }
+      const { error: delErr } = await supabase.from("furniture_assets").delete().eq("id", assetId);
+      if (delErr) throw delErr;
+      setAssets((prev) => prev.filter((a) => a.id !== assetId));
+      setAssetStatus("Asset permanently deleted from your library.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to permanently delete asset.");
     }
   };
 
@@ -464,6 +469,24 @@ export default function DashboardPage() {
           {error && (
             <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-200">
               {error}
+            </div>
+          )}
+
+          {(recovering || (recoverProgress > 0 && recoverProgress < 100)) && (
+            <div className="space-y-2 rounded-lg border border-[#7ee85a]/30 bg-[#101010] px-4 py-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-white/85">{assetStatus || "Saving 3D mesh to your library..."}</span>
+                <span className="font-mono text-[#7ee85a]">{recoverProgress}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#7ee85a] transition-all duration-300"
+                  style={{ width: `${recoverProgress}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-white/45">
+                Switching Dashboard tabs won&apos;t interrupt this. Stay on /dashboard until it hits 100%.
+              </p>
             </div>
           )}
 
@@ -725,6 +748,15 @@ export default function DashboardPage() {
                                     aria-label="Restore asset"
                                   >
                                     <RotateCcw className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handlePermanentlyDeleteAsset(a.id)}
+                                    className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                                    title="Delete forever from database"
+                                    aria-label="Delete forever"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
                                   </button>
                                 </div>
                               </div>

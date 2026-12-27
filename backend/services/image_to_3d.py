@@ -190,11 +190,17 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
                 "image_url": rendered_img,
                 "message": f"Tripo task succeeded but returned no model_url. output={output}",
             }
-        # Download locally so the short-lived signed URL doesn't expire
-        async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
-            glb_res = await client.get(remote_glb)
-            glb_res.raise_for_status()
-            local_url = await save_uploaded_glb(glb_res.content, f"tripo_{task_id}.glb")
+        # Use a deterministic filename per Tripo task so polling/recovering never creates duplicate files
+        target_name = f"tripo_{task_id}.glb"
+        target_path = MODELS_DIR / target_name
+        if target_path.exists() and target_path.stat().st_size > 0:
+            local_url = f"/static/models/{target_name}"
+        else:
+            async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+                glb_res = await client.get(remote_glb)
+                glb_res.raise_for_status()
+                target_path.write_bytes(glb_res.content)
+                local_url = f"/static/models/{target_name}"
         return {
             "status": "completed",
             "progress": 100,
