@@ -69,7 +69,7 @@ const PLAN_COPY: Record<
   },
   team_plus: {
     name: "RoomY Team Plus",
-    price: "£54/seat + £299/mo",
+    price: "£54/seat + £150/mo",
     cadence: "Monthly",
     typeLabel: "Team Plus Subscription",
     description: "Full libraries, roles, BYOK AI keys (Claude/OpenAI/Gemini) & +100 pooled AI credits",

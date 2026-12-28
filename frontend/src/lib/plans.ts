@@ -13,8 +13,8 @@ export interface PlanDef {
   features: string[];
 }
 
-export const TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP = 299;
-export const TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP = 224;
+export const TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP = 150;
+export const TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP = 112;
 export const TEAM_PLUS_PLATFORM_FEE_LABEL =
   "Includes +100 pooled AI 3D credits/mo, BYOK AI keys (Claude/OpenAI/Gemini), shared team library, roles & priority queue";
 
