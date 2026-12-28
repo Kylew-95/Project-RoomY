@@ -13,6 +13,13 @@ import { FurnitureItemMesh } from "./FurnitureItem";
 import { getDistinctLevels, getSortedFloors, isHiddenByLevel } from "@/lib/levels";
 import { useSceneStore } from "@/store/useSceneStore";
 
+const DEFAULT_ORBIT_TARGET = new THREE.Vector3(0, 1.5, 0);
+const ORBIT_MOUSE_BUTTONS = {
+  LEFT: THREE.MOUSE.ROTATE,
+  MIDDLE: THREE.MOUSE.DOLLY,
+  RIGHT: THREE.MOUSE.PAN,
+};
+
 function CameraController() {
   const viewMode = useSceneStore((s) => s.viewMode);
   const { camera } = useThree();
@@ -410,7 +417,7 @@ export function SceneCanvas({
         <OrbitControls
           ref={controlsRef}
           makeDefault
-          target={[0, 1.5, 0]}
+          target={DEFAULT_ORBIT_TARGET}
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
@@ -421,11 +428,7 @@ export function SceneCanvas({
           maxDistance={80}
           minPolarAngle={0.05}
           maxPolarAngle={Math.PI - 0.05}
-          mouseButtons={{
-            LEFT: THREE.MOUSE.ROTATE,
-            MIDDLE: THREE.MOUSE.DOLLY,
-            RIGHT: THREE.MOUSE.PAN,
-          }}
+          mouseButtons={ORBIT_MOUSE_BUTTONS}
         />
         </Canvas>
       )}
