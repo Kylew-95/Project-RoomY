@@ -7,6 +7,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { resolveAssetUrl } from "@/lib/api";
 import { snapToGrid } from "@/lib/snapping";
 import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
+import { useMappedTexture } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
 
 function useOptionalTexture(url: string | null | undefined) {
@@ -287,8 +288,8 @@ function WallMesh({ wall }: { wall: Wall }) {
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === wall.id;
-  const innerTex = useOptionalTexture(wall.inner_texture_url);
-  const outerTex = useOptionalTexture(wall.outer_texture_url);
+  const innerTex = useMappedTexture(wall.inner_texture_url, wall.inner_texture_transform);
+  const outerTex = useMappedTexture(wall.outer_texture_url, wall.outer_texture_transform);
   const innerColor = isSelected ? "#d97706" : wall.inner_color || wall.color;
   const outerColor = isSelected ? "#d97706" : wall.outer_color || wall.color;
   const edgeColor = isSelected ? "#d97706" : wall.color;
@@ -531,7 +532,7 @@ function WallMesh({ wall }: { wall: Wall }) {
 
   return (
     <group position={[0, wall.y ?? 0, 0]}>
-      {/* Seamless corner post caps at both wall endpoints (polygonOffset prevents clipping/z-fighting) */}
+      {/* Seamless cylindrical corner joint caps at both wall endpoints (eliminates gaps between curved/angled and straight walls) */}
       <mesh
         position={[wall.x1, wall.height_m / 2, wall.z1]}
         castShadow
@@ -540,7 +541,7 @@ function WallMesh({ wall }: { wall: Wall }) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <boxGeometry args={[wall.thickness_m - 0.002, wall.height_m - 0.002, wall.thickness_m - 0.002]} />
+        <cylinderGeometry args={[wall.thickness_m / 2, wall.thickness_m / 2, wall.height_m, 20]} />
         <meshStandardMaterial
           color={edgeColor}
           roughness={0.85}
@@ -557,7 +558,7 @@ function WallMesh({ wall }: { wall: Wall }) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <boxGeometry args={[wall.thickness_m - 0.002, wall.height_m - 0.002, wall.thickness_m - 0.002]} />
+        <cylinderGeometry args={[wall.thickness_m / 2, wall.thickness_m / 2, wall.height_m, 20]} />
         <meshStandardMaterial
           color={edgeColor}
           roughness={0.85}

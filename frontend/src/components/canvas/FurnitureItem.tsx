@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { resolveAssetUrl } from "@/lib/api";
 import { applyDragSnapping, isOutsideRoomBounds } from "@/lib/snapping";
 import type { FurnitureItem as FurnitureItemType } from "@/lib/types";
+import { useMappedTexture } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -137,7 +138,10 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
 
   const isSelected = selectedId === item.id;
-  const stairTex = useOptionalTexture(item.shape === "stairs" ? item.stair_texture_url : null);
+  const stairTex = useMappedTexture(
+    item.shape === "stairs" ? item.stair_texture_url : null,
+    item.stair_texture_transform
+  );
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
+import { TextureTransformControls } from "@/components/ui/TextureTransformControls";
 import { getDistinctLevels } from "@/lib/levels";
 import { api } from "@/lib/api";
 import { snapRotationDeg } from "@/lib/snapping";
@@ -1070,14 +1071,31 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       ))}
                     </div>
                     {selectedFurniture.stair_texture_url && (
-                      <div className="flex justify-end pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() => updateFurniture(selectedFurniture.id, { stair_texture_url: null })}
-                          className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
-                        >
-                          Clear Material
-                        </button>
+                      <div className="space-y-1.5 pt-0.5">
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateFurniture(selectedFurniture.id, {
+                                stair_texture_url: null,
+                                stair_texture_transform: undefined,
+                              })
+                            }
+                            className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                          >
+                            Clear Material
+                          </button>
+                        </div>
+                        <TextureTransformControls
+                          label="Stair Texture Transform"
+                          value={selectedFurniture.stair_texture_transform}
+                          onChange={(next) =>
+                            updateFurniture(selectedFurniture.id, { stair_texture_transform: next })
+                          }
+                          onReset={() =>
+                            updateFurniture(selectedFurniture.id, { stair_texture_transform: undefined })
+                          }
+                        />
                       </div>
                     )}
                   </div>
@@ -2003,12 +2021,37 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         variant="ghost"
                         title={`Remove ${label} texture`}
                         className="h-7 w-7 shrink-0 text-destructive"
-                        onClick={() => updateWall(selectedWall.id, { [texKey]: null })}
+                        onClick={() =>
+                          updateWall(selectedWall.id, {
+                            [texKey]: null,
+                            [side === "inner" ? "inner_texture_transform" : "outer_texture_transform"]: undefined,
+                          })
+                        }
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     )}
                   </div>
+                  {currentTex && (
+                    <TextureTransformControls
+                      label={`${label} Texture Transform`}
+                      value={
+                        side === "inner"
+                          ? selectedWall.inner_texture_transform
+                          : selectedWall.outer_texture_transform
+                      }
+                      onChange={(next) =>
+                        updateWall(selectedWall.id, {
+                          [side === "inner" ? "inner_texture_transform" : "outer_texture_transform"]: next,
+                        })
+                      }
+                      onReset={() =>
+                        updateWall(selectedWall.id, {
+                          [side === "inner" ? "inner_texture_transform" : "outer_texture_transform"]: undefined,
+                        })
+                      }
+                    />
+                  )}
                 </div>
               );
             })}

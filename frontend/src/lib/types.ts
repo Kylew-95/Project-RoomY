@@ -14,6 +14,16 @@ export type FlooringPattern =
   | "brick";
 export type ScaleMode = "design" | "exact";
 
+/** Shared UV transform options applied uniformly across Walls, Stairs, and Dividers. */
+export interface TextureTransform {
+  rotation_deg?: number;
+  scale_x?: number;
+  scale_y?: number;
+  offset_x?: number;
+  offset_y?: number;
+  pattern?: FlooringPattern;
+}
+
 export interface Opening {
   id: string;
   type: OpeningType;
@@ -52,6 +62,8 @@ export interface Wall {
   outer_color?: string;
   inner_texture_url?: string | null;
   outer_texture_url?: string | null;
+  inner_texture_transform?: TextureTransform;
+  outer_texture_transform?: TextureTransform;
   openings: Opening[];
   hidden?: boolean;
   locked?: boolean;
@@ -112,6 +124,7 @@ export interface FurnitureItem {
   stair_inner_rail_style?: "metal" | "solid_metal" | "wood" | "glass" | "brick";
   stair_material?: "default" | "wood" | "glass" | "brick" | "mortar" | "carpet";
   stair_texture_url?: string | null;
+  stair_texture_transform?: TextureTransform;
   stair_landing?: boolean;
   stair_landing_depth_m?: number;
   stair_landing_width_m?: number;
