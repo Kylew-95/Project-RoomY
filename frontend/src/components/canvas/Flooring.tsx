@@ -336,7 +336,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       raycaster.setFromCamera(ndc, camera);
 
       const cur = getCurrentSlab();
-      if (!cur) return;
+      if (!cur || cur.locked) return;
       const curX = cur.x ?? 0;
       const curZ = cur.z ?? 0;
       const curW = cur.width_m ?? 8;
@@ -587,17 +587,32 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
 
   const boxGeo = useMemo<THREE.BufferGeometry>(() => {
     const cutouts = floor.cutouts || [];
-    if (cutouts.length === 0) {
+    const maxR = Math.min(width, depth) / 2;
+    const radius = Math.max(0, Math.min(maxR, floor.corner_radius_m ?? 0));
+    if (cutouts.length === 0 && radius <= 0.001) {
       return new THREE.BoxGeometry(width, thickness, depth);
     }
     const hw = width / 2;
     const hd = depth / 2;
     const shape = new THREE.Shape();
-    shape.moveTo(-hw, -hd);
-    shape.lineTo(hw, -hd);
-    shape.lineTo(hw, hd);
-    shape.lineTo(-hw, hd);
-    shape.closePath();
+    if (radius > 0.001) {
+      const r = Math.min(radius, hw, hd);
+      shape.moveTo(-hw + r, -hd);
+      shape.lineTo(hw - r, -hd);
+      shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+      shape.lineTo(hw, hd - r);
+      shape.quadraticCurveTo(hw, hd, hw - r, hd);
+      shape.lineTo(-hw + r, hd);
+      shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+      shape.lineTo(-hw, -hd + r);
+      shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+    } else {
+      shape.moveTo(-hw, -hd);
+      shape.lineTo(hw, -hd);
+      shape.lineTo(hw, hd);
+      shape.lineTo(-hw, hd);
+      shape.closePath();
+    }
 
     for (const c of cutouts) {
       const chW = Math.max(0.15, Math.min(width - 0.1, c.width_m));
@@ -606,11 +621,15 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       // Shape Y maps to -Z after rotateX(-Math.PI / 2)
       const cy = Math.max(-hd + chD / 2 + 0.05, Math.min(hd - chD / 2 - 0.05, -c.z));
       const hole = new THREE.Path();
-      hole.moveTo(cx - chW / 2, cy - chD / 2);
-      hole.lineTo(cx + chW / 2, cy - chD / 2);
-      hole.lineTo(cx + chW / 2, cy + chD / 2);
-      hole.lineTo(cx - chW / 2, cy + chD / 2);
-      hole.closePath();
+      if (c.shape === "circle") {
+        hole.absellipse(cx, cy, chW / 2, chD / 2, 0, Math.PI * 2, false, 0);
+      } else {
+        hole.moveTo(cx - chW / 2, cy - chD / 2);
+        hole.lineTo(cx + chW / 2, cy - chD / 2);
+        hole.lineTo(cx + chW / 2, cy + chD / 2);
+        hole.lineTo(cx - chW / 2, cy + chD / 2);
+        hole.closePath();
+      }
       shape.holes.push(hole);
     }
 
@@ -627,7 +646,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     }
     uv.needsUpdate = true;
     return geo;
-  }, [width, thickness, depth, floor.cutouts]);
+  }, [width, thickness, depth, floor.cutouts, floor.corner_radius_m]);
   const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
 
   useEffect(() => {

@@ -31,7 +31,7 @@ export interface Opening {
   door_color?: string;
 }
 
-export type WallShape = "straight" | "curve" | "s_curve" | "wave" | "zigzag";
+export type WallShape = "straight" | "curve" | "s_curve" | "wave" | "zigzag" | "polygon";
 
 export interface Wall {
   id: string;
@@ -45,12 +45,15 @@ export interface Wall {
   thickness_m: number;
   shape?: WallShape;
   curve_m?: number;
+  polygon_sides?: number;
+  wave_frequency?: number;
   color: string;
   inner_color?: string;
   outer_color?: string;
   inner_texture_url?: string | null;
   outer_texture_url?: string | null;
   openings: Opening[];
+  locked?: boolean;
 }
 
 export interface Divider {
@@ -65,6 +68,7 @@ export interface Divider {
   color: string;
   opacity: number;
   label: string;
+  locked?: boolean;
 }
 
 export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block" | "stairs" | "column";
@@ -101,6 +105,7 @@ export interface FloorCutout {
   z: number;
   width_m: number;
   depth_m: number;
+  shape?: "rect" | "circle";
 }
 
 export interface FlooringConfig {
@@ -126,7 +131,9 @@ export interface FlooringConfig {
   width_m?: number;
   depth_m?: number;
   thickness_m?: number;
+  corner_radius_m?: number;
   hidden?: boolean;
+  locked?: boolean;
   cutouts?: FloorCutout[];
 }
 

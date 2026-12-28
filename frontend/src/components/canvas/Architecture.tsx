@@ -317,7 +317,7 @@ function WallMesh({ wall }: { wall: Wall }) {
   }, [wall]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (useSceneStore.getState().orbitMode) return;
+    if (useSceneStore.getState().orbitMode || wall.locked) return;
     // Left-click drags MUST orbit the camera — never select/grab on pointerdown!
     // Selection happens in onClick (only when e.delta <= 4).
     if (e.button !== 2) return;
@@ -434,6 +434,7 @@ function WallMesh({ wall }: { wall: Wall }) {
   };
 
   const startEndpointDrag = (end: "start" | "end") => (e: ThreeEvent<PointerEvent>) => {
+    if (wall.locked) return;
     e.stopPropagation();
     select(wall.id, "wall");
     commitHistory();
@@ -463,23 +464,30 @@ function WallMesh({ wall }: { wall: Wall }) {
 
   const shapedWallGeo = useMemo<THREE.BufferGeometry | null>(() => {
     if (!isShapedWall) return null;
-    const segments = wallShape === "zigzag" ? 8 : 32;
+    const freq = Math.max(1, Math.min(12, Math.round(wall.wave_frequency ?? (wallShape === "wave" ? 2 : wallShape === "zigzag" ? 4 : 1))));
+    const polySides = Math.max(3, Math.min(12, Math.round(wall.polygon_sides ?? 6)));
+    const segments =
+      wallShape === "polygon"
+        ? polySides
+        : wallShape === "zigzag"
+          ? freq * 2
+          : Math.max(32, freq * 16);
     const pts: [number, number][] = [];
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const lx = (t - 0.5) * length;
       let lz = 0;
-      if (wallShape === "curve") {
-        // Smooth quadratic arc peaking at t = 0.5
+      if (wallShape === "curve" || wallShape === "polygon") {
+        // Smooth quadratic arc (32 segs) or crisp faceted polygon arc (polySides segs)
         lz = 4 * curveAmp * t * (1 - t);
       } else if (wallShape === "s_curve") {
-        // Smooth S-shape wave (1 full cycle)
-        lz = curveAmp * Math.sin(t * Math.PI * 2);
+        // S-shape wave (configurable cycle count)
+        lz = curveAmp * Math.sin(t * Math.PI * 2 * freq);
       } else if (wallShape === "wave") {
-        // Double wave ripple (2 full cycles)
-        lz = curveAmp * Math.sin(t * Math.PI * 4);
+        // Ripple wave (configurable cycle count)
+        lz = curveAmp * Math.sin(t * Math.PI * 2 * freq);
       } else if (wallShape === "zigzag") {
-        // Sharp pleated geometric zigzag
+        // Sharp pleated geometric zigzag (configurable peak count)
         lz = (i % 2 === 0 ? 1 : -1) * curveAmp * (i === 0 || i === segments ? 0 : 1);
       }
       pts.push([lx, lz]);
@@ -513,7 +521,7 @@ function WallMesh({ wall }: { wall: Wall }) {
     const geo = new THREE.ExtrudeGeometry(shape, { depth: wall.height_m, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     return geo;
-  }, [isShapedWall, wallShape, curveAmp, length, wall.thickness_m, wall.height_m]);
+  }, [isShapedWall, wallShape, curveAmp, length, wall.thickness_m, wall.height_m, wall.polygon_sides, wall.wave_frequency]);
 
   useEffect(() => {
     return () => {
@@ -954,7 +962,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const dividerPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY), [baseY]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
-    if (useSceneStore.getState().orbitMode) return;
+    if (useSceneStore.getState().orbitMode || divider.locked) return;
     // Left-click drags MUST orbit the camera — never select/grab on pointerdown!
     if (e.button !== 2) return;
     e.stopPropagation();
@@ -1010,7 +1018,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
   };
 
   const startCornerResize = (sx: number, sz: number, resizeDepth: boolean) => (e: ThreeEvent<PointerEvent>) => {
-    if (useSceneStore.getState().orbitMode) return;
+    if (useSceneStore.getState().orbitMode || divider.locked) return;
     if (e.button !== 0 && e.button !== 2) return;
     e.stopPropagation();
     select(divider.id, "divider");
@@ -1088,7 +1096,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
   };
 
   const startHeightResize = (e: ThreeEvent<PointerEvent>) => {
-    if (useSceneStore.getState().orbitMode) return;
+    if (useSceneStore.getState().orbitMode || divider.locked) return;
     if (e.button !== 0 && e.button !== 2) return;
     e.stopPropagation();
     select(divider.id, "divider");

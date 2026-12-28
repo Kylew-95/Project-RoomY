@@ -211,7 +211,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               const nextY = levels.length === 0 ? 0 : Number((maxElev + 2.7).toFixed(2));
               const newSlab = {
                 id: `floor-lvl-${Date.now()}`,
-                name: `Level ${lvlNum}`,
+                name: `Floor ${allFloors.length + 1}`,
                 pattern: (baseFloor?.pattern || "herringbone") as FlooringPattern,
                 rotation_deg: 0,
                 plank_width_m: baseFloor?.plank_width_m ?? 0.16,
@@ -602,14 +602,34 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       style={{ backgroundColor: fl.base_color || "#b8956a" }}
                     />
                     <span className={`truncate ${fl.hidden ? "line-through opacity-50" : ""}`}>
-                      {fl.name || `Floor ${idx + 1}`}
+                      {!fl.name || /^level\s+\d+$/i.test(fl.name.trim()) ? `Floor ${idx + 1}` : fl.name}
                     </span>
+                    {(() => {
+                      const lvl = getDistinctLevels([...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0))).find((l) =>
+                        l.floors.some((m) => m.id === fl.id)
+                      );
+                      return lvl ? (
+                        <span className="shrink-0 rounded bg-[#7ee85a]/15 px-1 text-[9px] font-medium text-[#7ee85a]">
+                          {`L${lvl.levelNum}`}
+                        </span>
+                      ) : null;
+                    })()}
                     {(fl.y ?? 0) !== 0 && (
                       <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] text-muted-foreground">
                         {(fl.y ?? 0).toFixed(1)}m
                       </span>
                     )}
                   </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={fl.locked ? "Unlock floor" : "Lock floor"}
+                    className={`h-6 w-6 shrink-0 ${fl.locked ? "text-amber-400" : "text-muted-foreground"}`}
+                    onClick={() => updateFloorById(fl.id, { locked: !fl.locked })}
+                  >
+                    {fl.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                  </Button>
                   <Button
                     type="button"
                     size="icon"
@@ -943,49 +963,53 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     </label>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-1 pt-0.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-1 text-[10px] text-[#7ee85a] border-[#7ee85a]/40 hover:bg-[#7ee85a]/10"
-                    onClick={() => {
-                      const above = allFloors
-                        .filter((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)
-                        .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
-                      if (!above) return;
-                      updateFurniture(selectedFurniture.id, {
-                        height_m: Number(((above.y ?? 0) - selectedFurniture.y).toFixed(3)),
-                      });
-                    }}
-                    disabled={!allFloors.some((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)}
-                  >
-                    Match Floor Height
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-1 text-[10px]"
-                    onClick={() => {
-                      const sameLevelWall = scene.walls.find(
-                        (w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8
-                      );
-                      if (!sameLevelWall) return;
-                      updateFurniture(selectedFurniture.id, {
-                        height_m: Number(sameLevelWall.height_m.toFixed(3)),
-                      });
-                    }}
-                    disabled={
-                      !scene.walls.some((w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8)
-                    }
-                  >
-                    Match Wall Height
-                  </Button>
-                </div>
               </div>
             );
           })()}
+
+          {/* Match Height Options — collapsed by default, available for ALL assets (columns, stairs, etc.) */}
+          <CollapsibleSection title="Height Options" defaultOpen={false}>
+            <div className="grid grid-cols-2 gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-1 text-[10px] text-[#7ee85a] border-[#7ee85a]/40 hover:bg-[#7ee85a]/10"
+                onClick={() => {
+                  const above = allFloors
+                    .filter((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)
+                    .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
+                  if (!above) return;
+                  updateFurniture(selectedFurniture.id, {
+                    height_m: Number(((above.y ?? 0) - selectedFurniture.y).toFixed(3)),
+                  });
+                }}
+                disabled={!allFloors.some((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)}
+              >
+                Match Floor Height
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-1 text-[10px]"
+                onClick={() => {
+                  const sameLevelWall = scene.walls.find(
+                    (w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8
+                  );
+                  if (!sameLevelWall) return;
+                  updateFurniture(selectedFurniture.id, {
+                    height_m: Number(sameLevelWall.height_m.toFixed(3)),
+                  });
+                }}
+                disabled={
+                  !scene.walls.some((w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8)
+                }
+              >
+                Match Wall Height
+              </Button>
+            </div>
+          </CollapsibleSection>
 
           <div className="space-y-1">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Quick Scale</span>
@@ -1092,6 +1116,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 size="icon"
                 variant="ghost"
                 className="h-7 w-7"
+                title={selectedWall.locked ? "Unlock wall" : "Lock wall"}
+                onClick={() => updateWall(selectedWall.id, { locked: !selectedWall.locked })}
+              >
+                {selectedWall.locked ? (
+                  <Lock className="h-3.5 w-3.5 text-amber-400" />
+                ) : (
+                  <Unlock className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
                 title="Duplicate wall"
                 onClick={() =>
                   addWall({
@@ -1130,7 +1167,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
           <div className="space-y-1.5">
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Wall Shape</span>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-3 gap-1">
               {(
                 [
                   { id: "straight", label: "Flat" },
@@ -1138,6 +1175,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   { id: "s_curve", label: "S-Curve" },
                   { id: "wave", label: "Wave" },
                   { id: "zigzag", label: "Zigzag" },
+                  { id: "polygon", label: "Polygon" },
                 ] as const
               ).map((sh) => {
                 const active = (selectedWall.shape || "straight") === sh.id;
@@ -1154,9 +1192,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             : selectedWall.curve_m && Math.abs(selectedWall.curve_m) >= 0.05
                               ? selectedWall.curve_m
                               : 1.0,
+                        ...(sh.id === "polygon" ? { polygon_sides: selectedWall.polygon_sides ?? 6 } : {}),
+                        ...(sh.id === "wave" || sh.id === "s_curve" || sh.id === "zigzag"
+                          ? {
+                              wave_frequency:
+                                selectedWall.wave_frequency ?? (sh.id === "wave" ? 2 : sh.id === "zigzag" ? 4 : 1),
+                            }
+                          : {}),
                       })
                     }
-                    className={`flex h-7 items-center justify-center rounded border px-0.5 text-[9px] font-medium transition ${
+                    className={`flex h-7 items-center justify-center rounded border px-1 text-[10px] font-medium transition ${
                       active
                         ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
                         : "border-white/10 text-muted-foreground hover:bg-secondary"
@@ -1168,30 +1213,99 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               })}
             </div>
             {(selectedWall.shape || "straight") !== "straight" && (
-              <label className="block space-y-1">
-                <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-                  <span>Curvature / Depth</span>
-                  <div className="flex items-center gap-1.5">
-                    <span>{(selectedWall.curve_m ?? 1.0).toFixed(2)} m</span>
-                    <button
-                      type="button"
-                      onClick={() => updateWall(selectedWall.id, { shape: "straight", curve_m: 0 })}
-                      className="text-[9px] text-[#7ee85a] hover:underline"
-                    >
-                      Reset
-                    </button>
+              <div className="space-y-2">
+                <label className="block space-y-1">
+                  <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
+                    <span>Curvature / Depth</span>
+                    <div className="flex items-center gap-1.5">
+                      <span>{(selectedWall.curve_m ?? 1.0).toFixed(2)} m</span>
+                      <button
+                        type="button"
+                        onClick={() => updateWall(selectedWall.id, { shape: "straight", curve_m: 0 })}
+                        className="text-[9px] text-[#7ee85a] hover:underline"
+                      >
+                        Reset
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <input
-                  type="range"
-                  min={-3}
-                  max={3}
-                  step={0.05}
-                  value={selectedWall.curve_m ?? 1.0}
-                  onChange={(e) => updateWall(selectedWall.id, { curve_m: Number(e.target.value) })}
-                  className="w-full accent-[#7ee85a]"
-                />
-              </label>
+                  <input
+                    type="range"
+                    min={-3}
+                    max={3}
+                    step={0.05}
+                    value={selectedWall.curve_m ?? 1.0}
+                    onChange={(e) => updateWall(selectedWall.id, { curve_m: Number(e.target.value) })}
+                    className="w-full accent-[#7ee85a]"
+                  />
+                </label>
+
+                {selectedWall.shape === "polygon" && (() => {
+                  const sides = Math.max(3, Math.min(12, Math.round(selectedWall.polygon_sides ?? 6)));
+                  const names: Record<number, string> = {
+                    3: "Triangle",
+                    4: "Quad",
+                    5: "Pentagon",
+                    6: "Hexagon",
+                    7: "Heptagon",
+                    8: "Octagon",
+                    9: "Nonagon",
+                    10: "Decagon",
+                    11: "Hendecagon",
+                    12: "Dodecagon",
+                  };
+                  return (
+                    <label className="block space-y-1">
+                      <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
+                        <span>Polygon Sides</span>
+                        <span>{`${names[sides] || "Polygon"} (${sides})`}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={3}
+                        max={12}
+                        step={1}
+                        value={sides}
+                        onChange={(e) => updateWall(selectedWall.id, { polygon_sides: Number(e.target.value) })}
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
+                  );
+                })()}
+
+                {(selectedWall.shape === "wave" ||
+                  selectedWall.shape === "s_curve" ||
+                  selectedWall.shape === "zigzag") && (
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
+                      <span>{selectedWall.shape === "zigzag" ? "Number of Peaks" : "Number of Waves"}</span>
+                      <span>
+                        {Math.max(
+                          1,
+                          Math.min(
+                            12,
+                            Math.round(
+                              selectedWall.wave_frequency ??
+                                (selectedWall.shape === "wave" ? 2 : selectedWall.shape === "zigzag" ? 4 : 1)
+                            )
+                          )
+                        )}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={12}
+                      step={1}
+                      value={
+                        selectedWall.wave_frequency ??
+                        (selectedWall.shape === "wave" ? 2 : selectedWall.shape === "zigzag" ? 4 : 1)
+                      }
+                      onChange={(e) => updateWall(selectedWall.id, { wave_frequency: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                  </label>
+                )}
+              </div>
             )}
           </div>
 
@@ -1679,14 +1793,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         <div className="space-y-3.5 border-t pt-3">
           <div className="flex items-center justify-between">
             <span className="font-semibold">{selectedDivider.label}</span>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 text-destructive"
-              onClick={() => removeDivider(selectedDivider.id)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                title={selectedDivider.locked ? "Unlock divider" : "Lock divider"}
+                onClick={() => updateDivider(selectedDivider.id, { locked: !selectedDivider.locked })}
+              >
+                {selectedDivider.locked ? (
+                  <Lock className="h-3.5 w-3.5 text-amber-400" />
+                ) : (
+                  <Unlock className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 text-destructive"
+                title="Delete divider"
+                onClick={() => removeDivider(selectedDivider.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <NumInput
@@ -1820,18 +1950,37 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         <CollapsibleSection
           key={selectedFloor.id}
           persist={false}
-          title={`Floor · ${selectedFloor.name || "Floor"}`}
+          title={`Floor · ${
+            !selectedFloor.name || /^level\s+\d+$/i.test(selectedFloor.name.trim())
+              ? `Floor ${Math.max(1, allFloors.findIndex((f) => f.id === selectedFloor.id) + 1)}`
+              : selectedFloor.name
+          }`}
           defaultOpen
           headerAction={
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 text-destructive"
-              title="Delete this floor"
-              onClick={() => removeFloorById(activeFloor.id)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7"
+                title={activeFloor.locked ? "Unlock floor" : "Lock floor"}
+                onClick={() => updateActiveFloor({ locked: !activeFloor.locked })}
+              >
+                {activeFloor.locked ? (
+                  <Lock className="h-3.5 w-3.5 text-amber-400" />
+                ) : (
+                  <Unlock className="h-3.5 w-3.5" />
+                )}
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 text-destructive"
+                title="Delete this floor"
+                onClick={() => removeFloorById(activeFloor.id)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           }
         >
           <label className="block space-y-1">
@@ -1859,6 +2008,40 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </button>
             ))}
           </div>
+          {/* Corner Curve / Radius */}
+          {(() => {
+            const maxR = Number((Math.min(activeFloor.width_m ?? 8, activeFloor.depth_m ?? 8) / 2).toFixed(2));
+            const curR = Math.min(maxR, Math.max(0, activeFloor.corner_radius_m ?? 0));
+            return (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span className="uppercase tracking-wider">Corner Curve</span>
+                  <div className="flex items-center gap-1.5">
+                    <span>{curR.toFixed(2)} m</span>
+                    {curR > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => updateActiveFloor({ corner_radius_m: 0 })}
+                        className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={maxR}
+                  step={0.05}
+                  value={curR}
+                  onChange={(e) => updateActiveFloor({ corner_radius_m: Number(e.target.value) })}
+                  className="w-full accent-[#7ee85a]"
+                />
+              </div>
+            );
+          })()}
+
           {/* Floor Position */}
           <div className="space-y-1">
             <div className="flex items-center justify-between">
@@ -2016,8 +2199,33 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             </div>
             {(activeFloor.cutouts || []).map((cut, idx) => (
               <div key={cut.id} className="space-y-1.5 rounded border border-white/10 bg-background/50 p-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-medium text-foreground/80">Gap {idx + 1}</span>
+                  <div className="ml-auto flex items-center gap-1">
+                    {(["rect", "circle"] as const).map((sh) => {
+                      const activeShape = (cut.shape || "rect") === sh;
+                      return (
+                        <button
+                          key={sh}
+                          type="button"
+                          onClick={() =>
+                            updateActiveFloor({
+                              cutouts: (activeFloor.cutouts || []).map((c) =>
+                                c.id === cut.id ? { ...c, shape: sh } : c
+                              ),
+                            })
+                          }
+                          className={`rounded border px-1.5 py-0.5 text-[9px] font-medium transition ${
+                            activeShape
+                              ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                              : "border-white/10 text-muted-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          {sh === "rect" ? "Square" : "Circle"}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <Button
                     type="button"
                     size="icon"
