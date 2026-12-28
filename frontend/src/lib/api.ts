@@ -202,6 +202,7 @@ export const api = {
         source_url: string;
         name: string;
         image_url: string | null;
+        image_candidates?: string[];
         price: number | null;
         currency: string | null;
         width_m: number | null;
@@ -293,6 +294,31 @@ export const api = {
     return apiFetch<JobStatus>("/api/reconstruct-video", { method: "POST", body: form });
   },
   getJob: (jobId: string) => apiFetch<JobStatus>(`/api/jobs/${jobId}`),
+
+  /** Edit or restyle an image using Replicate (black-forest-labs/flux-kontext-pro). */
+  editImage: (params: {
+    prompt: string;
+    file?: File;
+    image_url?: string;
+    aspect_ratio?: string;
+    output_format?: "png" | "jpg";
+    safety_tolerance?: number;
+  }) => {
+    const form = new FormData();
+    form.append("prompt", params.prompt);
+    if (params.file) form.append("file", params.file);
+    if (params.image_url) form.append("image_url", params.image_url);
+    form.append("aspect_ratio", params.aspect_ratio || "match_input_image");
+    form.append("output_format", params.output_format || "png");
+    form.append("safety_tolerance", String(params.safety_tolerance ?? 2));
+    return apiFetch<{
+      status: "completed" | "unavailable";
+      provider?: string;
+      model?: string;
+      image_url: string | null;
+      message: string;
+    }>("/api/edit-image", { method: "POST", body: form });
+  },
 };
 
 export async function pollJobUntilDone(
