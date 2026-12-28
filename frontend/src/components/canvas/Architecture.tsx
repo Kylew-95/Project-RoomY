@@ -1469,6 +1469,8 @@ function DividerMesh({ divider }: { divider: Divider }) {
                     const fixedEnd = endDeg;
                     const fixedRx = rx;
                     const fixedRz = rz;
+                    let curDraggedDeg = whichEnd === "start" ? fixedStart : fixedEnd;
+                    let prevRawDeg: number | null = null;
                     const onMove = (ev: PointerEvent) => {
                       const rect = gl.domElement.getBoundingClientRect();
                       ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
@@ -1479,19 +1481,32 @@ function DividerMesh({ divider }: { divider: Divider }) {
                       const freeRoam = ev.ctrlKey || ev.metaKey;
                       const dist = freeRoam ? Math.max(0.2, Math.min(8, Math.hypot(dx, dz))) : fixedRx;
                       const worldAng = Math.atan2(-dz, dx);
-                      const localDeg = ((worldAng - rotY) * 180) / Math.PI;
-                      // Move ONLY the dragged endpoint; keep the opposite end fixed
-                      // Without Ctrl: follow the exact boundary circle/ellipse (locked radius)
-                      // With Ctrl: free roam (adjust both radius and angle)
-                      const nextStart = whichEnd === "start" ? Math.round(localDeg) : fixedStart;
-                      const nextEnd = whichEnd === "end" ? Math.round(localDeg) : fixedEnd;
-                      const span = Math.max(5, Math.min(360, Math.abs(nextEnd - nextStart)));
+                      const rawDeg = ((worldAng - rotY) * 180) / Math.PI;
+                      // Unwrap across the ±180° seam so the arc NEVER flips or erases itself
+                      if (prevRawDeg === null) {
+                        prevRawDeg = rawDeg;
+                      } else {
+                        let d = rawDeg - prevRawDeg;
+                        while (d > 180) d -= 360;
+                        while (d < -180) d += 360;
+                        curDraggedDeg += d;
+                        prevRawDeg = rawDeg;
+                      }
+                      // Clamp so span always stays cleanly in [10°, 359°] without inverting
+                      let nextStart = fixedStart;
+                      let nextEnd = fixedEnd;
+                      if (whichEnd === "start") {
+                        nextStart = Math.max(fixedEnd - 359, Math.min(fixedEnd - 10, curDraggedDeg));
+                      } else {
+                        nextEnd = Math.min(fixedStart + 359, Math.max(fixedStart + 10, curDraggedDeg));
+                      }
+                      const span = Math.max(10, Math.min(359, Math.abs(nextEnd - nextStart)));
                       updateDivider(divider.id, {
                         curve_radius_m: Number(dist.toFixed(2)),
                         curve_radius_z_m: freeRoam ? Number(dist.toFixed(2)) : fixedRz,
-                        curve_start_deg: nextStart,
-                        curve_end_deg: nextEnd,
-                        curve_deg: span,
+                        curve_start_deg: Math.round(nextStart),
+                        curve_end_deg: Math.round(nextEnd),
+                        curve_deg: Math.round(span),
                       });
                     };
                     const onUp = () => {
