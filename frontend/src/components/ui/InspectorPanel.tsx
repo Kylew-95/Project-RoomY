@@ -3612,6 +3612,77 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               />
             </label>
           </div>
+          {/* Independent Bottom (Ceiling) surface — matches Wall Inside/Outside workflow */}
+          <div className="space-y-1.5 rounded-md border border-white/10 bg-background/50 p-2">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
+                Bottom (Ceiling)
+              </span>
+              <input
+                type="color"
+                value={activeFloor.bottom_color || "#f5f5f4"}
+                onChange={(e) => updateActiveFloor({ bottom_color: e.target.value })}
+                className="h-5 w-8 cursor-pointer rounded border"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <label className="flex h-7 flex-1 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 px-2 text-[10px] text-white/80 hover:bg-secondary">
+                {activeFloor.bottom_texture_url ? "Change Ceiling Texture" : "Upload Ceiling Texture"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const localUrl = URL.createObjectURL(f);
+                    updateActiveFloor({ bottom_texture_url: localUrl });
+                    if (!supabase || !user) return;
+                    try {
+                      const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+                      const storagePath = `${user.id}/floors/ceiling_${Date.now()}_${safeName}`;
+                      const { error: upErr } = await supabase.storage
+                        .from("room-media")
+                        .upload(storagePath, f, { upsert: true, contentType: f.type });
+                      if (upErr) throw upErr;
+                      const { data: signed, error: signErr } = await supabase.storage
+                        .from("room-media")
+                        .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
+                      if (signErr || !signed?.signedUrl) throw signErr || new Error("Signed URL failed");
+                      updateActiveFloor({ bottom_texture_url: signed.signedUrl });
+                    } catch (err) {
+                      setTexStatus(err instanceof Error ? `Upload failed: ${err.message}` : "Ceiling texture upload failed.");
+                    }
+                  }}
+                />
+              </label>
+              {activeFloor.bottom_texture_url && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  title="Remove ceiling texture"
+                  className="h-7 w-7 shrink-0 text-destructive"
+                  onClick={() =>
+                    updateActiveFloor({
+                      bottom_texture_url: null,
+                      bottom_texture_transform: undefined,
+                    })
+                  }
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
+            {activeFloor.bottom_texture_url && (
+              <TextureTransformControls
+                label="Ceiling Texture Transform"
+                value={activeFloor.bottom_texture_transform}
+                onChange={(next) => updateActiveFloor({ bottom_texture_transform: next })}
+                onReset={() => updateActiveFloor({ bottom_texture_transform: undefined })}
+              />
+            )}
+          </div>
         </CollapsibleSection>
       )}
     </aside>

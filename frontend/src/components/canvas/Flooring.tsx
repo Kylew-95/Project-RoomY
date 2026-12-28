@@ -6,6 +6,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { resolveAssetUrl } from "@/lib/api";
 import { snapToGrid } from "@/lib/snapping";
 import type { FlooringConfig, FlooringPattern } from "@/lib/types";
+import { useMappedTexture, getVariationNoiseMap } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -263,6 +264,10 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const { albedo, normal, roughness } = usePbrTextures(floor);
+  const bottomTex = useMappedTexture(floor.bottom_texture_url, floor.bottom_texture_transform);
+  const noiseMap = useMemo(() => getVariationNoiseMap(), []);
+  const bottomVar = floor.bottom_texture_transform?.variation ?? 0;
+  const hasCustomBottom = Boolean(floor.bottom_color || floor.bottom_texture_url);
 
   const isSelected = selectedType === "floor" && selectedId === floor.id;
 
@@ -585,7 +590,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     [centerX - width / 2, centerZ + depth / 2],
   ];
 
-  const boxGeo = useMemo<THREE.BufferGeometry>(() => {
+  const { boxGeo, bottomCapGeo } = useMemo<{ boxGeo: THREE.BufferGeometry; bottomCapGeo: THREE.BufferGeometry }>(() => {
     const cutouts = floor.cutouts || [];
     const maxR = Math.min(width, depth) / 2;
     const baseR = Math.max(0, Math.min(maxR, floor.corner_radius_m ?? 0));
@@ -598,7 +603,10 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       Math.abs(eN) > 0.005 || Math.abs(eE) > 0.005 || Math.abs(eS) > 0.005 || Math.abs(eW) > 0.005;
 
     if (cutouts.length === 0 && !hasCornerCurve && !hasEdgeCurve) {
-      return new THREE.BoxGeometry(width, thickness, depth);
+      return {
+        boxGeo: new THREE.BoxGeometry(width, thickness, depth),
+        bottomCapGeo: new THREE.PlaneGeometry(width, depth).rotateX(Math.PI / 2),
+      };
     }
     const hw = width / 2;
     const hd = depth / 2;
@@ -668,16 +676,29 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       uv.setXY(i, (px + hw) / width, (pz + hd) / depth);
     }
     uv.needsUpdate = true;
-    return geo;
+
+    const capGeo = new THREE.ShapeGeometry(shape);
+    capGeo.rotateX(-Math.PI / 2);
+    const cPos = capGeo.attributes.position;
+    const cUv = capGeo.attributes.uv;
+    for (let i = 0; i < cPos.count; i++) {
+      const px = cPos.getX(i);
+      const pz = cPos.getZ(i);
+      cUv.setXY(i, (px + hw) / width, (pz + hd) / depth);
+    }
+    cUv.needsUpdate = true;
+
+    return { boxGeo: geo, bottomCapGeo: capGeo };
   }, [width, thickness, depth, floor.cutouts, floor.corner_radius_m, floor.corner_radii_m, floor.edge_curves_m]);
   const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
 
   useEffect(() => {
     return () => {
       boxGeo.dispose();
+      bottomCapGeo.dispose();
       edgesGeo.dispose();
     };
-  }, [boxGeo, edgesGeo]);
+  }, [boxGeo, bottomCapGeo, edgesGeo]);
 
   return (
     <group>
@@ -709,6 +730,25 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           polygonOffsetUnits={-2}
         />
       </mesh>
+      {hasCustomBottom && (
+        <mesh
+          geometry={bottomCapGeo}
+          position={[centerX, elevY - thickness - 0.002, centerZ]}
+          receiveShadow
+          raycast={() => {}}
+        >
+          <meshStandardMaterial
+            key={`bottom-${bottomTex?.uuid || "no-tex"}`}
+            color={bottomTex ? "#ffffff" : floor.bottom_color || "#f5f5f4"}
+            map={bottomTex || undefined}
+            bumpMap={bottomVar > 0 && noiseMap ? noiseMap : undefined}
+            bumpScale={0.015 * bottomVar}
+            roughness={0.85}
+            metalness={0.02}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
       {isSelected && (
         <>
           <lineSegments
