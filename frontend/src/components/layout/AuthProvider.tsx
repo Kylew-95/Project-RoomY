@@ -184,14 +184,76 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
       );
     }
-    const safeNext = nextPath && nextPath.startsWith("/") ? nextPath : "/dashboard";
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-    const { error } = await supabase.auth.signInWithOAuth({
+    const safeNext =
+      nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
+        ? nextPath
+        : "/dashboard";
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}&popup=1`;
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options: { redirectTo, skipBrowserRedirect: true },
     });
     if (error) throw new Error(error.message);
-  }, []);
+    if (!data?.url) throw new Error("Could not start Google sign-in.");
+
+    // Open Google Sign-In in a centered popup window (keeps main tab out of Google history)
+    const width = 500;
+    const height = 620;
+    const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+    const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+    const popup = window.open(
+      data.url,
+      "roomy-google-oauth",
+      `popup=yes,width=${width},height=${height},left=${Math.round(left)},top=${Math.round(top)}`
+    );
+
+    // Fallback to standard redirect if browser blocked the popup
+    if (!popup) {
+      const fallbackRedirect = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+      const fallback = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: fallbackRedirect },
+      });
+      if (fallback.error) throw new Error(fallback.error.message);
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const cleanup = () => {
+        window.removeEventListener("message", onMessage);
+        window.clearInterval(pollTimer);
+      };
+      const onMessage = async (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        const payload = event.data as { type?: string; next?: string; error?: string } | null;
+        if (!payload || (payload.type !== "ROOMY_OAUTH_DONE" && payload.type !== "ROOMY_OAUTH_ERROR")) {
+          return;
+        }
+        settled = true;
+        cleanup();
+        if (payload.type === "ROOMY_OAUTH_ERROR") {
+          reject(new Error(payload.error || "Google sign-in failed."));
+          return;
+        }
+        await refreshUser();
+        const dest =
+          payload.next && payload.next.startsWith("/") && !payload.next.startsWith("//")
+            ? payload.next
+            : safeNext;
+        window.location.replace(dest);
+        resolve();
+      };
+      window.addEventListener("message", onMessage);
+      const pollTimer = window.setInterval(() => {
+        if (popup.closed && !settled) {
+          settled = true;
+          cleanup();
+          resolve();
+        }
+      }, 300);
+    });
+  }, [refreshUser]);
 
   const signup = useCallback(
     async (email: string, fullName: string, password: string) => {
