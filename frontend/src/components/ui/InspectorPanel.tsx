@@ -2538,7 +2538,13 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               max={360}
               step={1}
               value={selectedDivider.curve_deg ?? 0}
-              onChange={(e) => updateDivider(selectedDivider.id, { curve_deg: Number(e.target.value) })}
+              onChange={(e) =>
+                updateDivider(selectedDivider.id, {
+                  curve_deg: Number(e.target.value),
+                  curve_start_deg: undefined,
+                  curve_end_deg: undefined,
+                })
+              }
               className="w-full accent-[#7ee85a]"
             />
             <div className="grid grid-cols-4 gap-1">
@@ -2551,7 +2557,13 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 <button
                   key={opt.deg}
                   type="button"
-                  onClick={() => updateDivider(selectedDivider.id, { curve_deg: opt.deg })}
+                  onClick={() =>
+                    updateDivider(selectedDivider.id, {
+                      curve_deg: opt.deg,
+                      curve_start_deg: undefined,
+                      curve_end_deg: undefined,
+                    })
+                  }
                   className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
                     Math.round(selectedDivider.curve_deg ?? 0) === opt.deg
                       ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"

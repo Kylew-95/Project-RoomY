@@ -1198,11 +1198,19 @@ function DividerMesh({ divider }: { divider: Divider }) {
         [1, 0],
       ];
 
-  const curveDeg = Math.max(0, Math.min(360, divider.curve_deg ?? 0));
+  const rawSpan = Math.max(0, Math.min(360, divider.curve_deg ?? 0));
+  const hasIndependentEnds =
+    divider.curve_start_deg !== undefined && divider.curve_end_deg !== undefined;
+  const startDeg = hasIndependentEnds ? divider.curve_start_deg! : -rawSpan / 2;
+  const endDeg = hasIndependentEnds ? divider.curve_end_deg! : rawSpan / 2;
+  const curveDeg = hasIndependentEnds
+    ? Math.max(5, Math.min(360, Math.abs(endDeg - startDeg)))
+    : rawSpan;
   const isCurvedDivider = curveDeg >= 1;
   const curvedGeo = useMemo<THREE.BufferGeometry | null>(() => {
     if (!isCurvedDivider) return null;
-    const radSpan = (curveDeg * Math.PI) / 180;
+    const startAngle = (startDeg * Math.PI) / 180;
+    const radSpan = ((endDeg - startDeg) * Math.PI) / 180;
     const radiusX = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
     const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
     const halfT = Math.max(0.01, divider.thickness_m / 2);
@@ -1211,7 +1219,6 @@ function DividerMesh({ divider }: { divider: Divider }) {
     const innerRx = Math.max(0.02, radiusX - halfT);
     const innerRz = Math.max(0.02, radiusZ - halfT);
     const segs = Math.max(16, Math.round((curveDeg / 360) * 64));
-    const startAngle = -radSpan / 2;
 
     const shape = new THREE.Shape();
     if (curveDeg >= 359) {
@@ -1241,6 +1248,8 @@ function DividerMesh({ divider }: { divider: Divider }) {
   }, [
     isCurvedDivider,
     curveDeg,
+    startDeg,
+    endDeg,
     divider.curve_radius_m,
     divider.curve_radius_z_m,
     divider.width_m,
@@ -1258,11 +1267,11 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const isRailPosts = matStyle === "metal" && isCurvedDivider;
   const topCapGeo = useMemo<THREE.TubeGeometry | null>(() => {
     if (!isCurvedDivider || matStyle === "default") return null;
-    const radSpan = (curveDeg * Math.PI) / 180;
+    const startAngle = (startDeg * Math.PI) / 180;
+    const radSpan = ((endDeg - startDeg) * Math.PI) / 180;
     const radiusX = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
     const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
     const segs = Math.max(16, Math.round((curveDeg / 360) * 64));
-    const startAngle = -radSpan / 2;
     const closed = curveDeg >= 359;
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= segs; i++) {
@@ -1287,6 +1296,8 @@ function DividerMesh({ divider }: { divider: Divider }) {
     isCurvedDivider,
     matStyle,
     curveDeg,
+    startDeg,
+    endDeg,
     divider.curve_radius_m,
     divider.curve_radius_z_m,
     divider.width_m,
@@ -1301,11 +1312,11 @@ function DividerMesh({ divider }: { divider: Divider }) {
 
   const postPositions = useMemo<[number, number][]>(() => {
     if (!isRailPosts) return [];
-    const radSpan = (curveDeg * Math.PI) / 180;
+    const startAngle = (startDeg * Math.PI) / 180;
+    const radSpan = ((endDeg - startDeg) * Math.PI) / 180;
     const radiusX = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
     const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
     const count = Math.max(3, Math.round(curveDeg / 30));
-    const startAngle = -radSpan / 2;
     const arr: [number, number][] = [];
     for (let i = 0; i <= count; i++) {
       if (curveDeg >= 359 && i === count) continue;
@@ -1313,7 +1324,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
       arr.push([Math.cos(a) * radiusX, -Math.sin(a) * radiusZ]);
     }
     return arr;
-  }, [isRailPosts, curveDeg, divider.curve_radius_m, divider.curve_radius_z_m, divider.width_m]);
+  }, [isRailPosts, curveDeg, startDeg, endDeg, divider.curve_radius_m, divider.curve_radius_z_m, divider.width_m]);
 
   const matColor =
     isSelected
@@ -1436,16 +1447,16 @@ function DividerMesh({ divider }: { divider: Divider }) {
             </mesh>
           )}
           {isCurvedDivider ? (
-            ([-1, 1] as const).map((endSign) => {
-              const radSpan = (curveDeg * Math.PI) / 180;
+            (["start", "end"] as const).map((whichEnd) => {
               const rx = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
               const rz = Math.max(0.15, divider.curve_radius_z_m ?? rx);
-              const a = endSign * (radSpan / 2);
+              const aDeg = whichEnd === "start" ? startDeg : endDeg;
+              const a = (aDeg * Math.PI) / 180;
               const hx = Math.cos(a) * rx;
               const hz = -Math.sin(a) * rz;
               return (
                 <mesh
-                  key={`div-arc-end-${divider.id}-${endSign}`}
+                  key={`div-arc-end-${divider.id}-${whichEnd}`}
                   position={[hx, divider.height_m + 0.06, hz]}
                   onPointerDown={(e) => {
                     if (useSceneStore.getState().orbitMode) return;
@@ -1454,6 +1465,10 @@ function DividerMesh({ divider }: { divider: Divider }) {
                     setDraggingObject(true);
                     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(baseY + divider.height_m));
                     const p = new THREE.Vector3();
+                    const fixedStart = startDeg;
+                    const fixedEnd = endDeg;
+                    const fixedRx = rx;
+                    const fixedRz = rz;
                     const onMove = (ev: PointerEvent) => {
                       const rect = gl.domElement.getBoundingClientRect();
                       ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
@@ -1461,16 +1476,22 @@ function DividerMesh({ divider }: { divider: Divider }) {
                       if (!raycaster.ray.intersectPlane(plane, p)) return;
                       const dx = p.x - divider.x;
                       const dz = p.z - divider.z;
-                      const dist = Math.max(0.2, Math.min(8, Math.hypot(dx, dz)));
-                      // Convert world angle into divider-local angle
+                      const freeRoam = ev.ctrlKey || ev.metaKey;
+                      const dist = freeRoam ? Math.max(0.2, Math.min(8, Math.hypot(dx, dz))) : fixedRx;
                       const worldAng = Math.atan2(-dz, dx);
-                      const localAng = worldAng - rotY;
-                      const normAng = Math.atan2(Math.sin(localAng), Math.cos(localAng));
-                      const nextDeg = Math.max(15, Math.min(360, Math.round((Math.abs(normAng) * 2 * 180) / Math.PI)));
+                      const localDeg = ((worldAng - rotY) * 180) / Math.PI;
+                      // Move ONLY the dragged endpoint; keep the opposite end fixed
+                      // Without Ctrl: follow the exact boundary circle/ellipse (locked radius)
+                      // With Ctrl: free roam (adjust both radius and angle)
+                      const nextStart = whichEnd === "start" ? Math.round(localDeg) : fixedStart;
+                      const nextEnd = whichEnd === "end" ? Math.round(localDeg) : fixedEnd;
+                      const span = Math.max(5, Math.min(360, Math.abs(nextEnd - nextStart)));
                       updateDivider(divider.id, {
                         curve_radius_m: Number(dist.toFixed(2)),
-                        curve_radius_z_m: Number(dist.toFixed(2)),
-                        curve_deg: nextDeg,
+                        curve_radius_z_m: freeRoam ? Number(dist.toFixed(2)) : fixedRz,
+                        curve_start_deg: nextStart,
+                        curve_end_deg: nextEnd,
+                        curve_deg: span,
                       });
                     };
                     const onUp = () => {
@@ -1483,7 +1504,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
                   }}
                 >
                   <sphereGeometry args={[0.1, 14, 14]} />
-                  <meshBasicMaterial color="#7ee85a" />
+                  <meshBasicMaterial color={whichEnd === "start" ? "#7ee85a" : "#facc15"} />
                 </mesh>
               );
             })

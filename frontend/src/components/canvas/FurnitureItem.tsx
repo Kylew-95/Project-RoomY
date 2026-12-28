@@ -790,7 +790,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       : 0;
                   const totalA = angle + rotExtra;
                   const treadThick = Math.max(0.05, stepH * 0.65);
-                  const y = stepH * (idx + 1) - stepH / 2 + treadThick / 2 + (addRailH ? railH : 0);
+                  const y =
+                    isBottom && isOuter
+                      ? addRailH
+                        ? railH
+                        : 0
+                      : stepH * (idx + 1) - stepH / 2 + treadThick / 2 + (addRailH ? railH : 0);
                   const customCorners = isTop
                     ? item.top_step_corners
                     : isBottom
@@ -935,10 +940,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                     : innerRadius - (item.bottom_step_extend_inner_m ?? 0)
                                   : sr.r;
                               const postZ = isTop ? (totalRad >= 0 ? -effW / 2 : effW / 2) : 0;
+                              const postBaseY = isBottom && sr.isOuter ? -y : treadThickness / 2;
                               return (
                                 <mesh
                                   key={rIdx}
-                                  position={[postX, treadThickness / 2 + railH / 2, postZ]}
+                                  position={[postX, postBaseY + railH / 2, postZ]}
                                   castShadow
                                 >
                                   <cylinderGeometry args={[0.014, 0.014, railH, 8]} />

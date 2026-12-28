@@ -85,6 +85,9 @@ export interface Divider {
   label: string;
   /** Arc angle in degrees: 0 = flat, 180 = semicircle, 360 = hollow cylinder. */
   curve_deg?: number;
+  /** Optional independent start/end angles in degrees for freeform arc-end dragging. */
+  curve_start_deg?: number;
+  curve_end_deg?: number;
   /** Inner/centerline radius in meters when curved (defaults to width_m / 2). */
   curve_radius_m?: number;
   /** Optional independent Z radius for oval/asymmetric curved dividers. */
