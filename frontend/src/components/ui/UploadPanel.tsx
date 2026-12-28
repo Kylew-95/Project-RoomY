@@ -712,59 +712,78 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       </CollapsibleSection>
 
       <CollapsibleSection title="Stock Assets" icon={<Box className="h-3.5 w-3.5" />} defaultOpen>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="space-y-2.5">
           {[
-            { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266", curve: 0 },
-            { name: "Spiral Stairs", shape: "stairs" as const, w: 1.4, d: 1.4, h: 2.7, color: "#8c7258", curve: 360 },
-            { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
-            { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
-          ].map((preset) => (
-            <Button
-              key={preset.name}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 justify-start gap-1.5 px-2 text-[10px]"
-              onClick={() => {
-                const state = useSceneStore.getState().scene;
-                let autoHeight = preset.h;
-                if (preset.shape === "stairs") {
-                  const all = [
-                    ...(state.flooring ? [state.flooring] : []),
-                    ...(state.floorings || []),
-                  ];
-                  const upper = all
-                    .filter((fl) => (fl.y ?? 0) > 0.15)
-                    .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
-                  if (upper) {
-                    autoHeight = Number((upper.y ?? 2.7).toFixed(3));
-                  } else if (state.walls.length > 0) {
-                    autoHeight = Number(state.walls[0].height_m.toFixed(3));
-                  }
-                }
-                addFurniture({
-                  id: `${preset.shape}-${Date.now()}`,
-                  name: preset.name,
-                  shape: preset.shape,
-                  stair_curve_deg: preset.curve || undefined,
-                  stair_steps: preset.curve ? 14 : undefined,
-                  width_m: preset.w,
-                  depth_m: preset.d,
-                  height_m: autoHeight,
-                  x: 0,
-                  y: 0,
-                  z: 0,
-                  rotation_y_deg: 0,
-                  flip_h: false,
-                  flip_v: false,
-                  color: preset.color,
-                  category: "stock",
-                });
-              }}
-            >
-              <Plus className="h-3 w-3 shrink-0 text-[#7ee85a]" />
-              <span className="truncate">{preset.name}</span>
-            </Button>
+            {
+              group: "Circulation",
+              items: [
+                { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266", curve: 0 },
+                { name: "Spiral Stairs", shape: "stairs" as const, w: 1.4, d: 1.4, h: 2.7, color: "#8c7258", curve: 360 },
+              ],
+            },
+            {
+              group: "Structure",
+              items: [
+                { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
+                { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
+              ],
+            },
+          ].map(({ group, items }) => (
+            <div key={group} className="space-y-1">
+              <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                {group}
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {items.map((preset) => (
+                  <Button
+                    key={preset.name}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 justify-start gap-1.5 px-2 text-[10px]"
+                    onClick={() => {
+                      const state = useSceneStore.getState().scene;
+                      let autoHeight = preset.h;
+                      if (preset.shape === "stairs") {
+                        const all = [
+                          ...(state.flooring ? [state.flooring] : []),
+                          ...(state.floorings || []),
+                        ];
+                        const upper = all
+                          .filter((fl) => (fl.y ?? 0) > 0.15)
+                          .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
+                        if (upper) {
+                          autoHeight = Number((upper.y ?? 2.7).toFixed(3));
+                        } else if (state.walls.length > 0) {
+                          autoHeight = Number(state.walls[0].height_m.toFixed(3));
+                        }
+                      }
+                      addFurniture({
+                        id: `${preset.shape}-${Date.now()}`,
+                        name: preset.name,
+                        shape: preset.shape,
+                        stair_curve_deg: preset.curve || undefined,
+                        stair_steps: preset.curve ? 14 : undefined,
+                        width_m: preset.w,
+                        depth_m: preset.d,
+                        height_m: autoHeight,
+                        x: 0,
+                        y: 0,
+                        z: 0,
+                        rotation_y_deg: 0,
+                        flip_h: false,
+                        flip_v: false,
+                        color: preset.color,
+                        category: "stock",
+                      });
+                    }}
+                  >
+                    <Plus className="h-3 w-3 shrink-0 text-[#7ee85a]" />
+                    <span className="truncate">{preset.name}</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </CollapsibleSection>

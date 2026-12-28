@@ -24,7 +24,7 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
-import { Download, RotateCcw } from "lucide-react";
+import { Download, Pencil, RotateCcw, X } from "lucide-react";
 
 interface DashboardProject {
   id: string;
@@ -101,6 +101,10 @@ export default function DashboardPage() {
   const [recovering, setRecovering] = useState(false);
   const [recoverProgress, setRecoverProgress] = useState<number>(0);
   const [uploadingGlb, setUploadingGlb] = useState(false);
+  const [editingAssetId, setEditingAssetId] = useState<string | null>(null);
+  const [editingAssetName, setEditingAssetName] = useState("");
+  const [assetCategoryFilter, setAssetCategoryFilter] = useState<string>("all");
+  const [materialPatternFilter, setMaterialPatternFilter] = useState<string>("all");
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
 
   const loadProjects = useCallback(async () => {
@@ -320,6 +324,27 @@ export default function DashboardPage() {
       setError(err instanceof Error ? err.message : "GLB upload failed.");
     } finally {
       setUploadingGlb(false);
+    }
+  };
+
+  const handleRenameAsset = async (assetId: string) => {
+    const trimmed = editingAssetName.trim();
+    if (!trimmed || !supabase) return;
+    setError(null);
+    try {
+      const { error: updErr } = await supabase
+        .from("furniture_assets")
+        .update({ name: trimmed })
+        .eq("id", assetId);
+      if (updErr) throw updErr;
+      setAssets((prev) =>
+        prev.map((a) => (a.id === assetId ? { ...a, name: trimmed } : a))
+      );
+      setEditingAssetId(null);
+      setEditingAssetName("");
+      setAssetStatus(`Renamed asset to "${trimmed}".`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to rename asset.");
     }
   };
 
@@ -710,10 +735,33 @@ export default function DashboardPage() {
                 </div>
               )}
               {(() => {
-                const activeAssets = assets.filter((a) => a.category !== "deleted");
+                const allActive = assets.filter((a) => a.category !== "deleted");
+                const categories = Array.from(new Set(allActive.map((a) => a.category || "imported")));
+                const activeAssets =
+                  assetCategoryFilter === "all"
+                    ? allActive
+                    : allActive.filter((a) => (a.category || "imported") === assetCategoryFilter);
                 const removedAssets = assets.filter((a) => a.category === "deleted");
                 return (
                   <div className="space-y-6">
+                    {categories.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {["all", ...categories].map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setAssetCategoryFilter(cat)}
+                            className={`rounded-full border px-3 py-1 text-[11px] capitalize transition ${
+                              assetCategoryFilter === cat
+                                ? "border-[#7ee85a] bg-[#7ee85a]/15 font-medium text-[#7ee85a]"
+                                : "border-white/10 bg-[#101010] text-white/60 hover:text-white"
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {activeAssets.length === 0 ? (
                       <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
                         <Sofa className="mx-auto h-7 w-7 text-white/30" />
@@ -743,8 +791,44 @@ export default function DashboardPage() {
                                     <Box className="h-5 w-5 text-[#7ee85a]/80" />
                                   </span>
                                 )}
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-semibold">{a.name}</p>
+                                <div className="min-w-0 flex-1">
+                                  {editingAssetId === a.id ? (
+                                    <form
+                                      onSubmit={(e) => {
+                                        e.preventDefault();
+                                        void handleRenameAsset(a.id);
+                                      }}
+                                      className="flex items-center gap-1"
+                                    >
+                                      <input
+                                        type="text"
+                                        autoFocus
+                                        value={editingAssetName}
+                                        onChange={(e) => setEditingAssetName(e.target.value)}
+                                        className="h-7 min-w-0 flex-1 rounded border border-[#7ee85a]/60 bg-[#0a0a0a] px-2 text-xs text-white outline-none"
+                                      />
+                                      <button
+                                        type="submit"
+                                        className="rounded p-1 text-[#7ee85a] hover:bg-white/10"
+                                        title="Save name"
+                                      >
+                                        <Check className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingAssetId(null);
+                                          setEditingAssetName("");
+                                        }}
+                                        className="rounded p-1 text-white/45 hover:bg-white/10"
+                                        title="Cancel"
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                      </button>
+                                    </form>
+                                  ) : (
+                                    <p className="truncate text-sm font-semibold">{a.name}</p>
+                                  )}
                                   <p className="mt-1 text-xs text-white/50">
                                     {a.width_m} × {a.depth_m} × {a.height_m} m
                                     {assetSizes[a.id] ? ` · ${assetSizes[a.id]}` : ""} · {a.category}
@@ -752,6 +836,18 @@ export default function DashboardPage() {
                                 </div>
                               </div>
                               <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingAssetId(a.id);
+                                    setEditingAssetName(a.name);
+                                  }}
+                                  className="rounded p-1.5 text-white/45 hover:bg-white/10 hover:text-white"
+                                  title="Rename asset"
+                                  aria-label="Rename asset"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
                                 {glbUrl && (
                                   <a
                                     href={glbUrl}
@@ -877,42 +973,71 @@ export default function DashboardPage() {
                   </p>
                 </div>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {materials.map((m) => (
-                    <div
-                      key={m.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {m.albedo_url ? (
-                          <img
-                            src={m.albedo_url}
-                            alt={m.name}
-                            className="h-10 w-10 shrink-0 rounded-md border border-white/15 object-cover"
-                          />
-                        ) : (
-                          <span
-                            className="h-10 w-10 shrink-0 rounded-md border border-white/15"
-                            style={{ backgroundColor: m.base_color }}
-                          />
-                        )}
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{m.name}</p>
-                          <p className="text-xs capitalize text-white/50">{m.pattern}</p>
+                (() => {
+                  const patterns = Array.from(new Set(materials.map((m) => m.pattern || "straight")));
+                  const shown =
+                    materialPatternFilter === "all"
+                      ? materials
+                      : materials.filter((m) => (m.pattern || "straight") === materialPatternFilter);
+                  return (
+                    <div className="space-y-4">
+                      {patterns.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {["all", ...patterns].map((pat) => (
+                            <button
+                              key={pat}
+                              type="button"
+                              onClick={() => setMaterialPatternFilter(pat)}
+                              className={`rounded-full border px-3 py-1 text-[11px] capitalize transition ${
+                                materialPatternFilter === pat
+                                  ? "border-[#7ee85a] bg-[#7ee85a]/15 font-medium text-[#7ee85a]"
+                                  : "border-white/10 bg-[#101010] text-white/60 hover:text-white"
+                              }`}
+                            >
+                              {pat}
+                            </button>
+                          ))}
                         </div>
+                      )}
+                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {shown.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              {m.albedo_url ? (
+                                <img
+                                  src={m.albedo_url}
+                                  alt={m.name}
+                                  className="h-10 w-10 shrink-0 rounded-md border border-white/15 object-cover"
+                                />
+                              ) : (
+                                <span
+                                  className="h-10 w-10 shrink-0 rounded-md border border-white/15"
+                                  style={{ backgroundColor: m.base_color }}
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold">{m.name}</p>
+                                <p className="text-xs capitalize text-white/50">{m.pattern}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteMaterial(m)}
+                              className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                              title="Delete material and image"
+                              aria-label="Delete material and image"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteMaterial(m)}
-                        className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
-                        title="Delete material and image"
-                        aria-label="Delete material and image"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
                     </div>
-                  ))}
-                </div>
+                  );
+                })()
               )}
             </section>
           )}
