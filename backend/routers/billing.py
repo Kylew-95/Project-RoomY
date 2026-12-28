@@ -65,7 +65,12 @@ def create_elements_intent(
     payload: CheckoutSessionRequest,
     current_user: dict = Depends(get_current_user),
 ) -> ElementsIntentResponse:
-    result = stripe_service.create_elements_intent(user=current_user, plan=payload.plan)
+    result = stripe_service.create_elements_intent(
+        user=current_user,
+        plan=payload.plan,
+        quantity=payload.quantity,
+        cycle=payload.cycle,
+    )
     return ElementsIntentResponse(**result)
 
 

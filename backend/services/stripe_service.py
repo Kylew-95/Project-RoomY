@@ -262,8 +262,15 @@ class StripeService:
             "message": "Checkout session created.",
         }
 
-    def create_elements_intent(self, *, user: dict[str, Any], plan: str) -> dict[str, Any]:
-        """Create a Stripe PaymentIntent (topup) or incomplete Subscription PaymentIntent (pro/studio) for custom Elements UI."""
+    def create_elements_intent(
+        self,
+        *,
+        user: dict[str, Any],
+        plan: str,
+        quantity: int = 1,
+        cycle: str = "monthly",
+    ) -> dict[str, Any]:
+        """Create a Stripe PaymentIntent (topup) or incomplete Subscription PaymentIntent (pro/studio/team/team_plus) for custom Elements UI."""
         if not self.is_configured:
             return {
                 "status": "not_configured",
@@ -278,7 +285,9 @@ class StripeService:
         import stripe
 
         stripe.api_key = settings.stripe_secret_key
-        price_id = self._resolve_price_id(stripe, plan)
+        qty = max(1, min(100, int(quantity or 1))) if plan in ("team", "team_plus") else 1
+        eff_cycle = "annual" if cycle == "annual" else "monthly"
+        price_id = self._resolve_price_id(stripe, plan, cycle=eff_cycle)
         if not price_id:
             return {
                 "status": "not_configured",
@@ -293,16 +302,21 @@ class StripeService:
         price_obj = stripe.Price.retrieve(price_id, expand=["product"])
         product_obj = price_obj.get("product") if isinstance(price_obj.get("product"), dict) else {}
         unit_amount = int(price_obj.get("unit_amount") or 0)
+        total_amount = unit_amount * qty
         currency = str(price_obj.get("currency") or "gbp").lower()
         plan_name = str(product_obj.get("name") or plan.title())
+        if qty > 1:
+            plan_name = f"{plan_name} ({qty} seats)"
         customer_id = self._ensure_customer(stripe, user)
+        # Use the active PaymentMethodConfiguration that has PayPal enabled
+        pmc_id = "pmc_1UrSTWK7tWqsWLFCobxRkrTW"
 
         if plan == "topup":
             pi = stripe.PaymentIntent.create(
                 amount=unit_amount,
                 currency=currency,
                 customer=customer_id,
-                automatic_payment_methods={"enabled": True},
+                payment_method_configuration=pmc_id,
                 metadata={"user_id": user["id"], "plan": "topup"},
             )
             return {
@@ -326,7 +340,11 @@ class StripeService:
             )
             for candidate in existing_subs.get("data", []):
                 items = ((candidate.get("items") or {}).get("data")) or []
-                if items and (items[0].get("price") or {}).get("id") == price_id:
+                if (
+                    items
+                    and (items[0].get("price") or {}).get("id") == price_id
+                    and int(items[0].get("quantity") or 1) == qty
+                ):
                     sub = candidate
                     break
         except Exception:
@@ -335,11 +353,14 @@ class StripeService:
         if sub is None:
             sub = stripe.Subscription.create(
                 customer=customer_id,
-                items=[{"price": price_id}],
+                items=[{"price": price_id, "quantity": qty}],
                 payment_behavior="default_incomplete",
-                payment_settings={"save_default_payment_method": "on_subscription"},
+                payment_settings={
+                    "save_default_payment_method": "on_subscription",
+                    "payment_method_types": ["card", "link", "paypal"],
+                },
                 expand=["latest_invoice.payment_intent", "latest_invoice.confirmation_secret"],
-                metadata={"user_id": user["id"], "plan": plan},
+                metadata={"user_id": user["id"], "plan": plan, "quantity": str(qty), "cycle": eff_cycle},
             )
         latest_invoice = sub.get("latest_invoice") or {}
         client_secret = None
@@ -358,7 +379,7 @@ class StripeService:
             "status": "ready",
             "client_secret": client_secret,
             "mode": "subscription",
-            "amount": unit_amount,
+            "amount": total_amount,
             "currency": currency,
             "plan_name": plan_name,
             "message": "Subscription payment intent ready.",

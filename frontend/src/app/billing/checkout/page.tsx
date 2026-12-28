@@ -14,7 +14,7 @@ import { Check, CreditCard, Info, Lock, X } from "lucide-react";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api } from "@/lib/api";
 
-type CheckoutPlan = "pro" | "studio" | "topup";
+type CheckoutPlan = "pro" | "studio" | "team" | "team_plus" | "topup";
 
 const PLAN_COPY: Record<
   CheckoutPlan,
@@ -52,6 +52,32 @@ const PLAN_COPY: Record<
       "Walkthrough video-to-3D",
       "Priority conversion queue",
       "Switch or cancel anytime",
+    ],
+  },
+  team: {
+    name: "RoomY Team Studio",
+    price: "£49/seat",
+    cadence: "Monthly",
+    typeLabel: "Team Subscription",
+    description: "Core collaborative workspace with shared projects & team billing",
+    quota: "50 AI credits / seat / mo",
+    features: [
+      "Shared team workspace & projects",
+      "Basic team roles (Owner / Member)",
+      "Standard read-only share links",
+    ],
+  },
+  team_plus: {
+    name: "RoomY Team Plus",
+    price: "£54/seat + £99/mo",
+    cadence: "Monthly",
+    typeLabel: "Team Plus Subscription",
+    description: "Full libraries, granular roles, branded moodboards & +100 pooled AI credits",
+    quota: "50/seat + 100 pooled / mo",
+    features: [
+      "Shared team asset & material library",
+      "Granular role permissions & templates",
+      "Priority queue & team onboarding",
     ],
   },
   topup: {
@@ -176,6 +202,8 @@ function CheckoutForm({
 export default function CustomCheckoutPage() {
   const { user, loading } = useAuth();
   const [plan, setPlan] = useState<CheckoutPlan>("pro");
+  const [seats, setSeats] = useState<number>(3);
+  const [cycle, setCycle] = useState<"monthly" | "annual">("monthly");
   const [tab, setTab] = useState<"payment" | "details">("payment");
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -191,9 +219,13 @@ export default function CustomCheckoutPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const p = params.get("plan");
-    if (p === "pro" || p === "studio" || p === "topup") {
+    if (p === "pro" || p === "studio" || p === "team" || p === "team_plus" || p === "topup") {
       setPlan(p);
     }
+    const s = Number(params.get("seats") || "0");
+    if (s >= 2 && s <= 100) setSeats(s);
+    const c = params.get("cycle");
+    if (c === "annual" || c === "monthly") setCycle(c);
   }, []);
 
   useEffect(() => {
@@ -210,7 +242,7 @@ export default function CustomCheckoutPage() {
     setFetching(true);
     setServerError(null);
     api
-      .createElementsIntent(plan)
+      .createElementsIntent(plan, plan === "team" || plan === "team_plus" ? seats : 1, cycle)
       .then((res) => {
         if (cancelled) return;
         if (res.status === "ready" && res.client_secret) {
@@ -235,7 +267,7 @@ export default function CustomCheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, plan]);
+  }, [user, plan, seats, cycle]);
 
   const copy = PLAN_COPY[plan];
   const displayAmount = liveAmount || copy.price;
@@ -369,10 +401,10 @@ export default function CustomCheckoutPage() {
           </button>
         </div>
 
-        {/* Active Tab Body */}
+        {/* Active Tab Body — keep Stripe Elements mounted so switching tabs never re-fetches wallets */}
         <div className="mt-4">
-          {tab === "payment" ? (
-            fetching ? (
+          <div className={tab === "payment" ? "block" : "hidden"}>
+            {fetching ? (
               <div className="flex h-40 flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[#171717] text-xs text-white/50">
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-[#7ee85a]" />
                 <span>Loading payment methods...</span>
@@ -386,8 +418,9 @@ export default function CustomCheckoutPage() {
               <Elements stripe={stripePromise} options={elementsOptions}>
                 <CheckoutForm plan={plan} amountLabel={displayAmount} />
               </Elements>
-            ) : null
-          ) : (
+            ) : null}
+          </div>
+          <div className={tab === "details" ? "block" : "hidden"}>
             <div className="space-y-4 rounded-xl border border-white/[0.06] bg-[#171717] p-4 text-sm">
               <div>
                 <p className="text-[11px] text-white/45">Description</p>
@@ -413,7 +446,7 @@ export default function CustomCheckoutPage() {
                 </ul>
               </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

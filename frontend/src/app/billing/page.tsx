@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, CreditCard, Info } from "lucide-react";
+import { ArrowLeft, Check, CreditCard, Info, X } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api } from "@/lib/api";
@@ -185,6 +185,13 @@ export default function BillingPage() {
     }
   }, []);
 
+  // Auto-dismiss transient notices (e.g. cancelled checkout) after 4s
+  React.useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   // Auto-launch Stripe Checkout immediately after returning from login with a selected plan
   const autoCheckoutFired = React.useRef(false);
   React.useEffect(() => {
@@ -247,9 +254,13 @@ export default function BillingPage() {
   const handleCheckout = async (plan: "pro" | "studio" | "team" | "team_plus" | "topup") => {
     setNotice(null);
     const qty = plan === "team" || plan === "team_plus" ? teamSeats : 1;
-    // Use Stripe Hosted Checkout directly for multi-seat / annual Team plans so exact quantity & price apply
-    if (plan !== "team" && plan !== "team_plus" && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
-      window.location.href = `/billing/checkout?plan=${plan}`;
+    if (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
+      const qs = new URLSearchParams({ plan });
+      if (plan === "team" || plan === "team_plus") {
+        qs.set("seats", String(qty));
+        qs.set("cycle", cycle);
+      }
+      window.location.href = `/billing/checkout?${qs.toString()}`;
       return;
     }
     setBusy(plan);
@@ -335,13 +346,6 @@ export default function BillingPage() {
             >
               {busy === intentPlan ? "Opening..." : `Continue to ${intentPlan}`}
             </button>
-          </div>
-        )}
-
-        {notice && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200">
-            <Info className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{notice}</span>
           </div>
         )}
 
@@ -624,6 +628,24 @@ export default function BillingPage() {
           </button>
         </div>
       </main>
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border border-amber-400/40 bg-[#141414]/95 px-4 py-3 text-xs text-amber-200 shadow-2xl backdrop-blur-sm"
+        >
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <span className="flex-1 leading-relaxed">{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss notification"
+            className="rounded p-0.5 text-amber-200/70 transition hover:bg-white/10 hover:text-amber-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
