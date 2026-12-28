@@ -2130,41 +2130,62 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     className="w-full accent-[#7ee85a]"
                   />
                 </label>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
-                  disabled={!scene.furniture.some((f) => f.shape === "stairs" && Math.abs(f.stair_curve_deg ?? 0) >= 1)}
-                  onClick={() => {
-                    const spiralStairs = scene.furniture.filter(
-                      (f) => f.shape === "stairs" && Math.abs(f.stair_curve_deg ?? 0) >= 1
-                    );
-                    if (spiralStairs.length === 0) return;
-                    const nearest = spiralStairs.sort(
-                      (a, b) =>
-                        Math.hypot(a.x - selectedDivider.x, a.z - selectedDivider.z) -
-                        Math.hypot(b.x - selectedDivider.x, b.z - selectedDivider.z)
-                    )[0];
-                    const innerR = Math.max(0.05, nearest.stair_radius_m ?? 0.25);
-                    const treadLen = Math.max(0.5, nearest.width_m * 0.75);
-                    const outerR = innerR + treadLen + selectedDivider.thickness_m / 2;
-                    const arcDeg = Math.max(30, Math.min(360, Math.abs(nearest.stair_curve_deg ?? 180)));
-                    updateDivider(selectedDivider.id, {
-                      x: nearest.x,
-                      y: nearest.y,
-                      z: nearest.z,
-                      height_m: nearest.height_m,
-                      curve_deg: Math.round(arcDeg),
-                      curve_radius_m: Number(outerR.toFixed(2)),
-                      curve_radius_z_m: Number(outerR.toFixed(2)),
-                    });
-                  }}
-                >
-                  Match Nearby Spiral Stairs
-                </Button>
               </div>
             )}
+            {(() => {
+              const dividerGroups = (scene.groups || []).filter((g) => g.memberIds.includes(selectedDivider.id));
+              const sharedMemberIds = new Set(dividerGroups.flatMap((g) => g.memberIds));
+              const groupedStairs = scene.furniture.filter(
+                (f) => f.shape === "stairs" && sharedMemberIds.has(f.id)
+              );
+              return (
+                <div className="pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                    disabled={groupedStairs.length === 0}
+                    title={
+                      groupedStairs.length === 0
+                        ? "Add this divider and a staircase to the same Group first"
+                        : "Match position, height, and curve to the grouped staircase"
+                    }
+                    onClick={() => {
+                      const target = groupedStairs[0];
+                      if (!target) return;
+                      const isSpiral = Math.abs(target.stair_curve_deg ?? 0) >= 1;
+                      if (isSpiral) {
+                        const innerR = Math.max(0.05, target.stair_radius_m ?? 0.25);
+                        const treadLen = Math.max(0.5, target.width_m * 0.75);
+                        const outerR = innerR + treadLen + selectedDivider.thickness_m / 2;
+                        const arcDeg = Math.max(30, Math.min(360, Math.abs(target.stair_curve_deg ?? 180)));
+                        updateDivider(selectedDivider.id, {
+                          x: target.x,
+                          y: target.y,
+                          z: target.z,
+                          height_m: target.height_m,
+                          curve_deg: Math.round(arcDeg),
+                          curve_radius_m: Number(outerR.toFixed(2)),
+                          curve_radius_z_m: Number(outerR.toFixed(2)),
+                        });
+                      } else {
+                        updateDivider(selectedDivider.id, {
+                          x: target.x,
+                          y: target.y,
+                          z: target.z,
+                          height_m: target.height_m,
+                          width_m: target.depth_m,
+                          rotation_y_deg: target.rotation_y_deg,
+                        });
+                      }
+                    }}
+                  >
+                    {groupedStairs.length === 0 ? "Match Stairs (group first)" : "Match Stairs"}
+                  </Button>
+                </div>
+              );
+            })()}
           </div>
           <div className="grid grid-cols-3 gap-2">
             <NumInput
