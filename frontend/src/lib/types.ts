@@ -75,6 +75,8 @@ export interface Divider {
   curve_radius_m?: number;
   /** Optional independent Z radius for oval/asymmetric curved dividers. */
   curve_radius_z_m?: number;
+  /** Architectural material preset so cutout barriers match stair handrails (metal, glass, wood, etc.). */
+  material_style?: "default" | "metal" | "solid_metal" | "wood" | "glass" | "brick";
   hidden?: boolean;
   locked?: boolean;
 }

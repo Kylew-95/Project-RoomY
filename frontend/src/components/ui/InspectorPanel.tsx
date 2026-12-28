@@ -2369,6 +2369,39 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             />
           </div>
           <div className="space-y-1.5 rounded border border-white/10 bg-background/40 p-2">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Material</span>
+            <div className="grid grid-cols-3 gap-1">
+              {(
+                [
+                  { id: "default", label: "Default" },
+                  { id: "metal", label: "Metal" },
+                  { id: "solid_metal", label: "Solid Metal" },
+                  { id: "wood", label: "Wood" },
+                  { id: "glass", label: "Glass" },
+                  { id: "brick", label: "Brick" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() =>
+                    updateDivider(selectedDivider.id, {
+                      material_style: opt.id,
+                      opacity: opt.id === "glass" ? 0.35 : 1,
+                    })
+                  }
+                  className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
+                    (selectedDivider.material_style || "default") === opt.id
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                      : "border-white/10 text-muted-foreground hover:bg-secondary"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5 rounded border border-white/10 bg-background/40 p-2">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
               <span>Curve / Cylinder</span>
               <span>{Math.round(selectedDivider.curve_deg ?? 0)}°</span>
@@ -2466,24 +2499,37 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         const innerR = Math.max(0.05, target.stair_radius_m ?? 0.25);
                         const treadLen = Math.max(0.5, target.width_m * 0.75);
                         const outerR = innerR + treadLen + selectedDivider.thickness_m / 2;
-                        const arcDeg = Math.max(30, Math.min(360, Math.abs(target.stair_curve_deg ?? 180)));
+                        const railStyle = target.stair_rail_style || "metal";
+                        const railH = Math.max(0.6, Math.min(1.4, target.stair_rail_height_m ?? 0.95));
+                        const endDeg =
+                          (target.rotation_y_deg ?? 0) +
+                          (target.stair_start_deg ?? 0) +
+                          (target.stair_curve_deg ?? 0) +
+                          (target.top_step_rotate_deg ?? 0);
                         updateDivider(selectedDivider.id, {
                           x: target.x,
-                          y: target.y,
+                          y: target.y + target.height_m,
                           z: target.z,
-                          height_m: target.height_m,
-                          curve_deg: Math.round(arcDeg),
+                          height_m: railH,
+                          curve_deg: Math.min(360, Math.max(180, selectedDivider.curve_deg ?? 270)),
                           curve_radius_m: Number(outerR.toFixed(2)),
                           curve_radius_z_m: Number(outerR.toFixed(2)),
+                          rotation_y_deg: Math.round(endDeg + 180),
+                          material_style: railStyle,
+                          opacity: railStyle === "glass" ? 0.35 : 1,
                         });
                       } else {
+                        const railStyle = target.stair_rail_style || "metal";
+                        const railH = Math.max(0.6, Math.min(1.4, target.stair_rail_height_m ?? 0.95));
                         updateDivider(selectedDivider.id, {
                           x: target.x,
-                          y: target.y,
+                          y: target.y + target.height_m,
                           z: target.z,
-                          height_m: target.height_m,
+                          height_m: railH,
                           width_m: target.depth_m,
                           rotation_y_deg: target.rotation_y_deg,
+                          material_style: railStyle,
+                          opacity: railStyle === "glass" ? 0.35 : 1,
                         });
                       }
                     }}
@@ -3041,24 +3087,51 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   size="sm"
                   variant="outline"
                   className="h-6 w-full border-sky-400/40 text-[9px] text-sky-300 hover:bg-sky-400/10"
-                  onClick={() =>
+                  onClick={() => {
+                    const cx = (activeFloor.x ?? 0) + cut.x;
+                    const cy = activeFloor.y ?? 0;
+                    const cz = (activeFloor.z ?? 0) + cut.z;
+                    // Find nearest staircase whose top reaches this floor (or closest overall)
+                    const nearbyStair = [...scene.furniture]
+                      .filter((f) => f.shape === "stairs")
+                      .sort((a, b) => {
+                        const da = Math.hypot(a.x - cx, a.z - cz) + Math.abs(a.y + a.height_m - cy) * 2;
+                        const db = Math.hypot(b.x - cx, b.z - cz) + Math.abs(b.y + b.height_m - cy) * 2;
+                        return da - db;
+                      })[0];
+                    const matchedStyle = nearbyStair?.stair_rail_style || "metal";
+                    const matchedH = nearbyStair
+                      ? Math.max(0.6, Math.min(1.4, nearbyStair.stair_rail_height_m ?? 0.95))
+                      : 0.95;
+                    // Orient the 90° opening toward the top of the staircase so you walk straight off onto the floor
+                    const openRot =
+                      nearbyStair && Math.abs(nearbyStair.stair_curve_deg ?? 0) >= 1
+                        ? Math.round(
+                            (nearbyStair.rotation_y_deg ?? 0) +
+                              (nearbyStair.stair_start_deg ?? 0) +
+                              (nearbyStair.stair_curve_deg ?? 0) +
+                              (nearbyStair.top_step_rotate_deg ?? 0) +
+                              180
+                          )
+                        : nearbyStair?.rotation_y_deg ?? 0;
                     addDivider({
                       id: `div-ring-${Date.now()}`,
                       label: `Cutout Ring ${idx + 1}`,
-                      x: (activeFloor.x ?? 0) + cut.x,
-                      y: activeFloor.y ?? 0,
-                      z: (activeFloor.z ?? 0) + cut.z,
+                      x: cx,
+                      y: cy,
+                      z: cz,
                       width_m: cut.width_m,
-                      height_m: 1.0,
-                      thickness_m: 0.1,
-                      rotation_y_deg: 0,
-                      color: "#e2e8f0",
-                      opacity: 1,
+                      height_m: matchedH,
+                      thickness_m: matchedStyle === "glass" ? 0.03 : matchedStyle === "metal" ? 0.04 : 0.08,
+                      rotation_y_deg: openRot,
+                      color: matchedStyle === "glass" ? "#bae6fd" : matchedStyle === "wood" ? "#9a6b3e" : "#334155",
+                      opacity: matchedStyle === "glass" ? 0.35 : 1,
+                      material_style: matchedStyle,
                       curve_deg: 270,
                       curve_radius_m: Number((cut.width_m / 2).toFixed(2)),
                       curve_radius_z_m: Number((cut.depth_m / 2).toFixed(2)),
-                    })
-                  }
+                    });
+                  }}
                 >
                   + Open Cylinder Around Cutout
                 </Button>

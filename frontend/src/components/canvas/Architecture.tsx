@@ -1238,34 +1238,164 @@ function DividerMesh({ divider }: { divider: Divider }) {
     };
   }, [curvedGeo]);
 
+  const matStyle = divider.material_style || "default";
+  const isRailPosts = matStyle === "metal" && isCurvedDivider;
+  const topCapGeo = useMemo<THREE.TubeGeometry | null>(() => {
+    if (!isCurvedDivider || matStyle === "default") return null;
+    const radSpan = (curveDeg * Math.PI) / 180;
+    const radiusX = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
+    const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
+    const segs = Math.max(16, Math.round((curveDeg / 360) * 64));
+    const startAngle = -radSpan / 2;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = startAngle + (i / segs) * radSpan;
+      // ExtrudeGeometry rotated -PI/2 around X maps (x, y) -> (x, 0, -y)
+      pts.push(new THREE.Vector3(Math.cos(a) * radiusX, divider.height_m, -Math.sin(a) * radiusZ));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts, curveDeg >= 359);
+    const capR = matStyle === "glass" ? 0.02 : matStyle === "wood" ? 0.032 : 0.026;
+    return new THREE.TubeGeometry(curve, segs, capR, 10, curveDeg >= 359);
+  }, [
+    isCurvedDivider,
+    matStyle,
+    curveDeg,
+    divider.curve_radius_m,
+    divider.curve_radius_z_m,
+    divider.width_m,
+    divider.height_m,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      topCapGeo?.dispose();
+    };
+  }, [topCapGeo]);
+
+  const postPositions = useMemo<[number, number][]>(() => {
+    if (!isRailPosts) return [];
+    const radSpan = (curveDeg * Math.PI) / 180;
+    const radiusX = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
+    const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
+    const count = Math.max(3, Math.round(curveDeg / 30));
+    const startAngle = -radSpan / 2;
+    const arr: [number, number][] = [];
+    for (let i = 0; i <= count; i++) {
+      if (curveDeg >= 359 && i === count) continue;
+      const a = startAngle + (i / count) * radSpan;
+      arr.push([Math.cos(a) * radiusX, -Math.sin(a) * radiusZ]);
+    }
+    return arr;
+  }, [isRailPosts, curveDeg, divider.curve_radius_m, divider.curve_radius_z_m, divider.width_m]);
+
+  const matColor =
+    isSelected
+      ? "#d97706"
+      : matStyle === "wood"
+        ? "#9a6b3e"
+        : matStyle === "brick"
+          ? "#9f3a2c"
+          : matStyle === "solid_metal"
+            ? "#475569"
+            : matStyle === "metal"
+              ? "#334155"
+              : matStyle === "glass"
+                ? "#bae6fd"
+                : divider.color;
+  const matRough =
+    matStyle === "wood"
+      ? 0.68
+      : matStyle === "brick"
+        ? 0.88
+        : matStyle === "solid_metal" || matStyle === "metal"
+          ? 0.28
+          : matStyle === "glass"
+            ? 0.08
+            : 0.65;
+  const matMetal =
+    matStyle === "solid_metal" || matStyle === "metal"
+      ? 0.85
+      : matStyle === "glass"
+        ? 0.1
+        : matStyle === "wood"
+          ? 0.04
+          : matStyle === "brick"
+            ? 0.02
+            : 0.05;
+
   return (
     <group position={[divider.x, baseY, divider.z]} rotation={[0, rotY, 0]}>
-      <mesh
-        position={[0, isCurvedDivider ? 0 : divider.height_m / 2, 0]}
-        geometry={curvedGeo || undefined}
-        castShadow
-        receiveShadow
-        onClick={(e) => {
-          if (useSceneStore.getState().orbitMode) return;
-          e.stopPropagation();
-          if (e.delta <= 4) select(divider.id, "divider");
-        }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-      >
-        {!isCurvedDivider && (
-          <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
-        )}
-        <meshStandardMaterial
-          color={isSelected ? "#d97706" : divider.color}
-          transparent={divider.opacity < 1}
-          opacity={divider.opacity}
-          roughness={0.65}
-          metalness={0.05}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      {!isRailPosts && (
+        <mesh
+          position={[0, isCurvedDivider ? 0 : divider.height_m / 2, 0]}
+          geometry={curvedGeo || undefined}
+          castShadow={matStyle !== "glass"}
+          receiveShadow={matStyle !== "glass"}
+          onClick={(e) => {
+            if (useSceneStore.getState().orbitMode) return;
+            e.stopPropagation();
+            if (e.delta <= 4) select(divider.id, "divider");
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
+          {!isCurvedDivider && (
+            <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
+          )}
+          {matStyle === "glass" ? (
+            <meshPhysicalMaterial
+              color={matColor}
+              transparent
+              opacity={0.34}
+              roughness={0.08}
+              metalness={0.1}
+              side={THREE.DoubleSide}
+            />
+          ) : (
+            <meshStandardMaterial
+              color={matColor}
+              transparent={divider.opacity < 1}
+              opacity={divider.opacity}
+              roughness={matRough}
+              metalness={matMetal}
+              side={THREE.DoubleSide}
+            />
+          )}
+        </mesh>
+      )}
+      {isRailPosts && (
+        <group
+          onClick={(e) => {
+            if (useSceneStore.getState().orbitMode) return;
+            e.stopPropagation();
+            if (e.delta <= 4) select(divider.id, "divider");
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
+          {postPositions.map(([px, pz], idx) => (
+            <mesh key={`div-post-${idx}`} position={[px, divider.height_m / 2, pz]} castShadow>
+              <cylinderGeometry args={[0.016, 0.016, divider.height_m, 10]} />
+              <meshStandardMaterial color={matColor} roughness={matRough} metalness={matMetal} />
+            </mesh>
+          ))}
+        </group>
+      )}
+      {topCapGeo && (
+        <mesh geometry={topCapGeo} castShadow={matStyle !== "glass"}>
+          {matStyle === "glass" ? (
+            <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.75} roughness={0.08} metalness={0.15} />
+          ) : (
+            <meshStandardMaterial
+              color={matColor}
+              roughness={matRough}
+              metalness={matMetal}
+            />
+          )}
+        </mesh>
+      )}
       {isSelected && (
         <>
           <mesh position={[0, divider.height_m / 2, 0]} raycast={() => {}}>
