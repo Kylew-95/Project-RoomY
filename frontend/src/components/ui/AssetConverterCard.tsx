@@ -61,20 +61,27 @@ export function AssetConverterCard({
 
       if (ext === "fbx") {
         const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
-        root = await new FBXLoader().loadAsync(blobUrl);
+        const buf = await file.arrayBuffer();
+        // Parsing ArrayBuffer directly avoids relative-path fetch failures on blob URLs
+        const loader = new FBXLoader();
+        root = loader.parse(buf, "");
       } else if (ext === "obj") {
         const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
-        root = await new OBJLoader().loadAsync(blobUrl);
+        const text = await file.text();
+        root = new OBJLoader().parse(text);
       } else if (ext === "stl") {
         const { STLLoader } = await import("three/examples/jsm/loaders/STLLoader.js");
-        const geom = await new STLLoader().loadAsync(blobUrl);
+        const buf = await file.arrayBuffer();
+        const geom = new STLLoader().parse(buf);
+        geom.computeVertexNormals();
         root = new THREE.Mesh(
           geom,
           new THREE.MeshStandardMaterial({ color: 0xb8b8b8, roughness: 0.55, metalness: 0.1 })
         );
       } else if (ext === "ply") {
         const { PLYLoader } = await import("three/examples/jsm/loaders/PLYLoader.js");
-        const geom = await new PLYLoader().loadAsync(blobUrl);
+        const buf = await file.arrayBuffer();
+        const geom = new PLYLoader().parse(buf);
         geom.computeVertexNormals();
         root = new THREE.Mesh(
           geom,
@@ -87,11 +94,15 @@ export function AssetConverterCard({
         );
       } else if (ext === "dae") {
         const { ColladaLoader } = await import("three/examples/jsm/loaders/ColladaLoader.js");
-        const collada = await new ColladaLoader().loadAsync(blobUrl);
+        const text = await file.text();
+        const collada = new ColladaLoader().parse(text, "");
         root = collada.scene;
       } else {
         const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
-        const gltf = await new GLTFLoader().loadAsync(blobUrl);
+        const buf = await file.arrayBuffer();
+        const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+          new GLTFLoader().parse(buf, "", resolve as (g: unknown) => void, reject);
+        });
         root = gltf.scene;
       }
 
@@ -100,11 +111,61 @@ export function AssetConverterCard({
         root.updateMatrixWorld(true);
       }
 
-      // Count meshes for quick feedback
+      // Remove lights/cameras and sanitize materials so GLTFExporter never crashes
+      // on FBX Phong/Lambert materials or unloaded external texture references
+      const isTextureUsable = (tex: unknown): tex is THREE.Texture => {
+        if (!tex || typeof tex !== "object") return false;
+        const img = (tex as THREE.Texture).image as { width?: number; height?: number; naturalWidth?: number } | undefined;
+        if (!img) return false;
+        const w = img.naturalWidth ?? img.width ?? 0;
+        const h = img.height ?? 0;
+        return w > 0 && h > 0;
+      };
+
+      const toRemove: THREE.Object3D[] = [];
       let meshCount = 0;
       root.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) meshCount += 1;
+        if ((obj as THREE.Light).isLight || (obj as THREE.Camera).isCamera) {
+          toRemove.push(obj);
+          return;
+        }
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        meshCount += 1;
+
+        const sanitizeMat = (m: THREE.Material): THREE.MeshStandardMaterial => {
+          const anyMat = m as THREE.MeshStandardMaterial & { color?: THREE.Color };
+          const hasValidMap = isTextureUsable(anyMat.map);
+          const color = anyMat.color instanceof THREE.Color ? anyMat.color.clone() : new THREE.Color(0xcbd5e1);
+          return new THREE.MeshStandardMaterial({
+            name: m.name || undefined,
+            color,
+            map: hasValidMap ? anyMat.map : null,
+            normalMap: isTextureUsable(anyMat.normalMap) ? anyMat.normalMap : null,
+            roughnessMap: isTextureUsable(anyMat.roughnessMap) ? anyMat.roughnessMap : null,
+            roughness: typeof anyMat.roughness === "number" ? anyMat.roughness : 0.6,
+            metalness: typeof anyMat.metalness === "number" ? anyMat.metalness : 0.1,
+            transparent: Boolean(anyMat.transparent),
+            opacity: typeof anyMat.opacity === "number" ? anyMat.opacity : 1,
+            side: THREE.DoubleSide,
+          });
+        };
+
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map(sanitizeMat);
+        } else if (mesh.material) {
+          mesh.material = sanitizeMat(mesh.material);
+        } else {
+          mesh.material = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6, metalness: 0.1 });
+        }
       });
+      for (const r of toRemove) {
+        r.parent?.remove(r);
+      }
+
+      if (meshCount === 0) {
+        throw new Error("No 3D meshes were found in this file.");
+      }
 
       const { GLTFExporter } = await import("three/examples/jsm/exporters/GLTFExporter.js");
       const exporter = new GLTFExporter();
@@ -175,6 +236,8 @@ export function AssetConverterCard({
           </div>
           <p className="mt-0.5 text-[11px] text-white/45">
             Convert .fbx, .obj, .stl, .ply, .dae, or .gltf into Three.js-ready .glb directly in your browser.
+            {" "}
+            <span className="text-white/35">(Tip: models with separate texture folders convert as untextured geometry — use embedded textures or Blender for full PBR maps.)</span>
           </p>
         </div>
 
