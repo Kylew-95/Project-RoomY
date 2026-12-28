@@ -15,7 +15,7 @@ PLAN_LIMITS: dict[str, dict[str, int]] = {
     "free": {"ai_credits_limit": 0, "uploads_limit": 3},
     "pro": {"ai_credits_limit": 15, "uploads_limit": 10},
     "studio": {"ai_credits_limit": 50, "uploads_limit": 50},
-    "team": {"ai_credits_limit": 75, "uploads_limit": 75},
+    "team": {"ai_credits_limit": 50, "uploads_limit": 50},
     "team_plus": {"ai_credits_limit": 150, "uploads_limit": 200},
 }
 TOPUP_CREDITS_AMOUNT = 10

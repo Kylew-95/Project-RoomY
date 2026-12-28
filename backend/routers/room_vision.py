@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from schemas.scene import JobResponse
+from security import get_current_user
+from services.entitlements import PRO_AND_UP, STUDIO_AND_UP, consume_ai_credit, require_plan
 from services.depth_scale import compute_exact_fit_scale_factor, estimate_metric_depth_and_scale
 from services.replicate_service import replicate_is_configured, run_flux_kontext_edit
 from services.segmentation import segment_and_inpaint_room
@@ -17,8 +19,13 @@ class ExactFitRequest(BaseModel):
 
 
 @router.post("/reconstruct-room")
-async def reconstruct_room(file: UploadFile = File(...)) -> dict:
+async def reconstruct_room(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+) -> dict:
     """Photo -> metric depth + reference scale inference + SAM 2.1 furniture segmentation."""
+    require_plan(current_user, PRO_AND_UP, "Room photo reconstruction")
+    consume_ai_credit(current_user, amount=1)
     data = await file.read()
     if not data:
         raise HTTPException(status_code=400, detail="Empty image uploaded.")
@@ -54,8 +61,14 @@ def calibrate_exact_fit(payload: ExactFitRequest) -> dict:
 
 
 @router.post("/reconstruct-video", response_model=JobResponse, status_code=202)
-async def reconstruct_video(background_tasks: BackgroundTasks, file: UploadFile = File(...)) -> JobResponse:
+async def reconstruct_video(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+) -> JobResponse:
     """Upload a walkthrough video (.mp4/.mov) and start an async reconstruction job."""
+    require_plan(current_user, STUDIO_AND_UP, "Walkthrough video-to-3D")
+    consume_ai_credit(current_user, amount=1)
     filename = file.filename or "walkthrough.mp4"
     if not filename.lower().endswith((".mp4", ".mov", ".webm", ".m4v")):
         raise HTTPException(status_code=400, detail="Supported video formats: .mp4, .mov, .webm, .m4v.")
@@ -88,8 +101,11 @@ async def edit_image_with_flux(
     output_format: str = Form(default="png"),
     safety_tolerance: int = Form(default=2),
     file: UploadFile | None = File(default=None),
+    current_user: dict = Depends(get_current_user),
 ) -> dict:
     """Edit or restyle an image using black-forest-labs/flux-kontext-pro on Replicate."""
+    require_plan(current_user, PRO_AND_UP, "AI image rendering")
+    consume_ai_credit(current_user, amount=1)
     if not replicate_is_configured():
         return {
             "status": "unavailable",

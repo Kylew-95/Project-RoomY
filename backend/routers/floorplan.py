@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import base64
 import json
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 import httpx
 
 from config import settings
+from security import get_current_user
+from services.entitlements import PRO_AND_UP, consume_ai_credit, require_plan
 
 router = APIRouter(prefix="/api", tags=["floorplan"])
 
@@ -22,7 +24,10 @@ router = APIRouter(prefix="/api", tags=["floorplan"])
 async def parse_floorplan(
     file: UploadFile = File(...),
     default_wall_height_m: float = Form(default=2.7),
+    current_user: dict = Depends(get_current_user),
 ) -> dict:
+    require_plan(current_user, PRO_AND_UP, "Floorplan-to-3D parsing")
+    consume_ai_credit(current_user, amount=1)
     """
     Parse a 2D floorplan image into parametric walls, doors, and windows.
     Uses Gemini Vision when GEMINI_API_KEY is configured; otherwise returns explicit unavailable status.

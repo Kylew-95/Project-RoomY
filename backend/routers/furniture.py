@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, HttpUrl
 
+from security import get_current_user
+from services.entitlements import PRO_AND_UP, consume_ai_credit, consume_upload, require_plan
 from services.image_to_3d import generate_glb_from_image, poll_tripo_task, save_uploaded_glb
 from services.scraper import scrape_product_url
 
@@ -15,7 +17,13 @@ class ScrapeFurnitureRequest(BaseModel):
 
 
 @router.post("/scrape-furniture")
-async def scrape_furniture(payload: ScrapeFurnitureRequest) -> dict:
+async def scrape_furniture(
+    payload: ScrapeFurnitureRequest,
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    require_plan(current_user, PRO_AND_UP, "URL-to-furniture conversion")
+    if payload.generate_3d:
+        consume_ai_credit(current_user, amount=1)
     url_str = str(payload.url)
     print(f"[scrape-furniture] start url={url_str} generate_3d={payload.generate_3d}", flush=True)
     try:
@@ -62,7 +70,11 @@ async def get_tripo_task(task_id: str) -> dict:
 
 
 @router.post("/furniture/upload-glb")
-async def upload_glb(file: UploadFile = File(...)) -> dict:
+async def upload_glb(
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
+) -> dict:
+    consume_upload(current_user, amount=1)
     name = file.filename or "model.glb"
     if not name.lower().endswith((".glb", ".gltf")):
         raise HTTPException(status_code=400, detail="Only .glb or .gltf files are supported.")
