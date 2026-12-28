@@ -570,36 +570,62 @@ function WallMesh({ wall }: { wall: Wall }) {
       {/* One-side draggable endpoint handles when selected */}
       {isSelected && (
         <>
-          <mesh
-            position={[wall.x1, wall.height_m + 0.14, wall.z1]}
-            onPointerDown={startEndpointDrag("start")}
-            onPointerMove={(e) => {
-              if (endpointDragRef.current !== "start") return;
-              e.stopPropagation();
-              if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
-              const nx = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.x) : hitPoint.x;
-              const nz = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.z) : hitPoint.z;
-              updateWall(wall.id, { x1: Math.max(-15, Math.min(15, nx)), z1: Math.max(-15, Math.min(15, nz)) });
-            }}
-          >
-            <sphereGeometry args={[0.13, 16, 16]} />
-            <meshBasicMaterial color="#7ee85a" />
-          </mesh>
-          <mesh
-            position={[wall.x2, wall.height_m + 0.14, wall.z2]}
-            onPointerDown={startEndpointDrag("end")}
-            onPointerMove={(e) => {
-              if (endpointDragRef.current !== "end") return;
-              e.stopPropagation();
-              if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
-              const nx = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.x) : hitPoint.x;
-              const nz = snapGrid && !e.shiftKey ? snapToGrid(hitPoint.z) : hitPoint.z;
-              updateWall(wall.id, { x2: Math.max(-15, Math.min(15, nx)), z2: Math.max(-15, Math.min(15, nz)) });
-            }}
-          >
-            <sphereGeometry args={[0.13, 16, 16]} />
-            <meshBasicMaterial color="#7ee85a" />
-          </mesh>
+          {(["start", "end"] as const).map((end) => {
+            const hx = end === "start" ? wall.x1 : wall.x2;
+            const hz = end === "start" ? wall.z1 : wall.z2;
+            const handleY = wall.height_m + 0.14;
+            return (
+              <mesh
+                key={`wall-handle-${wall.id}-${end}`}
+                position={[hx, handleY, hz]}
+                onPointerDown={startEndpointDrag(end)}
+                onPointerMove={(e) => {
+                  if (endpointDragRef.current !== end) return;
+                  e.stopPropagation();
+                  // Intersect a horizontal plane AT the handle's elevation Y (not y=0!)
+                  // so angled cameras never teleport/push the endpoint outward.
+                  const handlePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -handleY);
+                  if (!e.ray.intersectPlane(handlePlane, hitPoint)) return;
+                  let nx = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.x) : hitPoint.x;
+                  let nz = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.z) : hitPoint.z;
+
+                  // Magnetic wall-to-wall corner snapping when dragging endpoints
+                  if (snapWalls && !e.shiftKey && !e.altKey) {
+                    const ENDPOINT_SNAP_M = 0.25;
+                    let bestDist = ENDPOINT_SNAP_M;
+                    let snapX = nx;
+                    let snapZ = nz;
+                    for (const other of allWalls) {
+                      if (other.id === wall.id) continue;
+                      for (const op of [
+                        { x: other.x1, z: other.z1 },
+                        { x: other.x2, z: other.z2 },
+                      ]) {
+                        const dist = Math.hypot(op.x - hitPoint.x, op.z - hitPoint.z);
+                        if (dist < bestDist) {
+                          bestDist = dist;
+                          snapX = op.x;
+                          snapZ = op.z;
+                        }
+                      }
+                    }
+                    nx = snapX;
+                    nz = snapZ;
+                  }
+
+                  nx = Math.max(-15, Math.min(15, Number(nx.toFixed(3))));
+                  nz = Math.max(-15, Math.min(15, Number(nz.toFixed(3))));
+                  updateWall(
+                    wall.id,
+                    end === "start" ? { x1: nx, z1: nz } : { x2: nx, z2: nz }
+                  );
+                }}
+              >
+                <sphereGeometry args={[0.13, 16, 16]} />
+                <meshBasicMaterial color="#7ee85a" />
+              </mesh>
+            );
+          })}
         </>
       )}
 
