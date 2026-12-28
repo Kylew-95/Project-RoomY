@@ -38,7 +38,20 @@ function CameraController() {
  */
 function WalkControls() {
   const { camera, controls } = useThree();
+  const orbitMode = useSceneStore((s) => s.orbitMode);
   const keysRef = useRef<Set<string>>(new Set());
+
+  // When entering Orbit/Walk mode indoors, pull OrbitControls target close (0.35m) ahead of the camera
+  // so turning left/right rotates in place instead of swinging 5m backwards through walls!
+  useEffect(() => {
+    if (!orbitMode) return;
+    const orbit = controls as { target?: THREE.Vector3; update?: () => void } | null;
+    if (!orbit?.target) return;
+    const fwd = new THREE.Vector3();
+    camera.getWorldDirection(fwd);
+    orbit.target.copy(camera.position).addScaledVector(fwd, 0.35);
+    orbit.update?.();
+  }, [orbitMode, camera, controls]);
 
   useEffect(() => {
     const isTyping = (target: EventTarget | null) => {

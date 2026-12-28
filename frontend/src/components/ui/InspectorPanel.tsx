@@ -1070,7 +1070,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         type="range"
                         min={0.05}
                         max={4.0}
-                        step={0.05}
+                        step={0.01}
                         value={selectedFurniture.stair_radius_m ?? 0.25}
                         onChange={(e) =>
                           updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
@@ -1232,7 +1232,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={-0.3}
                             max={3.0}
-                            step={0.05}
+                            step={0.01}
                             value={selectedFurniture.top_step_extend_m ?? 0}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, {
@@ -1252,7 +1252,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={-0.3}
                             max={3.0}
-                            step={0.05}
+                            step={0.01}
                             value={selectedFurniture.top_step_extend_inner_m ?? 0}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, {
@@ -1272,7 +1272,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={0.5}
                             max={5.0}
-                            step={0.05}
+                            step={0.01}
                             value={selectedFurniture.top_step_width_scale ?? 1}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, {
@@ -1328,7 +1328,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={-0.3}
                             max={3.0}
-                            step={0.05}
+                            step={0.01}
                             value={selectedFurniture.bottom_step_extend_m ?? 0}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, { bottom_step_extend_m: Number(e.target.value) })
@@ -1345,7 +1345,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={-0.3}
                             max={3.0}
-                            step={0.05}
+                            step={0.01}
                             value={selectedFurniture.bottom_step_extend_inner_m ?? 0}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, {
@@ -1364,7 +1364,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={0.5}
                             max={5.0}
-                            step={0.05}
+                            step={0.01}
                             value={selectedFurniture.bottom_step_width_scale ?? 1}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, { bottom_step_width_scale: Number(e.target.value) })
@@ -1501,7 +1501,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           type="range"
                           min={0.6}
                           max={1.4}
-                          step={0.05}
+                          step={0.01}
                           value={selectedFurniture.stair_rail_height_m ?? 0.95}
                           onChange={(e) =>
                             updateFurniture(selectedFurniture.id, { stair_rail_height_m: Number(e.target.value) })
@@ -1564,7 +1564,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                                 type="range"
                                 min={0}
                                 max={2.5}
-                                step={0.05}
+                                step={0.01}
                                 value={selectedFurniture.stair_landing_depth_m ?? 0.25}
                                 onChange={(e) =>
                                   updateFurniture(selectedFurniture.id, {
@@ -1586,7 +1586,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                                 type="range"
                                 min={0.3}
                                 max={4.0}
-                                step={0.05}
+                                step={0.01}
                                 value={selectedFurniture.stair_landing_depth_m ?? 1.0}
                                 onChange={(e) =>
                                   updateFurniture(selectedFurniture.id, {
@@ -1607,7 +1607,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                                 type="range"
                                 min={0.5}
                                 max={6.0}
-                                step={0.05}
+                                step={0.01}
                                 value={selectedFurniture.stair_landing_width_m ?? selectedFurniture.width_m}
                                 onChange={(e) =>
                                   updateFurniture(selectedFurniture.id, {
@@ -1968,7 +1968,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     type="range"
                     min={-3}
                     max={3}
-                    step={0.05}
+                    step={0.01}
                     value={selectedWall.curve_m ?? 1.0}
                     onChange={(e) => updateWall(selectedWall.id, { curve_m: Number(e.target.value) })}
                     className="w-full accent-[#7ee85a]"
@@ -2426,13 +2426,13 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       <NumInput
                         label="Pos (m)"
                         value={op.offset_m}
-                        step={0.05}
+                        step={0.01}
                         onChange={(v) => patchOpening({ offset_m: v })}
                       />
                       <NumInput
                         label="Width"
                         value={op.width_m}
-                        step={0.05}
+                        step={0.01}
                         min={0.3}
                         max={wallMetrics.length}
                         onChange={(v) => {
@@ -2443,7 +2443,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       <NumInput
                         label="Height"
                         value={op.height_m}
-                        step={0.05}
+                        step={0.01}
                         min={0.3}
                         max={selectedWall.height_m}
                         onChange={(v) =>
@@ -2457,7 +2457,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       <NumInput
                         label="Sill Height (m)"
                         value={op.sill_height_m}
-                        step={0.05}
+                        step={0.01}
                         onChange={(v) => patchOpening({ sill_height_m: v })}
                       />
                     )}
@@ -2980,7 +2980,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               type="range"
               min={0.1}
               max={1}
-              step={0.05}
+              step={0.01}
               value={selectedDivider.opacity}
               onChange={(e) => updateDivider(selectedDivider.id, { opacity: Number(e.target.value) })}
               className="w-full accent-[#7ee85a]"
@@ -3132,7 +3132,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   type="range"
                   min={0}
                   max={maxR}
-                  step={0.05}
+                  step={0.01}
                   value={baseR}
                   onChange={(e) => {
                     const next = Number(e.target.value);
@@ -3156,7 +3156,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           type="range"
                           min={0}
                           max={maxR}
-                          step={0.05}
+                          step={0.01}
                           value={radii[idx]}
                           onChange={(e) => {
                             const next: [number, number, number, number] = [...radii] as [number, number, number, number];
@@ -3183,7 +3183,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             type="range"
                             min={-3}
                             max={3}
-                            step={0.05}
+                            step={0.01}
                             value={edges[idx]}
                             onChange={(e) => {
                               const next: [number, number, number, number] = [...edges] as [
@@ -3617,11 +3617,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </Button>
             ))}
           </div>
-          {/* Plank Width [link icon] Plank Length */}
-          <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Plank Size
-            </span>
+          <CollapsibleSection title="Plank Size (Patterns)" defaultOpen={false}>
             <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
               <NumInput
                 label="Width (m)"
@@ -3657,7 +3653,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <NumInput
                 label="Length (m)"
                 value={activeFloor.plank_length_m}
-                step={0.05}
+                step={0.01}
                 min={0.1}
                 onChange={(v) => {
                   const nextL = Math.max(0.1, v);
@@ -3673,7 +3669,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 }}
               />
             </div>
-          </div>
+          </CollapsibleSection>
 
           {/* Wood tone presets */}
           <div className="space-y-1">
