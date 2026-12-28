@@ -29,6 +29,8 @@ LOOKUP_KEY_MAP: dict[str, str] = {
     "roomy_team_annual": "team",
     "roomy_team_plus_monthly": "team_plus",
     "roomy_team_plus_annual": "team_plus",
+    "roomy_team_plus_fee_monthly": "team_plus_fee",
+    "roomy_team_plus_fee_annual": "team_plus_fee",
     "roomy_topup_10": "topup",
 }
 
@@ -238,11 +240,17 @@ class StripeService:
         idem_seed = f"checkout:{user['id']}:{plan}:{price_id}:{qty}:{bucket}"
         idem_key = hashlib.sha256(idem_seed.encode("utf-8")).hexdigest()[:48]
 
+        line_items: list[dict[str, Any]] = [{"price": price_id, "quantity": qty}]
+        if plan == "team_plus":
+            fee_price_id = self._resolve_price_id(stripe, "team_plus_fee", cycle=cycle)
+            if fee_price_id:
+                line_items.append({"price": fee_price_id, "quantity": 1})
+
         kwargs: dict[str, Any] = {
             "mode": mode,
             "customer": customer_id,
             "client_reference_id": user["id"],
-            "line_items": [{"price": price_id, "quantity": qty}],
+            "line_items": line_items,
             "success_url": resolved_success,
             "cancel_url": resolved_cancel,
             "metadata": {"user_id": user["id"], "plan": plan, "seats": str(qty), "cycle": cycle},
@@ -302,11 +310,20 @@ class StripeService:
         price_obj = stripe.Price.retrieve(price_id, expand=["product"])
         product_obj = price_obj.get("product") if isinstance(price_obj.get("product"), dict) else {}
         unit_amount = int(price_obj.get("unit_amount") or 0)
-        total_amount = unit_amount * qty
+        fee_price_id = ""
+        fee_amount = 0
+        if plan == "team_plus":
+            fee_price_id = self._resolve_price_id(stripe, "team_plus_fee", cycle=eff_cycle)
+            if fee_price_id:
+                fee_price_obj = stripe.Price.retrieve(fee_price_id)
+                fee_amount = int(fee_price_obj.get("unit_amount") or 0)
+        total_amount = unit_amount * qty + fee_amount
         currency = str(price_obj.get("currency") or "gbp").lower()
         plan_name = str(product_obj.get("name") or plan.title())
         if qty > 1:
             plan_name = f"{plan_name} ({qty} seats)"
+        if fee_price_id:
+            plan_name = f"{plan_name} + platform fee"
         customer_id = self._ensure_customer(stripe, user)
         # Use the active PaymentMethodConfiguration that has PayPal enabled
         pmc_id = "pmc_1UrSTWK7tWqsWLFCobxRkrTW"
@@ -340,8 +357,10 @@ class StripeService:
             )
             for candidate in existing_subs.get("data", []):
                 items = ((candidate.get("items") or {}).get("data")) or []
+                has_expected_len = len(items) == (2 if fee_price_id else 1)
                 if (
-                    items
+                    has_expected_len
+                    and items
                     and (items[0].get("price") or {}).get("id") == price_id
                     and int(items[0].get("quantity") or 1) == qty
                 ):
@@ -351,9 +370,12 @@ class StripeService:
             sub = None
 
         if sub is None:
+            sub_items: list[dict[str, Any]] = [{"price": price_id, "quantity": qty}]
+            if fee_price_id:
+                sub_items.append({"price": fee_price_id, "quantity": 1})
             sub = stripe.Subscription.create(
                 customer=customer_id,
-                items=[{"price": price_id, "quantity": qty}],
+                items=sub_items,
                 payment_behavior="default_incomplete",
                 payment_settings={
                     "save_default_payment_method": "on_subscription",
