@@ -5,6 +5,42 @@ import * as THREE from "three";
 import { resolveAssetUrl } from "@/lib/api";
 import type { TextureTransform } from "@/lib/types";
 
+let cachedNoiseMap: THREE.CanvasTexture | null = null;
+
+/** Cached seamless 128×128 grayscale noise map used to break up tiling repetition. */
+export function getVariationNoiseMap(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  if (cachedNoiseMap) return cachedNoiseMap;
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const img = ctx.createImageData(size, size);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.round(105 + rand() * 55);
+    const p = i * 4;
+    img.data[p] = v;
+    img.data[p + 1] = v;
+    img.data[p + 2] = v;
+    img.data[p + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.needsUpdate = true;
+  cachedNoiseMap = tex;
+  return tex;
+}
+
 /**
  * Shared texture loader with universal UV transform support (rotation, scale X/Y, offset X/Y).
  * Used across Walls, Stairs, and Dividers so every item gets consistent texture controls.

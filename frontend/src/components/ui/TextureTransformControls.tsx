@@ -21,6 +21,7 @@ export function TextureTransformControls({
   const sy = value?.scale_y ?? 1;
   const ox = value?.offset_x ?? 0;
   const oy = value?.offset_y ?? 0;
+  const variation = value?.variation ?? 0;
 
   const update = (patch: Partial<TextureTransform>) => {
     onChange({
@@ -29,6 +30,7 @@ export function TextureTransformControls({
       scale_y: sy,
       offset_x: ox,
       offset_y: oy,
+      variation,
       ...patch,
     });
   };
@@ -133,6 +135,21 @@ export function TextureTransformControls({
           />
         </label>
       </div>
+      <label className="block space-y-0.5">
+        <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+          <span>Variation (Anti-Tile)</span>
+          <span>{Math.round(variation * 100)}%</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={variation}
+          onChange={(e) => update({ variation: Number(e.target.value) })}
+          className="w-full accent-[#7ee85a]"
+        />
+      </label>
     </div>
   );
 }

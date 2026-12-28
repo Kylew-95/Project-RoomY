@@ -7,7 +7,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { resolveAssetUrl } from "@/lib/api";
 import { applyDragSnapping, isOutsideRoomBounds } from "@/lib/snapping";
 import type { FurnitureItem as FurnitureItemType } from "@/lib/types";
-import { useMappedTexture } from "@/lib/useMappedTexture";
+import { useMappedTexture, getVariationNoiseMap } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -153,6 +153,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     item.shape === "stairs" ? item.stair_texture_url : null,
     item.stair_texture_transform
   );
+  const noiseMap = useMemo(() => getVariationNoiseMap(), []);
+  const stairVar = item.stair_texture_transform?.variation ?? 0;
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
@@ -755,6 +757,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 key={stairTex?.uuid || "no-tex"}
                                 color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
+                                bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                bumpScale={0.015 * stairVar}
                                 roughness={treadRough}
                                 metalness={treadMetal}
                               />
@@ -785,7 +789,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       ? ((item.bottom_step_rotate_deg ?? 0) * Math.PI) / 180
                       : 0;
                   const totalA = angle + rotExtra;
-                  const y = stepH * (idx + 1) - stepH / 2 + (addRailH ? railH : 0);
+                  const treadThick = Math.max(0.05, stepH * 0.65);
+                  const y = stepH * (idx + 1) - stepH / 2 + treadThick / 2 + (addRailH ? railH : 0);
                   const customCorners = isTop
                     ? item.top_step_corners
                     : isBottom
@@ -802,8 +807,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     localX = isOuter
                       ? outerRadius + (item.top_step_extend_m ?? 0)
                       : innerRadius - (item.top_step_extend_inner_m ?? 0);
-                    // Anchor the top rail endpoint all the way to the far outer/inner corner of the top step
-                    localZ = topW / 2;
+                    // For positive totalRad, +angle moves toward -Z; anchor top rail to the FORWARD edge
+                    localZ = totalRad >= 0 ? -topW / 2 : topW / 2;
                   } else if (isBottom) {
                     localX = isOuter
                       ? outerRadius + (item.bottom_step_extend_m ?? 0)
@@ -908,6 +913,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 key={stairTex?.uuid || "no-tex"}
                                 color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
+                                bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                bumpScale={0.015 * stairVar}
                                 roughness={treadRough}
                                 metalness={treadMetal}
                               />
@@ -917,12 +924,28 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                             renderCornerHandles(activeCorners, isTop ? "top" : "bottom", y, angle + rotExtra)}
                           {spiralRails
                             .filter((sr) => !sr.props.isGlass && !sr.props.isBrick && !sr.props.isSolidMetal)
-                            .map((sr, rIdx) => (
-                              <mesh key={rIdx} position={[sr.r, railH / 2, 0]} castShadow>
-                                <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
-                                <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
-                              </mesh>
-                            ))}
+                            .map((sr, rIdx) => {
+                              const postX = isTop
+                                ? sr.isOuter
+                                  ? outerRadius + (item.top_step_extend_m ?? 0)
+                                  : innerRadius - (item.top_step_extend_inner_m ?? 0)
+                                : isBottom
+                                  ? sr.isOuter
+                                    ? outerRadius + (item.bottom_step_extend_m ?? 0)
+                                    : innerRadius - (item.bottom_step_extend_inner_m ?? 0)
+                                  : sr.r;
+                              const postZ = isTop ? (totalRad >= 0 ? -effW / 2 : effW / 2) : 0;
+                              return (
+                                <mesh
+                                  key={rIdx}
+                                  position={[postX, treadThickness / 2 + railH / 2, postZ]}
+                                  castShadow
+                                >
+                                  <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
+                                  <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
+                                </mesh>
+                              );
+                            })}
                         </group>
                       );
                     })}
@@ -1057,6 +1080,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 key={stairTex?.uuid || "no-tex"}
                                 color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
+                                bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                bumpScale={0.015 * stairVar}
                                 roughness={treadRough}
                                 metalness={treadMetal}
                               />

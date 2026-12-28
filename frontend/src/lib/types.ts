@@ -21,6 +21,8 @@ export interface TextureTransform {
   scale_y?: number;
   offset_x?: number;
   offset_y?: number;
+  /** Subtle procedural roughness/bump noise (0 = off, 1 = strong) to break up tiling repetition. */
+  variation?: number;
   pattern?: FlooringPattern;
 }
 

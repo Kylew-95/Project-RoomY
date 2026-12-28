@@ -2477,11 +2477,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             <NumInput
               label="X (m)"
               value={selectedDivider.x}
               onChange={(v) => updateDivider(selectedDivider.id, { x: v })}
+            />
+            <NumInput
+              label="Y (m)"
+              value={selectedDivider.y ?? 0}
+              onChange={(v) => updateDivider(selectedDivider.id, { y: v })}
             />
             <NumInput
               label="Z (m)"

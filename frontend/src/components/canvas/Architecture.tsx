@@ -7,7 +7,7 @@ import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { resolveAssetUrl } from "@/lib/api";
 import { snapToGrid } from "@/lib/snapping";
 import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
-import { useMappedTexture } from "@/lib/useMappedTexture";
+import { useMappedTexture, getVariationNoiseMap } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
 
 function useOptionalTexture(url: string | null | undefined) {
@@ -290,6 +290,9 @@ function WallMesh({ wall }: { wall: Wall }) {
   const isSelected = selectedId === wall.id;
   const innerTex = useMappedTexture(wall.inner_texture_url, wall.inner_texture_transform);
   const outerTex = useMappedTexture(wall.outer_texture_url, wall.outer_texture_transform);
+  const noiseMap = useMemo(() => getVariationNoiseMap(), []);
+  const innerVar = wall.inner_texture_transform?.variation ?? 0;
+  const outerVar = wall.outer_texture_transform?.variation ?? 0;
   const innerColor = isSelected ? "#d97706" : wall.inner_color || wall.color;
   const outerColor = isSelected ? "#d97706" : wall.outer_color || wall.color;
   const edgeColor = isSelected ? "#d97706" : wall.color;
@@ -661,6 +664,8 @@ function WallMesh({ wall }: { wall: Wall }) {
             key={`shaped-${innerTex?.uuid || "none"}`}
             color={innerTex ? "#ffffff" : innerColor}
             map={innerTex || undefined}
+            bumpMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
+            bumpScale={0.015 * innerVar}
             roughness={0.85}
             metalness={0.02}
             side={THREE.DoubleSide}
@@ -678,6 +683,8 @@ function WallMesh({ wall }: { wall: Wall }) {
             attach="material-4"
             color={innerTex ? "#ffffff" : innerColor}
             map={innerTex || undefined}
+            bumpMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
+            bumpScale={0.015 * innerVar}
             roughness={0.85}
             metalness={0.02}
           />
@@ -686,6 +693,8 @@ function WallMesh({ wall }: { wall: Wall }) {
             attach="material-5"
             color={outerTex ? "#ffffff" : outerColor}
             map={outerTex || undefined}
+            bumpMap={outerVar > 0 && noiseMap ? noiseMap : undefined}
+            bumpScale={0.015 * outerVar}
             roughness={0.85}
             metalness={0.02}
           />
@@ -1426,16 +1435,70 @@ function DividerMesh({ divider }: { divider: Divider }) {
               <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.55} />
             </mesh>
           )}
-          {cornerHandles.map(([sx, sz], idx) => (
-            <mesh
-              key={`div-corner-${divider.id}-${idx}`}
-              position={[sx * (divider.width_m / 2), divider.height_m + 0.06, sz * (divider.thickness_m / 2)]}
-              onPointerDown={startCornerResize(sx, sz, useFourCorners)}
-            >
-              <sphereGeometry args={[0.1, 14, 14]} />
-              <meshBasicMaterial color="#7ee85a" />
-            </mesh>
-          ))}
+          {isCurvedDivider ? (
+            ([-1, 1] as const).map((endSign) => {
+              const radSpan = (curveDeg * Math.PI) / 180;
+              const rx = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
+              const rz = Math.max(0.15, divider.curve_radius_z_m ?? rx);
+              const a = endSign * (radSpan / 2);
+              const hx = Math.cos(a) * rx;
+              const hz = -Math.sin(a) * rz;
+              return (
+                <mesh
+                  key={`div-arc-end-${divider.id}-${endSign}`}
+                  position={[hx, divider.height_m + 0.06, hz]}
+                  onPointerDown={(e) => {
+                    if (useSceneStore.getState().orbitMode) return;
+                    e.stopPropagation();
+                    commitHistory();
+                    setDraggingObject(true);
+                    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(baseY + divider.height_m));
+                    const p = new THREE.Vector3();
+                    const onMove = (ev: PointerEvent) => {
+                      const rect = gl.domElement.getBoundingClientRect();
+                      ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+                      raycaster.setFromCamera(ndc, camera);
+                      if (!raycaster.ray.intersectPlane(plane, p)) return;
+                      const dx = p.x - divider.x;
+                      const dz = p.z - divider.z;
+                      const dist = Math.max(0.2, Math.min(8, Math.hypot(dx, dz)));
+                      // Convert world angle into divider-local angle
+                      const worldAng = Math.atan2(-dz, dx);
+                      const localAng = worldAng - rotY;
+                      const normAng = Math.atan2(Math.sin(localAng), Math.cos(localAng));
+                      const nextDeg = Math.max(15, Math.min(360, Math.round((Math.abs(normAng) * 2 * 180) / Math.PI)));
+                      updateDivider(divider.id, {
+                        curve_radius_m: Number(dist.toFixed(2)),
+                        curve_radius_z_m: Number(dist.toFixed(2)),
+                        curve_deg: nextDeg,
+                      });
+                    };
+                    const onUp = () => {
+                      setDraggingObject(false);
+                      window.removeEventListener("pointermove", onMove);
+                      window.removeEventListener("pointerup", onUp);
+                    };
+                    window.addEventListener("pointermove", onMove);
+                    window.addEventListener("pointerup", onUp);
+                  }}
+                >
+                  <sphereGeometry args={[0.1, 14, 14]} />
+                  <meshBasicMaterial color="#7ee85a" />
+                </mesh>
+              );
+            })
+          ) : (
+            cornerHandles.map(([sx, sz], idx) => (
+              <mesh
+                key={`div-corner-${divider.id}-${idx}`}
+                position={[sx * (divider.width_m / 2), divider.height_m + 0.06, sz * (divider.thickness_m / 2)]}
+                onPointerDown={startCornerResize(sx, sz, useFourCorners)}
+              >
+                <sphereGeometry args={[0.1, 14, 14]} />
+                <meshBasicMaterial color="#7ee85a" />
+              </mesh>
+            ))
+          )}
           <mesh position={[0, divider.height_m + 0.2, 0]} onPointerDown={startHeightResize}>
             <sphereGeometry args={[0.09, 14, 14]} />
             <meshBasicMaterial color="#38bdf8" />
