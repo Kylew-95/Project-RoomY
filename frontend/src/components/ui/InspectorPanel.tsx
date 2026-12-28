@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
 import { getDistinctLevels } from "@/lib/levels";
+import { api } from "@/lib/api";
 import { snapRotationDeg } from "@/lib/snapping";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
@@ -1087,6 +1088,146 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         </Button>
                       ))}
                     </div>
+                    <div className="flex items-center gap-1 pt-0.5">
+                      <label className="flex h-6 flex-1 cursor-pointer items-center justify-center rounded border border-[#7ee85a]/40 text-[9px] font-medium text-[#7ee85a] hover:bg-[#7ee85a]/10">
+                        Upload Custom Texture
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            try {
+                              const res = await api.flooringFromSource({ file: f, name: f.name });
+                              updateFurniture(selectedFurniture.id, {
+                                stair_texture_url: res.albedo_url,
+                                stair_material: "default",
+                              });
+                            } catch {
+                              // Silently ignore failed texture upload
+                            }
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {selectedFurniture.stair_texture_url && (
+                        <button
+                          type="button"
+                          onClick={() => updateFurniture(selectedFurniture.id, { stair_texture_url: null })}
+                          className="h-6 rounded border border-white/15 px-2 text-[9px] text-muted-foreground hover:text-foreground"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-[10px] text-muted-foreground">Terminal Step Tuning</span>
+                    <div className="grid grid-cols-2 gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={selectedFurniture.edit_top_step ? "default" : "outline"}
+                        className="h-6 px-1 text-[9px]"
+                        onClick={() =>
+                          updateFurniture(selectedFurniture.id, {
+                            edit_top_step: !selectedFurniture.edit_top_step,
+                          })
+                        }
+                      >
+                        {selectedFurniture.edit_top_step ? "Top Step: On" : "Edit Top Step"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={selectedFurniture.edit_bottom_step ? "default" : "outline"}
+                        className="h-6 px-1 text-[9px]"
+                        onClick={() =>
+                          updateFurniture(selectedFurniture.id, {
+                            edit_bottom_step: !selectedFurniture.edit_bottom_step,
+                          })
+                        }
+                      >
+                        {selectedFurniture.edit_bottom_step ? "Bottom Step: On" : "Edit Bottom Step"}
+                      </Button>
+                    </div>
+                    {selectedFurniture.edit_top_step && (
+                      <div className="space-y-1 rounded border border-[#7ee85a]/30 bg-background/40 p-2">
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Top Step Extend</span>
+                            <span>{(selectedFurniture.top_step_extend_m ?? 0).toFixed(2)} m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-0.3}
+                            max={1.5}
+                            step={0.05}
+                            value={selectedFurniture.top_step_extend_m ?? 0}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { top_step_extend_m: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Top Step Width</span>
+                            <span>{Math.round((selectedFurniture.top_step_width_scale ?? 1) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={2.5}
+                            step={0.05}
+                            value={selectedFurniture.top_step_width_scale ?? 1}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { top_step_width_scale: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                      </div>
+                    )}
+                    {selectedFurniture.edit_bottom_step && (
+                      <div className="space-y-1 rounded border border-[#7ee85a]/30 bg-background/40 p-2">
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Bottom Step Extend</span>
+                            <span>{(selectedFurniture.bottom_step_extend_m ?? 0).toFixed(2)} m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-0.3}
+                            max={1.5}
+                            step={0.05}
+                            value={selectedFurniture.bottom_step_extend_m ?? 0}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { bottom_step_extend_m: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Bottom Step Width</span>
+                            <span>{Math.round((selectedFurniture.bottom_step_width_scale ?? 1) * 100)}%</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={2.5}
+                            step={0.05}
+                            value={selectedFurniture.bottom_step_width_scale ?? 1}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { bottom_step_width_scale: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] text-muted-foreground">Handrails</span>

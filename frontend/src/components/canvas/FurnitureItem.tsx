@@ -11,6 +11,43 @@ import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+function useOptionalTexture(url: string | null | undefined) {
+  const [tex, setTex] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    if (!url) {
+      setTex(null);
+      return;
+    }
+    const resolved = resolveAssetUrl(url);
+    if (!resolved) {
+      setTex(null);
+      return;
+    }
+    const loader = new THREE.TextureLoader();
+    loader.setCrossOrigin("anonymous");
+    let cancelled = false;
+    loader.load(
+      resolved,
+      (t) => {
+        if (cancelled) return;
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        setTex(t);
+      },
+      undefined,
+      () => {
+        if (!cancelled) setTex(null);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return tex;
+}
+
 function LoadedGlb({
   url,
   item,
@@ -100,6 +137,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
 
   const isSelected = selectedId === item.id;
+  const stairTex = useOptionalTexture(item.shape === "stairs" ? item.stair_texture_url : null);
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
@@ -491,23 +529,39 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   const sideRails =
                     railMode === "both"
                       ? [
-                          { x: -item.width_m / 2 + 0.03, props: innerProps },
-                          { x: item.width_m / 2 - 0.03, props: outerProps },
+                          { x: -item.width_m / 2, props: innerProps },
+                          { x: item.width_m / 2, props: outerProps },
                         ]
                       : railMode === "outer"
-                        ? [{ x: item.width_m / 2 - 0.03, props: outerProps }]
+                        ? [{ x: item.width_m / 2, props: outerProps }]
                         : railMode === "inner"
-                          ? [{ x: -item.width_m / 2 + 0.03, props: innerProps }]
+                          ? [{ x: -item.width_m / 2, props: innerProps }]
                           : [];
                   return (
                     <group>
                       {Array.from({ length: steps }).map((_, idx) => {
+                        const isBottom = idx === 0;
+                        const isTop = idx === steps - 1;
+                        const wScale = isTop
+                          ? item.top_step_width_scale ?? 1
+                          : isBottom
+                            ? item.bottom_step_width_scale ?? 1
+                            : 1;
+                        const dExtra = isTop
+                          ? item.top_step_extend_m ?? 0
+                          : isBottom
+                            ? item.bottom_step_extend_m ?? 0
+                            : 0;
                         const h = stepH * (idx + 1);
-                        const z = -item.depth_m / 2 + stepD * (idx + 0.5);
+                        const segD = Math.max(0.08, stepD + dExtra);
+                        const z =
+                          -item.depth_m / 2 +
+                          stepD * (idx + 0.5) +
+                          (isTop ? dExtra / 2 : isBottom ? -dExtra / 2 : 0);
                         return (
                           <group key={idx}>
                             <mesh position={[0, h / 2, z]} castShadow receiveShadow>
-                              <boxGeometry args={[item.width_m, h, stepD]} />
+                              <boxGeometry args={[Math.max(0.2, item.width_m * wScale), h, segD]} />
                               {treadGlass ? (
                                 <meshPhysicalMaterial
                                   color={treadColor}
@@ -518,7 +572,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                   side={THREE.DoubleSide}
                                 />
                               ) : (
-                                <meshStandardMaterial color={treadColor} roughness={treadRough} metalness={treadMetal} />
+                                <meshStandardMaterial
+                                  color={stairTex && !outOfBounds && !isSelected ? "#ffffff" : treadColor}
+                                  map={stairTex}
+                                  roughness={treadRough}
+                                  metalness={treadMetal}
+                                />
                               )}
                             </mesh>
                             {sideRails.map((sr, rIdx) => (
@@ -558,13 +617,13 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const spiralRails =
                   railMode === "both"
                     ? [
-                        { r: outerRadius - 0.04, props: outerProps },
-                        { r: innerRadius + 0.04, props: innerProps },
+                        { r: outerRadius, props: outerProps },
+                        { r: innerRadius, props: innerProps },
                       ]
                     : railMode === "outer"
-                      ? [{ r: outerRadius - 0.04, props: outerProps }]
+                      ? [{ r: outerRadius, props: outerProps }]
                       : railMode === "inner"
-                        ? [{ r: innerRadius + 0.04, props: innerProps }]
+                        ? [{ r: innerRadius, props: innerProps }]
                         : [];
                 return (
                   <group>
@@ -575,13 +634,27 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       </mesh>
                     )}
                     {Array.from({ length: steps }).map((_, idx) => {
+                      const isBottom = idx === 0;
+                      const isTop = idx === steps - 1;
                       const t = steps > 1 ? idx / (steps - 1) : 0;
                       const angle = startRad + t * totalRad;
                       const y = stepH * (idx + 1) - stepH / 2;
+                      const wScale = isTop
+                        ? item.top_step_width_scale ?? 1
+                        : isBottom
+                          ? item.bottom_step_width_scale ?? 1
+                          : 1;
+                      const lenExtra = isTop
+                        ? item.top_step_extend_m ?? 0
+                        : isBottom
+                          ? item.bottom_step_extend_m ?? 0
+                          : 0;
+                      const effLen = Math.max(0.2, treadLen + lenExtra);
+                      const effW = Math.max(0.18, treadW * wScale);
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle, 0]}>
-                          <mesh position={[innerRadius + treadLen / 2, 0, 0]} castShadow receiveShadow>
-                            <boxGeometry args={[treadLen, Math.max(0.05, stepH * 0.65), treadW]} />
+                          <mesh position={[innerRadius + effLen / 2, 0, 0]} castShadow receiveShadow>
+                            <boxGeometry args={[effLen, Math.max(0.05, stepH * 0.65), effW]} />
                             {treadGlass ? (
                               <meshPhysicalMaterial
                                 color={treadColor}
@@ -592,7 +665,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 side={THREE.DoubleSide}
                               />
                             ) : (
-                              <meshStandardMaterial color={treadColor} roughness={treadRough} metalness={treadMetal} />
+                              <meshStandardMaterial
+                                color={stairTex && !outOfBounds && !isSelected ? "#ffffff" : treadColor}
+                                map={stairTex}
+                                roughness={treadRough}
+                                metalness={treadMetal}
+                              />
                             )}
                           </mesh>
                           {spiralRails

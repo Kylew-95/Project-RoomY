@@ -109,6 +109,13 @@ export interface FurnitureItem {
   stair_rail_style?: "metal" | "wood" | "glass" | "brick";
   stair_inner_rail_style?: "metal" | "wood" | "glass" | "brick";
   stair_material?: "default" | "wood" | "glass" | "brick" | "mortar" | "carpet";
+  stair_texture_url?: string | null;
+  edit_top_step?: boolean;
+  edit_bottom_step?: boolean;
+  top_step_extend_m?: number;
+  top_step_width_scale?: number;
+  bottom_step_extend_m?: number;
+  bottom_step_width_scale?: number;
   hidden?: boolean;
   locked?: boolean;
   category?: string;
