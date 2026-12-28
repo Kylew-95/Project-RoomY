@@ -791,9 +791,13 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       : 0;
                   const totalA = angle + rotExtra;
                   const treadThick = Math.max(0.05, stepH * 0.65);
-                  // Top step rail terminates at bottom of top step (underside); outer bottom starts at floor (y=0)
+                  // Inner bottom starts at top of step 1; outer bottom starts at floor (y=0).
+                  // Top step rail terminates at bottom edge (underside) of top step when no landing,
+                  // or flush at item.height_m when landing is enabled so it flows cleanly into the landing rail.
                   const topSurfaceY = isTop
-                    ? item.height_m - treadThick
+                    ? item.stair_landing
+                      ? item.height_m
+                      : item.height_m - treadThick
                     : stepH * (idx + 1) - stepH / 2 + treadThick / 2;
                   const y =
                     isBottom && isOuter
@@ -820,9 +824,14 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     // For positive totalRad, +angle moves toward -Z; anchor top rail to the FORWARD edge
                     localZ = totalRad >= 0 ? -topW / 2 : topW / 2;
                   } else if (isBottom) {
+                    const botW = Math.max(0.18, treadW * (item.bottom_step_width_scale ?? 1));
                     localX = isOuter
                       ? outerRadius + (item.bottom_step_extend_m ?? 0)
                       : innerRadius - (item.bottom_step_extend_inner_m ?? 0);
+                    // Anchor outer bottom rail to the leading corner of the first step (not its center)
+                    if (isOuter) {
+                      localZ = totalRad >= 0 ? botW / 2 : -botW / 2;
+                    }
                   }
                   const cosA = Math.cos(totalA);
                   const sinA = Math.sin(totalA);
@@ -946,7 +955,15 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                     ? outerRadius + (item.bottom_step_extend_m ?? 0)
                                     : innerRadius - (item.bottom_step_extend_inner_m ?? 0)
                                   : sr.r;
-                              const postZ = isTop ? (totalRad >= 0 ? -effW / 2 : effW / 2) : 0;
+                              const postZ = isTop
+                                ? totalRad >= 0
+                                  ? -effW / 2
+                                  : effW / 2
+                                : isBottom && sr.isOuter
+                                  ? totalRad >= 0
+                                    ? effW / 2
+                                    : -effW / 2
+                                  : 0;
                               const postBaseY = isBottom && sr.isOuter ? -y : treadThickness / 2;
                               return (
                                 <mesh
