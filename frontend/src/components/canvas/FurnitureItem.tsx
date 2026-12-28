@@ -483,18 +483,22 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const railH = Math.max(0.6, Math.min(1.4, item.stair_rail_height_m ?? 0.95));
                 const railStyle = item.stair_rail_style || "metal";
                 const innerRailStyle = item.stair_inner_rail_style || railStyle;
-                const getRailProps = (style: "metal" | "wood" | "glass" | "brick") => ({
+                const getRailProps = (style: "metal" | "solid_metal" | "wood" | "glass" | "brick") => ({
                   color: outOfBounds
                     ? "#ef4444"
                     : style === "wood"
                       ? "#8b5a2b"
                       : style === "brick"
                         ? "#9a4f3f"
-                        : "#27272a",
-                  roughness: style === "brick" ? 0.92 : style === "wood" ? 0.68 : 0.35,
-                  metalness: style === "metal" ? 0.6 : 0.05,
+                        : style === "solid_metal"
+                          ? "#3f3f46"
+                          : "#27272a",
+                  roughness:
+                    style === "brick" ? 0.92 : style === "wood" ? 0.68 : style === "solid_metal" ? 0.28 : 0.35,
+                  metalness: style === "solid_metal" ? 0.8 : style === "metal" ? 0.6 : 0.05,
                   isGlass: style === "glass",
                   isBrick: style === "brick",
+                  isSolidMetal: style === "solid_metal",
                 });
                 const outerProps = getRailProps(railStyle);
                 const innerProps = getRailProps(innerRailStyle);
@@ -547,20 +551,30 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                           : isBottom
                             ? item.bottom_step_width_scale ?? 1
                             : 1;
-                        const dExtra = isTop
+                        const dOuter = isTop
                           ? item.top_step_extend_m ?? 0
                           : isBottom
                             ? item.bottom_step_extend_m ?? 0
                             : 0;
+                        const dInner = isTop
+                          ? item.top_step_extend_inner_m ?? 0
+                          : isBottom
+                            ? item.bottom_step_extend_inner_m ?? 0
+                            : 0;
                         const h = stepH * (idx + 1);
-                        const segD = Math.max(0.08, stepD + dExtra);
+                        const segD = Math.max(0.08, stepD + dOuter + dInner);
                         const z =
                           -item.depth_m / 2 +
                           stepD * (idx + 0.5) +
-                          (isTop ? dExtra / 2 : isBottom ? -dExtra / 2 : 0);
+                          (dOuter - dInner) / 2;
+                        const rotExtra = isTop
+                          ? ((item.top_step_rotate_deg ?? 0) * Math.PI) / 180
+                          : isBottom
+                            ? ((item.bottom_step_rotate_deg ?? 0) * Math.PI) / 180
+                            : 0;
                         return (
                           <group key={idx}>
-                            <mesh position={[0, h / 2, z]} castShadow receiveShadow>
+                            <mesh position={[0, h / 2, z]} rotation={[0, rotExtra, 0]} castShadow receiveShadow>
                               <boxGeometry args={[Math.max(0.2, item.width_m * wScale), h, segD]} />
                               {treadGlass ? (
                                 <meshPhysicalMaterial
@@ -644,16 +658,26 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         : isBottom
                           ? item.bottom_step_width_scale ?? 1
                           : 1;
-                      const lenExtra = isTop
+                      const lenOuter = isTop
                         ? item.top_step_extend_m ?? 0
                         : isBottom
                           ? item.bottom_step_extend_m ?? 0
                           : 0;
-                      const effLen = Math.max(0.2, treadLen + lenExtra);
+                      const lenInner = isTop
+                        ? item.top_step_extend_inner_m ?? 0
+                        : isBottom
+                          ? item.bottom_step_extend_inner_m ?? 0
+                          : 0;
+                      const effLen = Math.max(0.2, treadLen + lenOuter + lenInner);
                       const effW = Math.max(0.18, treadW * wScale);
+                      const rotExtra = isTop
+                        ? ((item.top_step_rotate_deg ?? 0) * Math.PI) / 180
+                        : isBottom
+                          ? ((item.bottom_step_rotate_deg ?? 0) * Math.PI) / 180
+                          : 0;
                       return (
-                        <group key={idx} position={[0, y, 0]} rotation={[0, angle, 0]}>
-                          <mesh position={[innerRadius + effLen / 2, 0, 0]} castShadow receiveShadow>
+                        <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
+                          <mesh position={[innerRadius - lenInner + effLen / 2, 0, 0]} castShadow receiveShadow>
                             <boxGeometry args={[effLen, Math.max(0.05, stepH * 0.65), effW]} />
                             {treadGlass ? (
                               <meshPhysicalMaterial
@@ -674,7 +698,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                             )}
                           </mesh>
                           {spiralRails
-                            .filter((sr) => !sr.props.isGlass && !sr.props.isBrick)
+                            .filter((sr) => !sr.props.isGlass && !sr.props.isBrick && !sr.props.isSolidMetal)
                             .map((sr, rIdx) => (
                               <mesh key={rIdx} position={[sr.r, railH / 2, 0]} castShadow>
                                 <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
@@ -738,7 +762,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         ) : null;
                       })}
                     {spiralRails
-                      .filter((sr) => sr.props.isBrick)
+                      .filter((sr) => sr.props.isBrick || sr.props.isSolidMetal)
                       .map((sr, rIdx) => {
                         const bottomPts = Array.from({ length: steps }).map((_, idx) => {
                           const t = steps > 1 ? idx / (steps - 1) : 0;
@@ -749,11 +773,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
                         const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
                         return ribbon ? (
-                          <mesh key={`sbrick-${rIdx}`} geometry={ribbon} castShadow receiveShadow>
+                          <mesh key={`ssolid-${rIdx}`} geometry={ribbon} castShadow receiveShadow>
                             <meshStandardMaterial
                               color={sr.props.color}
-                              roughness={0.92}
-                              metalness={0.02}
+                              roughness={sr.props.roughness}
+                              metalness={sr.props.metalness}
                               side={THREE.DoubleSide}
                             />
                           </mesh>

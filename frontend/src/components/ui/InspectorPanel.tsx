@@ -1026,42 +1026,23 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     ))}
                   </div>
                   {Math.abs(selectedFurniture.stair_curve_deg ?? 0) >= 1 && (
-                    <>
-                      <label className="block space-y-1 pt-1">
-                        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                          <span>Start Angle (Bottom)</span>
-                          <span>{Math.round(selectedFurniture.stair_start_deg ?? 0)}°</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={-180}
-                          max={180}
-                          step={5}
-                          value={selectedFurniture.stair_start_deg ?? 0}
-                          onChange={(e) =>
-                            updateFurniture(selectedFurniture.id, { stair_start_deg: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#7ee85a]"
-                        />
-                      </label>
-                      <label className="block space-y-1 pt-1">
-                        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                          <span>Spiral Radius</span>
-                          <span>{(selectedFurniture.stair_radius_m ?? 0.25).toFixed(2)} m</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0.05}
-                          max={4.0}
-                          step={0.05}
-                          value={selectedFurniture.stair_radius_m ?? 0.25}
-                          onChange={(e) =>
-                            updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#7ee85a]"
-                        />
-                      </label>
-                    </>
+                    <label className="block space-y-1 pt-1">
+                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                        <span>Spiral Radius</span>
+                        <span>{(selectedFurniture.stair_radius_m ?? 0.25).toFixed(2)} m</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.05}
+                        max={4.0}
+                        step={0.05}
+                        value={selectedFurniture.stair_radius_m ?? 0.25}
+                        onChange={(e) =>
+                          updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
                   )}
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] text-muted-foreground">Stair Material</span>
@@ -1088,34 +1069,13 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         </Button>
                       ))}
                     </div>
-                    <div className="flex items-center gap-1 pt-0.5">
-                      <label className="flex h-6 flex-1 cursor-pointer items-center justify-center rounded border border-[#7ee85a]/40 text-[9px] font-medium text-[#7ee85a] hover:bg-[#7ee85a]/10">
-                        Upload Custom Texture
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={async (e) => {
-                            const f = e.target.files?.[0];
-                            if (!f) return;
-                            try {
-                              const res = await api.flooringFromSource({ file: f, name: f.name });
-                              updateFurniture(selectedFurniture.id, {
-                                stair_texture_url: res.albedo_url,
-                                stair_material: "default",
-                              });
-                            } catch {
-                              // Silently ignore failed texture upload
-                            }
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
+                    <div className="flex items-center justify-between gap-1 pt-0.5 text-[9px] text-muted-foreground">
+                      <span>Apply saved materials (carpet, wood, tile) from your Materials panel.</span>
                       {selectedFurniture.stair_texture_url && (
                         <button
                           type="button"
                           onClick={() => updateFurniture(selectedFurniture.id, { stair_texture_url: null })}
-                          className="h-6 rounded border border-white/15 px-2 text-[9px] text-muted-foreground hover:text-foreground"
+                          className="h-6 shrink-0 rounded border border-white/15 px-2 text-[9px] text-muted-foreground hover:text-foreground"
                         >
                           Clear
                         </button>
@@ -1156,17 +1116,34 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       <div className="space-y-1 rounded border border-[#7ee85a]/30 bg-background/40 p-2">
                         <label className="block space-y-0.5">
                           <div className="flex justify-between text-[9px] text-muted-foreground">
-                            <span>Top Step Extend</span>
+                            <span>Top Extend (Out)</span>
                             <span>{(selectedFurniture.top_step_extend_m ?? 0).toFixed(2)} m</span>
                           </div>
                           <input
                             type="range"
                             min={-0.3}
-                            max={1.5}
+                            max={3.0}
                             step={0.05}
                             value={selectedFurniture.top_step_extend_m ?? 0}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, { top_step_extend_m: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Top Extend (In)</span>
+                            <span>{(selectedFurniture.top_step_extend_inner_m ?? 0).toFixed(2)} m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-0.3}
+                            max={3.0}
+                            step={0.05}
+                            value={selectedFurniture.top_step_extend_inner_m ?? 0}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { top_step_extend_inner_m: Number(e.target.value) })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1179,11 +1156,28 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           <input
                             type="range"
                             min={0.5}
-                            max={2.5}
+                            max={5.0}
                             step={0.05}
                             value={selectedFurniture.top_step_width_scale ?? 1}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, { top_step_width_scale: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Top Step Rotate</span>
+                            <span>{Math.round(selectedFurniture.top_step_rotate_deg ?? 0)}°</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-90}
+                            max={90}
+                            step={1}
+                            value={selectedFurniture.top_step_rotate_deg ?? 0}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { top_step_rotate_deg: Number(e.target.value) })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1194,17 +1188,36 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       <div className="space-y-1 rounded border border-[#7ee85a]/30 bg-background/40 p-2">
                         <label className="block space-y-0.5">
                           <div className="flex justify-between text-[9px] text-muted-foreground">
-                            <span>Bottom Step Extend</span>
+                            <span>Bottom Extend (Out)</span>
                             <span>{(selectedFurniture.bottom_step_extend_m ?? 0).toFixed(2)} m</span>
                           </div>
                           <input
                             type="range"
                             min={-0.3}
-                            max={1.5}
+                            max={3.0}
                             step={0.05}
                             value={selectedFurniture.bottom_step_extend_m ?? 0}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, { bottom_step_extend_m: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Bottom Extend (In)</span>
+                            <span>{(selectedFurniture.bottom_step_extend_inner_m ?? 0).toFixed(2)} m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-0.3}
+                            max={3.0}
+                            step={0.05}
+                            value={selectedFurniture.bottom_step_extend_inner_m ?? 0}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, {
+                                bottom_step_extend_inner_m: Number(e.target.value),
+                              })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1217,11 +1230,28 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           <input
                             type="range"
                             min={0.5}
-                            max={2.5}
+                            max={5.0}
                             step={0.05}
                             value={selectedFurniture.bottom_step_width_scale ?? 1}
                             onChange={(e) =>
                               updateFurniture(selectedFurniture.id, { bottom_step_width_scale: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        <label className="block space-y-0.5">
+                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                            <span>Bottom Step Rotate</span>
+                            <span>{Math.round(selectedFurniture.bottom_step_rotate_deg ?? 0)}°</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-90}
+                            max={90}
+                            step={1}
+                            value={selectedFurniture.bottom_step_rotate_deg ?? 0}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { bottom_step_rotate_deg: Number(e.target.value) })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1258,10 +1288,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       {(selectedFurniture.stair_rails === "outer" || selectedFurniture.stair_rails === "both") && (
                         <div className="space-y-1">
                           <span className="text-[10px] text-muted-foreground">Outer Rail Material</span>
-                          <div className="grid grid-cols-4 gap-1">
+                          <div className="grid grid-cols-3 gap-1">
                             {(
                               [
                                 { id: "metal", label: "Metal" },
+                                { id: "solid_metal", label: "Solid Metal" },
                                 { id: "wood", label: "Wood" },
                                 { id: "glass", label: "Glass" },
                                 { id: "brick", label: "Brick" },
@@ -1284,10 +1315,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       {(selectedFurniture.stair_rails === "inner" || selectedFurniture.stair_rails === "both") && (
                         <div className="space-y-1">
                           <span className="text-[10px] text-muted-foreground">Inner Rail Material</span>
-                          <div className="grid grid-cols-4 gap-1">
+                          <div className="grid grid-cols-3 gap-1">
                             {(
                               [
                                 { id: "metal", label: "Metal" },
+                                { id: "solid_metal", label: "Solid Metal" },
                                 { id: "wood", label: "Wood" },
                                 { id: "glass", label: "Glass" },
                                 { id: "brick", label: "Brick" },

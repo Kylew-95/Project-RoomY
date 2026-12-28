@@ -239,6 +239,16 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
     }
 
     if (selectedType === "furniture" && selectedId) {
+      const selItem = state.scene.furniture.find((f) => f.id === selectedId);
+      if (selItem?.shape === "stairs") {
+        updateFurniture(selectedId, {
+          stair_texture_url: mat.albedo_url ?? null,
+          stair_material: "default",
+          color: mat.albedo_url ? "#ffffff" : mat.base_color || "#b8956a",
+        });
+        setStatusMessage(`Applied "${mat.name}" to stairs.`);
+        return;
+      }
       updateFurniture(selectedId, { color: mat.base_color || "#b8956a" });
       setStatusMessage(`Applied "${mat.name}" to item.`);
       return;
