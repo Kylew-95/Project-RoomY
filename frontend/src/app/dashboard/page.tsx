@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { Download, Pencil, RotateCcw, X } from "lucide-react";
@@ -702,6 +703,12 @@ export default function DashboardPage() {
                   />
                 </label>
               </div>
+              <AssetConverterCard
+                userPlan={user?.plan}
+                onSaveToAssets={async (convertedFile) => {
+                  await handleUploadGlbAsset(convertedFile);
+                }}
+              />
               <form
                 onSubmit={handleRecoverTripoAsset}
                 className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 sm:flex-row sm:items-center"
