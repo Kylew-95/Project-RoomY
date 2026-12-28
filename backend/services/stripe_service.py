@@ -248,6 +248,90 @@ class StripeService:
             "message": "Checkout session created.",
         }
 
+    def create_elements_intent(self, *, user: dict[str, Any], plan: str) -> dict[str, Any]:
+        """Create a Stripe PaymentIntent (topup) or incomplete Subscription PaymentIntent (pro/studio) for custom Elements UI."""
+        if not self.is_configured:
+            return {
+                "status": "not_configured",
+                "client_secret": None,
+                "mode": None,
+                "amount": None,
+                "currency": "gbp",
+                "plan_name": None,
+                "message": "Stripe billing is not configured on the server yet.",
+            }
+
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        price_id = self._resolve_price_id(stripe, plan)
+        if not price_id:
+            return {
+                "status": "not_configured",
+                "client_secret": None,
+                "mode": None,
+                "amount": None,
+                "currency": "gbp",
+                "plan_name": None,
+                "message": f"No active Stripe Price found for '{plan}'.",
+            }
+
+        price_obj = stripe.Price.retrieve(price_id, expand=["product"])
+        product_obj = price_obj.get("product") if isinstance(price_obj.get("product"), dict) else {}
+        unit_amount = int(price_obj.get("unit_amount") or 0)
+        currency = str(price_obj.get("currency") or "gbp").lower()
+        plan_name = str(product_obj.get("name") or plan.title())
+        customer_id = self._ensure_customer(stripe, user)
+
+        if plan == "topup":
+            pi = stripe.PaymentIntent.create(
+                amount=unit_amount,
+                currency=currency,
+                customer=customer_id,
+                automatic_payment_methods={"enabled": True},
+                metadata={"user_id": user["id"], "plan": "topup"},
+            )
+            return {
+                "status": "ready",
+                "client_secret": pi.client_secret,
+                "mode": "payment",
+                "amount": unit_amount,
+                "currency": currency,
+                "plan_name": plan_name,
+                "message": "Payment intent ready.",
+            }
+
+        sub = stripe.Subscription.create(
+            customer=customer_id,
+            items=[{"price": price_id}],
+            payment_behavior="default_incomplete",
+            payment_settings={"save_default_payment_method": "on_subscription"},
+            expand=["latest_invoice.payment_intent", "latest_invoice.confirmation_secret"],
+            metadata={"user_id": user["id"], "plan": plan},
+        )
+        latest_invoice = sub.get("latest_invoice") or {}
+        client_secret = None
+        if isinstance(latest_invoice, dict):
+            pi_obj = latest_invoice.get("payment_intent")
+            if isinstance(pi_obj, dict):
+                client_secret = pi_obj.get("client_secret")
+            if not client_secret:
+                conf = latest_invoice.get("confirmation_secret")
+                if isinstance(conf, dict):
+                    client_secret = conf.get("client_secret")
+        if not client_secret:
+            raise RuntimeError("Stripe did not return a payment client_secret for this subscription.")
+
+        return {
+            "status": "ready",
+            "client_secret": client_secret,
+            "mode": "subscription",
+            "amount": unit_amount,
+            "currency": currency,
+            "plan_name": plan_name,
+            "message": "Subscription payment intent ready.",
+        }
+
     def create_portal_session(self, *, user: dict[str, Any]) -> dict[str, Any]:
         if not self.is_configured:
             return {

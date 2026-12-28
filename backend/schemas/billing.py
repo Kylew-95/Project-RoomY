@@ -20,6 +20,16 @@ class CheckoutSessionResponse(BaseModel):
     message: str
 
 
+class ElementsIntentResponse(BaseModel):
+    status: Literal["ready", "not_configured"]
+    client_secret: str | None = None
+    mode: Literal["payment", "subscription"] | None = None
+    amount: int | None = None
+    currency: str = "gbp"
+    plan_name: str | None = None
+    message: str
+
+
 class PortalSessionResponse(BaseModel):
     status: Literal["ready", "not_configured"]
     portal_url: str | None = None

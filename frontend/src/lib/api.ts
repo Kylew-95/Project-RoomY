@@ -132,6 +132,19 @@ export const api = {
       "/api/billing/checkout-session",
       { method: "POST", body: JSON.stringify({ plan }) }
     ),
+  createElementsIntent: (plan: "pro" | "studio" | "topup") =>
+    apiFetch<{
+      status: "ready" | "not_configured";
+      client_secret: string | null;
+      mode: "payment" | "subscription" | null;
+      amount: number | null;
+      currency: string;
+      plan_name: string | null;
+      message: string;
+    }>("/api/billing/elements-intent", {
+      method: "POST",
+      body: JSON.stringify({ plan }),
+    }),
   createPortalSession: () =>
     apiFetch<{ status: "ready" | "not_configured"; portal_url: string | null; message: string }>(
       "/api/billing/portal-session",

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from schemas.billing import (
     CheckoutSessionRequest,
     CheckoutSessionResponse,
+    ElementsIntentResponse,
     PortalSessionResponse,
     SubscriptionStatusResponse,
     WebhookAckResponse,
@@ -55,6 +56,15 @@ def create_checkout_session(
         cancel_url=payload.cancel_url,
     )
     return CheckoutSessionResponse(**result)
+
+
+@router.post("/elements-intent", response_model=ElementsIntentResponse)
+def create_elements_intent(
+    payload: CheckoutSessionRequest,
+    current_user: dict = Depends(get_current_user),
+) -> ElementsIntentResponse:
+    result = stripe_service.create_elements_intent(user=current_user, plan=payload.plan)
+    return ElementsIntentResponse(**result)
 
 
 @router.post("/portal-session", response_model=PortalSessionResponse)
