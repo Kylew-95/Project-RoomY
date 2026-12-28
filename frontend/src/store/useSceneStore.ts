@@ -31,6 +31,7 @@ interface SceneStore {
   future: SceneState[];
   selectedId: string | null;
   selectedType: "wall" | "divider" | "furniture" | "floor" | null;
+  pickingGroupId: string | null;
   isDraggingObject: boolean;
   orbitMode: boolean;
   snapSettings: SnapSettings;
@@ -46,6 +47,7 @@ interface SceneStore {
   markSaved: () => void;
   bumpLibraryRevision: () => void;
   select: (id: string | null, type?: "wall" | "divider" | "furniture" | "floor" | null) => void;
+  setPickingGroupId: (id: string | null) => void;
   setDraggingObject: (dragging: boolean) => void;
   toggleOrbitMode: () => void;
   setViewMode: (mode: ViewMode) => void;
@@ -94,12 +96,13 @@ interface SceneStore {
 const pushHistory = (past: SceneState[], scene: SceneState) =>
   [...past.slice(-29), scene];
 
-export const useSceneStore = create<SceneStore>((set) => ({
+export const useSceneStore = create<SceneStore>((set, get) => ({
   scene: EMPTY_SCENE_STATE,
   past: [],
   future: [],
   selectedId: null,
   selectedType: null,
+  pickingGroupId: null,
   isDraggingObject: false,
   orbitMode: false,
   snapSettings: {
@@ -151,7 +154,16 @@ export const useSceneStore = create<SceneStore>((set) => ({
     })),
   markSaved: () => set({ dirty: false }),
   bumpLibraryRevision: () => set((state) => ({ libraryRevision: state.libraryRevision + 1 })),
-  select: (id, type = null) => set({ selectedId: id, selectedType: id ? type : null }),
+  select: (id, type = null) => {
+    const pickId = get().pickingGroupId;
+    if (pickId && id) {
+      get().toggleItemInGroup(pickId, id);
+      set({ selectedId: id, selectedType: type });
+      return;
+    }
+    set({ selectedId: id, selectedType: id ? type : null });
+  },
+  setPickingGroupId: (pickingGroupId) => set({ pickingGroupId }),
   setDraggingObject: (isDraggingObject) => set({ isDraggingObject }),
   toggleOrbitMode: () => set((state) => ({ orbitMode: !state.orbitMode, selectedId: !state.orbitMode ? null : state.selectedId, selectedType: !state.orbitMode ? null : state.selectedType })),
   setViewMode: (viewMode) => set({ viewMode }),

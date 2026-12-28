@@ -413,9 +413,53 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const curveDeg = item.stair_curve_deg ?? 0;
                 const stepH = item.height_m / steps;
                 const color = outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color;
+                const stairMat = item.stair_material || "default";
+                const treadColor = outOfBounds
+                  ? "#ef4444"
+                  : isSelected
+                    ? "#d97706"
+                    : stairMat === "wood"
+                      ? "#a47148"
+                      : stairMat === "glass"
+                        ? "#bae6fd"
+                        : stairMat === "brick"
+                          ? "#9a4f3f"
+                          : stairMat === "mortar"
+                            ? "#9ca3af"
+                            : stairMat === "carpet"
+                              ? "#4b5563"
+                              : item.color;
+                const treadRough =
+                  stairMat === "glass"
+                    ? 0.1
+                    : stairMat === "carpet"
+                      ? 0.98
+                      : stairMat === "brick" || stairMat === "mortar"
+                        ? 0.92
+                        : stairMat === "wood"
+                          ? 0.65
+                          : 0.6;
+                const treadMetal = stairMat === "glass" ? 0.08 : 0.05;
+                const treadGlass = stairMat === "glass" && !outOfBounds;
                 const railMode = item.stair_rails || "none";
                 const railH = Math.max(0.6, Math.min(1.4, item.stair_rail_height_m ?? 0.95));
-                const railColor = outOfBounds ? "#ef4444" : "#27272a";
+                const railStyle = item.stair_rail_style || "metal";
+                const innerRailStyle = item.stair_inner_rail_style || railStyle;
+                const getRailProps = (style: "metal" | "wood" | "glass" | "brick") => ({
+                  color: outOfBounds
+                    ? "#ef4444"
+                    : style === "wood"
+                      ? "#8b5a2b"
+                      : style === "brick"
+                        ? "#9a4f3f"
+                        : "#27272a",
+                  roughness: style === "brick" ? 0.92 : style === "wood" ? 0.68 : 0.35,
+                  metalness: style === "metal" ? 0.6 : 0.05,
+                  isGlass: style === "glass",
+                  isBrick: style === "brick",
+                });
+                const outerProps = getRailProps(railStyle);
+                const innerProps = getRailProps(innerRailStyle);
 
                 const makeRailTube = (pts: THREE.Vector3[]) => {
                   if (pts.length < 2) return null;
@@ -425,12 +469,17 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
 
                 if (Math.abs(curveDeg) < 1) {
                   const stepD = item.depth_m / steps;
-                  const sideXs =
+                  const sideRails =
                     railMode === "both"
-                      ? [-item.width_m / 2 + 0.03, item.width_m / 2 - 0.03]
+                      ? [
+                          { x: -item.width_m / 2 + 0.03, props: innerProps },
+                          { x: item.width_m / 2 - 0.03, props: outerProps },
+                        ]
                       : railMode === "outer"
-                        ? [item.width_m / 2 - 0.03]
-                        : [];
+                        ? [{ x: item.width_m / 2 - 0.03, props: outerProps }]
+                        : railMode === "inner"
+                          ? [{ x: -item.width_m / 2 + 0.03, props: innerProps }]
+                          : [];
                   return (
                     <group>
                       {Array.from({ length: steps }).map((_, idx) => {
@@ -440,27 +489,38 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                           <group key={idx}>
                             <mesh position={[0, h / 2, z]} castShadow receiveShadow>
                               <boxGeometry args={[item.width_m, h, stepD]} />
-                              <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
+                              {treadGlass ? (
+                                <meshPhysicalMaterial
+                                  color={treadColor}
+                                  transparent
+                                  opacity={0.42}
+                                  roughness={0.1}
+                                  metalness={0.08}
+                                  side={THREE.DoubleSide}
+                                />
+                              ) : (
+                                <meshStandardMaterial color={treadColor} roughness={treadRough} metalness={treadMetal} />
+                              )}
                             </mesh>
-                            {sideXs.map((rx, rIdx) => (
-                              <mesh key={rIdx} position={[rx, h + railH / 2, z]} castShadow>
+                            {sideRails.map((sr, rIdx) => (
+                              <mesh key={rIdx} position={[sr.x, h + railH / 2, z]} castShadow>
                                 <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
-                                <meshStandardMaterial color={railColor} roughness={0.4} metalness={0.5} />
+                                <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                               </mesh>
                             ))}
                           </group>
                         );
                       })}
-                      {sideXs.map((rx, rIdx) => {
+                      {sideRails.map((sr, rIdx) => {
                         const pts = Array.from({ length: steps }).map((_, idx) => {
                           const h = stepH * (idx + 1);
                           const z = -item.depth_m / 2 + stepD * (idx + 0.5);
-                          return new THREE.Vector3(rx, h + railH, z);
+                          return new THREE.Vector3(sr.x, h + railH, z);
                         });
                         const tube = makeRailTube(pts);
                         return tube ? (
                           <mesh key={`rail-${rIdx}`} geometry={tube} castShadow>
-                            <meshStandardMaterial color={railColor} roughness={0.35} metalness={0.6} />
+                            <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                           </mesh>
                         ) : null;
                       })}
@@ -469,18 +529,24 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 }
 
                 // Curved / Spiral staircase with adjustable inner radius (center opening) & optional rails
+                const startRad = ((item.stair_start_deg ?? 0) * Math.PI) / 180;
                 const totalRad = (curveDeg * Math.PI) / 180;
                 const innerRadius = Math.max(0.05, item.stair_radius_m ?? 0.25);
                 const treadLen = Math.max(0.5, item.width_m * 0.75);
                 const outerRadius = innerRadius + treadLen;
                 const treadW = Math.max(0.26, ((Math.abs(totalRad) * outerRadius) / steps) * 1.32);
                 const showPole = Math.abs(curveDeg) >= 90 && innerRadius <= 0.4;
-                const railRadii =
+                const spiralRails =
                   railMode === "both"
-                    ? [outerRadius - 0.04, innerRadius + 0.04]
+                    ? [
+                        { r: outerRadius - 0.04, props: outerProps },
+                        { r: innerRadius + 0.04, props: innerProps },
+                      ]
                     : railMode === "outer"
-                      ? [outerRadius - 0.04]
-                      : [];
+                      ? [{ r: outerRadius - 0.04, props: outerProps }]
+                      : railMode === "inner"
+                        ? [{ r: innerRadius + 0.04, props: innerProps }]
+                        : [];
                 return (
                   <group>
                     {showPole && (
@@ -491,38 +557,108 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     )}
                     {Array.from({ length: steps }).map((_, idx) => {
                       const t = steps > 1 ? idx / (steps - 1) : 0;
-                      const angle = t * totalRad;
+                      const angle = startRad + t * totalRad;
                       const y = stepH * (idx + 1) - stepH / 2;
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle, 0]}>
                           <mesh position={[innerRadius + treadLen / 2, 0, 0]} castShadow receiveShadow>
                             <boxGeometry args={[treadLen, Math.max(0.05, stepH * 0.65), treadW]} />
-                            <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
+                            {treadGlass ? (
+                              <meshPhysicalMaterial
+                                color={treadColor}
+                                transparent
+                                opacity={0.42}
+                                roughness={0.1}
+                                metalness={0.08}
+                                side={THREE.DoubleSide}
+                              />
+                            ) : (
+                              <meshStandardMaterial color={treadColor} roughness={treadRough} metalness={treadMetal} />
+                            )}
                           </mesh>
-                          {railRadii.map((rr, rIdx) => (
-                            <mesh key={rIdx} position={[rr, railH / 2, 0]} castShadow>
+                          {spiralRails.map((sr, rIdx) => (
+                            <mesh key={rIdx} position={[sr.r, railH / 2, 0]} castShadow>
                               <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
-                              <meshStandardMaterial color={railColor} roughness={0.4} metalness={0.5} />
+                              <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                             </mesh>
                           ))}
                         </group>
                       );
                     })}
-                    {railRadii.map((rr, rIdx) => {
+                    {spiralRails.map((sr, rIdx) => {
                       const pts = Array.from({ length: steps }).map((_, idx) => {
                         const t = steps > 1 ? idx / (steps - 1) : 0;
-                        const angle = t * totalRad;
+                        const angle = startRad + t * totalRad;
                         const y = stepH * (idx + 1) - stepH / 2 + railH;
-                        // Matches group rotation=[0, angle, 0] local point [rr, 0, 0]
-                        return new THREE.Vector3(Math.cos(angle) * rr, y, -Math.sin(angle) * rr);
+                        // Matches group rotation=[0, angle, 0] local point [sr.r, 0, 0]
+                        return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
                       });
                       const tube = makeRailTube(pts);
                       return tube ? (
                         <mesh key={`srail-${rIdx}`} geometry={tube} castShadow>
-                          <meshStandardMaterial color={railColor} roughness={0.35} metalness={0.6} />
+                          <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                         </mesh>
                       ) : null;
                     })}
+                    {spiralRails
+                      .filter((sr) => sr.props.isGlass)
+                      .map((sr, rIdx) => (
+                        <group key={`sglass-${rIdx}`}>
+                          {Array.from({ length: steps - 1 }).map((_, idx) => {
+                            const t1 = idx / (steps - 1);
+                            const t2 = (idx + 1) / (steps - 1);
+                            const a1 = startRad + t1 * totalRad;
+                            const a2 = startRad + t2 * totalRad;
+                            const midA = (a1 + a2) / 2;
+                            const y1 = stepH * (idx + 1) - stepH / 2;
+                            const segLen = Math.max(0.08, Math.abs(a2 - a1) * sr.r * 1.05);
+                            return (
+                              <mesh
+                                key={idx}
+                                position={[Math.cos(midA) * sr.r, y1 + railH / 2, -Math.sin(midA) * sr.r]}
+                                rotation={[0, midA + Math.PI / 2, 0]}
+                              >
+                                <boxGeometry args={[segLen, Math.max(0.2, railH - 0.08), 0.02]} />
+                                <meshPhysicalMaterial
+                                  color="#bae6fd"
+                                  transparent
+                                  opacity={0.35}
+                                  roughness={0.12}
+                                  metalness={0.05}
+                                  side={THREE.DoubleSide}
+                                />
+                              </mesh>
+                            );
+                          })}
+                        </group>
+                      ))}
+                    {spiralRails
+                      .filter((sr) => sr.props.isBrick)
+                      .map((sr, rIdx) => (
+                        <group key={`sbrick-${rIdx}`}>
+                          {Array.from({ length: steps - 1 }).map((_, idx) => {
+                            const t1 = idx / (steps - 1);
+                            const t2 = (idx + 1) / (steps - 1);
+                            const a1 = startRad + t1 * totalRad;
+                            const a2 = startRad + t2 * totalRad;
+                            const midA = (a1 + a2) / 2;
+                            const y1 = stepH * (idx + 1) - stepH / 2;
+                            const segLen = Math.max(0.08, Math.abs(a2 - a1) * sr.r * 1.08);
+                            return (
+                              <mesh
+                                key={idx}
+                                position={[Math.cos(midA) * sr.r, y1 + railH / 2, -Math.sin(midA) * sr.r]}
+                                rotation={[0, midA + Math.PI / 2, 0]}
+                                castShadow
+                                receiveShadow
+                              >
+                                <boxGeometry args={[segLen, railH, 0.11]} />
+                                <meshStandardMaterial color={sr.props.color} roughness={0.92} metalness={0.02} />
+                              </mesh>
+                            );
+                          })}
+                        </group>
+                      ))}
                   </group>
                 );
               })()}

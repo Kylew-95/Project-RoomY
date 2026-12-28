@@ -1187,31 +1187,34 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const curvedGeo = useMemo<THREE.BufferGeometry | null>(() => {
     if (!isCurvedDivider) return null;
     const radSpan = (curveDeg * Math.PI) / 180;
-    const radius = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
+    const radiusX = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
+    const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
     const halfT = Math.max(0.01, divider.thickness_m / 2);
-    const outerR = radius + halfT;
-    const innerR = Math.max(0.02, radius - halfT);
+    const outerRx = radiusX + halfT;
+    const outerRz = radiusZ + halfT;
+    const innerRx = Math.max(0.02, radiusX - halfT);
+    const innerRz = Math.max(0.02, radiusZ - halfT);
     const segs = Math.max(16, Math.round((curveDeg / 360) * 64));
     const startAngle = -radSpan / 2;
 
     const shape = new THREE.Shape();
     if (curveDeg >= 359) {
-      // Full hollow cylinder around spiral/circular stairs
-      shape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+      // Full hollow cylinder/oval around spiral or circular stairs
+      shape.absellipse(0, 0, outerRx, outerRz, 0, Math.PI * 2, false, 0);
       const hole = new THREE.Path();
-      hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+      hole.absellipse(0, 0, innerRx, innerRz, 0, Math.PI * 2, true, 0);
       shape.holes.push(hole);
     } else {
       for (let i = 0; i <= segs; i++) {
         const a = startAngle + (i / segs) * radSpan;
-        const x = Math.cos(a) * outerR;
-        const y = Math.sin(a) * outerR;
+        const x = Math.cos(a) * outerRx;
+        const y = Math.sin(a) * outerRz;
         if (i === 0) shape.moveTo(x, y);
         else shape.lineTo(x, y);
       }
       for (let i = segs; i >= 0; i--) {
         const a = startAngle + (i / segs) * radSpan;
-        shape.lineTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+        shape.lineTo(Math.cos(a) * innerRx, Math.sin(a) * innerRz);
       }
       shape.closePath();
     }
@@ -1219,7 +1222,15 @@ function DividerMesh({ divider }: { divider: Divider }) {
     const geo = new THREE.ExtrudeGeometry(shape, { depth: divider.height_m, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     return geo;
-  }, [isCurvedDivider, curveDeg, divider.curve_radius_m, divider.width_m, divider.thickness_m, divider.height_m]);
+  }, [
+    isCurvedDivider,
+    curveDeg,
+    divider.curve_radius_m,
+    divider.curve_radius_z_m,
+    divider.width_m,
+    divider.thickness_m,
+    divider.height_m,
+  ]);
 
   useEffect(() => {
     return () => {

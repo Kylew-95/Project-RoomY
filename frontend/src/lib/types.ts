@@ -73,6 +73,8 @@ export interface Divider {
   curve_deg?: number;
   /** Inner/centerline radius in meters when curved (defaults to width_m / 2). */
   curve_radius_m?: number;
+  /** Optional independent Z radius for oval/asymmetric curved dividers. */
+  curve_radius_z_m?: number;
   hidden?: boolean;
   locked?: boolean;
 }
@@ -100,9 +102,13 @@ export interface FurnitureItem {
   shape?: FurnitureShape;
   stair_steps?: number;
   stair_curve_deg?: number;
+  stair_start_deg?: number;
   stair_radius_m?: number;
-  stair_rails?: "none" | "outer" | "both";
+  stair_rails?: "none" | "outer" | "inner" | "both";
   stair_rail_height_m?: number;
+  stair_rail_style?: "metal" | "wood" | "glass" | "brick";
+  stair_inner_rail_style?: "metal" | "wood" | "glass" | "brick";
+  stair_material?: "default" | "wood" | "glass" | "brick" | "mortar" | "carpet";
   hidden?: boolean;
   locked?: boolean;
   category?: string;

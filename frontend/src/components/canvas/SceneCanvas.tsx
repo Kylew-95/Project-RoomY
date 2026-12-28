@@ -186,6 +186,9 @@ export function SceneCanvas({
   const floorings = useSceneStore((s) => s.scene.floorings);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
+  const pickingGroupId = useSceneStore((s) => s.pickingGroupId);
+  const setPickingGroupId = useSceneStore((s) => s.setPickingGroupId);
+  const groups = useSceneStore((s) => s.scene.groups);
   const select = useSceneStore((s) => s.select);
   const orbitMode = useSceneStore((s) => s.orbitMode);
   const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
@@ -207,8 +210,27 @@ export function SceneCanvas({
       : null;
   const activeFloorLabel = activeLevel ? `Level ${activeLevel.levelNum}` : null;
 
+  const pickingGroup = pickingGroupId
+    ? (groups || []).find((g) => g.id === pickingGroupId) ?? null
+    : null;
+
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
+      {pickingGroup && (
+        <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
+          <span className="h-2 w-2 rounded-full bg-[#7ee85a]" />
+          <span>
+            Picking for <strong>{pickingGroup.name}</strong> ({pickingGroup.memberIds.length} items) — click items in 3D
+          </span>
+          <button
+            type="button"
+            onClick={() => setPickingGroupId(null)}
+            className="rounded-lg bg-[#7ee85a] px-2.5 py-1 text-[11px] font-semibold text-[#000001] hover:bg-[#94f073]"
+          >
+            Done
+          </button>
+        </div>
+      )}
       {distinctLevels.length > 0 && (
         <div className="pointer-events-auto absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-xl border border-white/15 bg-[#0d0d0d]/85 p-1.5 text-[11px] text-white/90 shadow-lg backdrop-blur">
           <span className="px-1.5 pb-0.5 text-center text-[9px] font-semibold uppercase tracking-wider text-white/50">

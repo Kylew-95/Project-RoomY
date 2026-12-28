@@ -81,6 +81,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
   const select = useSceneStore((s) => s.select);
+  const pickingGroupId = useSceneStore((s) => s.pickingGroupId);
+  const setPickingGroupId = useSceneStore((s) => s.setPickingGroupId);
   const snapSettings = useSceneStore((s) => s.snapSettings);
   const toggleSnap = useSceneStore((s) => s.toggleSnap);
 
@@ -371,6 +373,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       className="h-6 min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 text-[11px] font-semibold text-foreground outline-none focus:border-[#7ee85a] focus:bg-background"
                       aria-label="Group name"
                     />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPickingGroupId(pickingGroupId === grp.id ? null : grp.id)
+                      }
+                      className={`rounded border px-1.5 py-0.5 text-[9px] font-medium transition ${
+                        pickingGroupId === grp.id
+                          ? "border-[#7ee85a] bg-[#7ee85a] text-[#000001]"
+                          : "border-[#7ee85a]/40 text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                      }`}
+                    >
+                      {pickingGroupId === grp.id ? "Picking..." : "Pick in 3D"}
+                    </button>
                     <button
                       type="button"
                       onClick={() => setExpandedGroupId(isExpanded ? null : grp.id)}
@@ -1010,31 +1025,77 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     ))}
                   </div>
                   {Math.abs(selectedFurniture.stair_curve_deg ?? 0) >= 1 && (
-                    <label className="block space-y-1 pt-1">
-                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                        <span>Spiral Radius</span>
-                        <span>{(selectedFurniture.stair_radius_m ?? 0.25).toFixed(2)} m</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.05}
-                        max={4.0}
-                        step={0.05}
-                        value={selectedFurniture.stair_radius_m ?? 0.25}
-                        onChange={(e) =>
-                          updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
-                        }
-                        className="w-full accent-[#7ee85a]"
-                      />
-                    </label>
+                    <>
+                      <label className="block space-y-1 pt-1">
+                        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                          <span>Start Angle (Bottom)</span>
+                          <span>{Math.round(selectedFurniture.stair_start_deg ?? 0)}°</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={-180}
+                          max={180}
+                          step={5}
+                          value={selectedFurniture.stair_start_deg ?? 0}
+                          onChange={(e) =>
+                            updateFurniture(selectedFurniture.id, { stair_start_deg: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#7ee85a]"
+                        />
+                      </label>
+                      <label className="block space-y-1 pt-1">
+                        <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+                          <span>Spiral Radius</span>
+                          <span>{(selectedFurniture.stair_radius_m ?? 0.25).toFixed(2)} m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.05}
+                          max={4.0}
+                          step={0.05}
+                          value={selectedFurniture.stair_radius_m ?? 0.25}
+                          onChange={(e) =>
+                            updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#7ee85a]"
+                        />
+                      </label>
+                    </>
                   )}
                   <div className="space-y-1 pt-1">
-                    <span className="text-[10px] text-muted-foreground">Handrails</span>
+                    <span className="text-[10px] text-muted-foreground">Stair Material</span>
                     <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: "default", label: "Color" },
+                          { id: "wood", label: "Wood" },
+                          { id: "glass", label: "Glass" },
+                          { id: "brick", label: "Brick" },
+                          { id: "mortar", label: "Mortar" },
+                          { id: "carpet", label: "Carpet" },
+                        ] as const
+                      ).map((opt) => (
+                        <Button
+                          key={opt.id}
+                          type="button"
+                          size="sm"
+                          variant={(selectedFurniture.stair_material || "default") === opt.id ? "default" : "outline"}
+                          className="h-6 px-1 text-[9px]"
+                          onClick={() => updateFurniture(selectedFurniture.id, { stair_material: opt.id })}
+                        >
+                          {opt.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1 pt-1">
+                    <span className="text-[10px] text-muted-foreground">Handrails</span>
+                    <div className="grid grid-cols-4 gap-1">
                       {(
                         [
                           { id: "none", label: "None" },
                           { id: "outer", label: "Outer" },
+                          { id: "inner", label: "Inner" },
                           { id: "both", label: "Both" },
                         ] as const
                       ).map((opt) => (
@@ -1052,23 +1113,85 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     </div>
                   </div>
                   {(selectedFurniture.stair_rails || "none") !== "none" && (
-                    <label className="block space-y-0.5">
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                        <span>Rail Height</span>
-                        <span>{(selectedFurniture.stair_rail_height_m ?? 0.95).toFixed(2)} m</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={0.6}
-                        max={1.4}
-                        step={0.05}
-                        value={selectedFurniture.stair_rail_height_m ?? 0.95}
-                        onChange={(e) =>
-                          updateFurniture(selectedFurniture.id, { stair_rail_height_m: Number(e.target.value) })
-                        }
-                        className="w-full accent-[#7ee85a]"
-                      />
-                    </label>
+                    <div className="space-y-1.5">
+                      {(selectedFurniture.stair_rails === "outer" || selectedFurniture.stair_rails === "both") && (
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-muted-foreground">Outer Rail Material</span>
+                          <div className="grid grid-cols-4 gap-1">
+                            {(
+                              [
+                                { id: "metal", label: "Metal" },
+                                { id: "wood", label: "Wood" },
+                                { id: "glass", label: "Glass" },
+                                { id: "brick", label: "Brick" },
+                              ] as const
+                            ).map((opt) => (
+                              <Button
+                                key={opt.id}
+                                type="button"
+                                size="sm"
+                                variant={(selectedFurniture.stair_rail_style || "metal") === opt.id ? "default" : "outline"}
+                                className="h-6 px-1 text-[9px]"
+                                onClick={() => updateFurniture(selectedFurniture.id, { stair_rail_style: opt.id })}
+                              >
+                                {opt.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(selectedFurniture.stair_rails === "inner" || selectedFurniture.stair_rails === "both") && (
+                        <div className="space-y-1">
+                          <span className="text-[10px] text-muted-foreground">Inner Rail Material</span>
+                          <div className="grid grid-cols-4 gap-1">
+                            {(
+                              [
+                                { id: "metal", label: "Metal" },
+                                { id: "wood", label: "Wood" },
+                                { id: "glass", label: "Glass" },
+                                { id: "brick", label: "Brick" },
+                              ] as const
+                            ).map((opt) => (
+                              <Button
+                                key={opt.id}
+                                type="button"
+                                size="sm"
+                                variant={
+                                  (selectedFurniture.stair_inner_rail_style ||
+                                    selectedFurniture.stair_rail_style ||
+                                    "metal") === opt.id
+                                    ? "default"
+                                    : "outline"
+                                }
+                                className="h-6 px-1 text-[9px]"
+                                onClick={() =>
+                                  updateFurniture(selectedFurniture.id, { stair_inner_rail_style: opt.id })
+                                }
+                              >
+                                {opt.label}
+                              </Button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <label className="block space-y-0.5">
+                        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                          <span>Rail Height</span>
+                          <span>{(selectedFurniture.stair_rail_height_m ?? 0.95).toFixed(2)} m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.6}
+                          max={1.4}
+                          step={0.05}
+                          value={selectedFurniture.stair_rail_height_m ?? 0.95}
+                          onChange={(e) =>
+                            updateFurniture(selectedFurniture.id, { stair_rail_height_m: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#7ee85a]"
+                        />
+                      </label>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1974,21 +2097,73 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               ))}
             </div>
             {(selectedDivider.curve_deg ?? 0) >= 1 && (
-              <label className="block space-y-0.5 pt-1">
-                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>Radius</span>
-                  <span>{(selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.25}
-                  max={5}
-                  step={0.05}
-                  value={selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
-                  onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_m: Number(e.target.value) })}
-                  className="w-full accent-[#7ee85a]"
-                />
-              </label>
+              <div className="space-y-1.5 pt-1">
+                <label className="block space-y-0.5">
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>Radius X</span>
+                    <span>{(selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={5}
+                    step={0.05}
+                    value={selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
+                    onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_m: Number(e.target.value) })}
+                    className="w-full accent-[#7ee85a]"
+                  />
+                </label>
+                <label className="block space-y-0.5">
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>Radius Z</span>
+                    <span>
+                      {(selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={5}
+                    step={0.05}
+                    value={selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
+                    onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_z_m: Number(e.target.value) })}
+                    className="w-full accent-[#7ee85a]"
+                  />
+                </label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                  disabled={!scene.furniture.some((f) => f.shape === "stairs" && Math.abs(f.stair_curve_deg ?? 0) >= 1)}
+                  onClick={() => {
+                    const spiralStairs = scene.furniture.filter(
+                      (f) => f.shape === "stairs" && Math.abs(f.stair_curve_deg ?? 0) >= 1
+                    );
+                    if (spiralStairs.length === 0) return;
+                    const nearest = spiralStairs.sort(
+                      (a, b) =>
+                        Math.hypot(a.x - selectedDivider.x, a.z - selectedDivider.z) -
+                        Math.hypot(b.x - selectedDivider.x, b.z - selectedDivider.z)
+                    )[0];
+                    const innerR = Math.max(0.05, nearest.stair_radius_m ?? 0.25);
+                    const treadLen = Math.max(0.5, nearest.width_m * 0.75);
+                    const outerR = innerR + treadLen + selectedDivider.thickness_m / 2;
+                    const arcDeg = Math.max(30, Math.min(360, Math.abs(nearest.stair_curve_deg ?? 180)));
+                    updateDivider(selectedDivider.id, {
+                      x: nearest.x,
+                      y: nearest.y,
+                      z: nearest.z,
+                      height_m: nearest.height_m,
+                      curve_deg: Math.round(arcDeg),
+                      curve_radius_m: Number(outerR.toFixed(2)),
+                      curve_radius_z_m: Number(outerR.toFixed(2)),
+                    });
+                  }}
+                >
+                  Match Nearby Spiral Stairs
+                </Button>
+              </div>
             )}
           </div>
           <div className="grid grid-cols-3 gap-2">
