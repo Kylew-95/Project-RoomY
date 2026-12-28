@@ -118,7 +118,7 @@ function CheckoutForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Express wallets (Apple Pay, Google Pay, Link) */}
+      {/* 1. Apple Pay & Google Pay ALWAYS on top */}
       <ExpressCheckoutElement
         onConfirm={handleExpressConfirm}
         options={{
@@ -126,11 +126,28 @@ function CheckoutForm({
           buttonType: { applePay: "subscribe", googlePay: "pay" },
           layout: {
             maxColumns: 1,
-            maxRows: 3,
+            maxRows: 2,
           },
           paymentMethods: {
             applePay: "auto",
             googlePay: "auto",
+            link: "never",
+          },
+        }}
+      />
+
+      {/* 2. Link ALWAYS directly underneath G Pay / Apple Pay */}
+      <ExpressCheckoutElement
+        onConfirm={handleExpressConfirm}
+        options={{
+          buttonHeight: 44,
+          layout: {
+            maxColumns: 1,
+            maxRows: 1,
+          },
+          paymentMethods: {
+            applePay: "never",
+            googlePay: "never",
             link: "auto",
           },
         }}
