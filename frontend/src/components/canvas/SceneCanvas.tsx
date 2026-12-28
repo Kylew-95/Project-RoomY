@@ -80,7 +80,7 @@ function WalkControls() {
   useFrame((_, delta) => {
     const keys = keysRef.current;
     if (keys.size === 0) return;
-    const speed = (keys.has("shift") ? 18.0 : 9.0) * Math.min(delta, 0.05);
+    const speed = (keys.has("shift") ? 28.0 : 15.0) * Math.min(delta, 0.05);
     const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
     forward.y = 0;
