@@ -564,7 +564,10 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         setDraggingObject(true);
                         const dom = gl.domElement;
                         dom.style.cursor = "move";
-                        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -worldY);
+                        const parentGroup = e.object.parent;
+                        const worldPos = new THREE.Vector3();
+                        e.object.getWorldPosition(worldPos);
+                        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -worldPos.y);
 
                         const onMove = (moveEv: PointerEvent) => {
                           const rect = dom.getBoundingClientRect();
@@ -574,11 +577,17 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                           );
                           raycaster.setFromCamera(ndc, camera);
                           if (!raycaster.ray.intersectPlane(plane, hitPoint)) return;
-                          // Convert world hit point back into step-local [x, z]
-                          const dx = hitPoint.x - item.x;
-                          const dz = hitPoint.z - item.z;
-                          const localX = dx * cosA - dz * sinA;
-                          const localZ = dx * sinA + dz * cosA;
+                          // Exact Three.js matrix inverse — NEVER inverts regardless of rotation, flip, or spiral angle!
+                          let localX = hitPoint.x - item.x;
+                          let localZ = hitPoint.z - item.z;
+                          if (parentGroup) {
+                            const localPt = parentGroup.worldToLocal(hitPoint.clone());
+                            localX = localPt.x;
+                            localZ = localPt.z;
+                          } else {
+                            localX = (hitPoint.x - item.x) * cosA - (hitPoint.z - item.z) * sinA;
+                            localZ = (hitPoint.x - item.x) * sinA + (hitPoint.z - item.z) * cosA;
+                          }
                           const nextCorners: [number, number][] = corners.map((pt, i) =>
                             i === cIdx ? [Number(localX.toFixed(3)), Number(localZ.toFixed(3))] : pt
                           );

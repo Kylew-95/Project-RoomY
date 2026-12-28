@@ -471,11 +471,17 @@ export default function BillingPage() {
                     <span className="text-3xl font-bold">
                       {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
                         ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
-                        : displayPrice}
+                        : !isCustom && audience === "team" && plan.name === "RoomY Team Plus"
+                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) + Math.max(0, teamSeats - 3) * (cycle === "annual" ? 29 : 39)}`
+                          : displayPrice}
                     </span>
                     {displayPeriod && (
                       <span className="text-xs text-white/45">
-                        {plan.name === "RoomY Team Studio" ? "/ mo total" : displayPeriod}
+                        {plan.name === "RoomY Team Studio"
+                          ? "/ mo total"
+                          : plan.name === "RoomY Team Plus"
+                            ? `/ mo (3 seats incl.${Math.max(0, teamSeats - 3) > 0 ? ` + ${Math.max(0, teamSeats - 3)} extra` : ""})`
+                            : displayPeriod}
                       </span>
                     )}
                   </div>

@@ -54,7 +54,7 @@ export default function LoginPage() {
     setError(null);
     setGoogleLoading(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle(nextUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed.");
       setGoogleLoading(false);

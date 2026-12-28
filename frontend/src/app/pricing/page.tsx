@@ -332,16 +332,23 @@ export default function PricingPage() {
           const annualTotal = tier.annualMonthlyGbp * 12;
           const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12;
           const isTeamSeatsCard = (tier.id as string) === "team";
+          const isTeamPlusCard = (tier.id as string) === "team_plus";
+          const extraSeats = Math.max(0, teamSeats - 3);
+          const plusExtraRate = cycle === "annual" ? 29 : 39;
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
           const displayPrice = isTeamSeatsCard
             ? `£${priceNum * teamSeats}`
-            : live?.price_formatted || `£${priceNum}`;
+            : isTeamPlusCard
+              ? `£${priceNum + extraSeats * plusExtraRate}`
+              : live?.price_formatted || `£${priceNum}`;
           const displayPeriod = isTeamSeatsCard
             ? `/mo total (£${priceNum}/seat × ${teamSeats})`
-            : live?.interval
-              ? `/${live.interval}`
-              : "/month";
+            : isTeamPlusCard
+              ? `/mo total (3 seats incl.${extraSeats > 0 ? ` + ${extraSeats} × £${plusExtraRate}` : ""})`
+              : live?.interval
+                ? `/${live.interval}`
+                : "/month";
           return (
             <Card
               key={`${audience}-${tier.id}-${tier.name}`}
