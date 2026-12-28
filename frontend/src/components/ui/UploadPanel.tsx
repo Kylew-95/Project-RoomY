@@ -527,11 +527,37 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const handleFlooringSource = async (params: { file?: File; source_url?: string }) => {
     setBusy("flooring");
     setStatusMessage(null);
+    const derivedName = params.file?.name
+      ? params.file.name.replace(/\.[^.]+$/, "")
+      : params.source_url
+        ? decodeURIComponent(params.source_url.split("/").pop()?.split("?")[0] || "Material").replace(/\.[^.]+$/, "")
+        : "Custom Material";
     try {
-      const res = await api.flooringFromSource({ ...params, name: "Custom Swatch" });
+      const res = await api.flooringFromSource({ ...params, name: derivedName });
+      let persistentAlbedo = res.albedo_url;
+      // Upload directly to Supabase Storage so textures NEVER disappear on refresh or Railway redeploy
+      if (supabase && user && params.file) {
+        try {
+          const safeName = params.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const storagePath = `${user.id}/materials/${Date.now()}_${safeName}`;
+          const { error: upErr } = await supabase.storage
+            .from("room-media")
+            .upload(storagePath, params.file, { upsert: true, contentType: params.file.type || "image/png" });
+          if (!upErr) {
+            const { data: signed } = await supabase.storage
+              .from("room-media")
+              .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
+            if (signed?.signedUrl) {
+              persistentAlbedo = signed.signedUrl;
+            }
+          }
+        } catch {
+          // Fall back to backend URL if storage upload fails
+        }
+      }
       setFlooring({
         id: res.id,
-        name: res.name,
+        name: derivedName,
         source_url: res.source_url,
         pattern: "straight",
         rotation_deg: 0,
@@ -540,7 +566,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         grout_width_m: 0.004,
         grout_color: "#5b554c",
         base_color: res.base_color,
-        albedo_url: res.albedo_url,
+        albedo_url: persistentAlbedo,
         normal_url: res.normal_url,
         roughness_url: res.roughness_url,
         roughness: 0.65,
@@ -549,20 +575,20 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       if (supabase && user) {
         await supabase.from("flooring_materials").insert({
           user_id: user.id,
-          name: res.name,
+          name: derivedName,
           pattern: "straight",
           base_color: res.base_color,
           grout_color: "#5b554c",
           plank_width_m: 0.18,
           plank_length_m: 1.2,
-          albedo_url: res.albedo_url,
+          albedo_url: persistentAlbedo,
           normal_url: res.normal_url,
           roughness_url: res.roughness_url,
         });
         void refreshLibrary();
       }
       setFloorUrl("");
-      setStatusMessage("Seamless PBR flooring maps generated and applied.");
+      setStatusMessage(`Saved "${derivedName}" to Materials library.`);
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Flooring generation failed.");
     } finally {

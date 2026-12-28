@@ -791,7 +791,10 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       : 0;
                   const totalA = angle + rotExtra;
                   const treadThick = Math.max(0.05, stepH * 0.65);
-                  const topSurfaceY = isTop ? item.height_m : stepH * (idx + 1) - stepH / 2 + treadThick / 2;
+                  // Top step rail terminates at bottom of top step (underside); outer bottom starts at floor (y=0)
+                  const topSurfaceY = isTop
+                    ? item.height_m - treadThick
+                    : stepH * (idx + 1) - stepH / 2 + treadThick / 2;
                   const y =
                     isBottom && isOuter
                       ? addRailH
@@ -1044,7 +1047,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         outerRadius + Math.max(0, item.top_step_extend_m ?? 0) + Math.max(0, item.stair_landing_depth_m ?? 0)
                       );
                       const treadThick = Math.max(0.05, stepH * 0.65);
-                      const topTreadTopY = stepH * steps - stepH / 2 + treadThick / 2;
+                      // Match top tread surface exactly at item.height_m so landing & rail fuse with zero vertical drop
+                      const topTreadTopY = item.height_m;
                       const landThick = Math.max(0.06, treadThick);
                       const segs = Math.max(12, Math.round(arcDeg / 5));
 
@@ -1099,11 +1103,14 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                             )}
                           </mesh>
                           {spiralRails.map((sr, rIdx) => {
-                            const r = sr.isOuter ? landOuterR : landInnerR;
-                            const bottomPts = Array.from({ length: railArcSegs + 1 }).map((_, s) => {
+                            const r = sr.isOuter ? outerRadius + Math.max(0, item.top_step_extend_m ?? 0) : innerRadius - Math.max(0, item.top_step_extend_inner_m ?? 0);
+                            const connectPt = getSpiralRailPt(steps - 1, sr.isOuter, sr.r, false);
+                            const arcPts = Array.from({ length: railArcSegs + 1 }).map((_, s) => {
                               const a = endAngle + (dirSign * sweepRad * s) / railArcSegs;
                               return new THREE.Vector3(Math.cos(a) * r, topTreadTopY, -Math.sin(a) * r);
                             });
+                            // Prepend the exact stair top-rail vertex so landing rail fuses continuously with the stair rail
+                            const bottomPts = [connectPt, ...arcPts];
                             const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
                             const tube = makeRailTube(topPts);
                             const solidRibbon =
