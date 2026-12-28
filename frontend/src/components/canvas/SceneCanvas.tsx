@@ -67,7 +67,7 @@ function WalkControls() {
   useFrame((_, delta) => {
     const keys = keysRef.current;
     if (keys.size === 0) return;
-    const speed = (keys.has("shift") ? 8.5 : 4.2) * Math.min(delta, 0.05);
+    const speed = (keys.has("shift") ? 18.0 : 9.0) * Math.min(delta, 0.05);
     const forward = new THREE.Vector3();
     camera.getWorldDirection(forward);
     forward.y = 0;
@@ -83,10 +83,9 @@ function WalkControls() {
     if (move.lengthSq() === 0) return;
     move.normalize().multiplyScalar(speed);
     camera.position.add(move);
-    const orbit = controls as { target?: THREE.Vector3; update?: () => void } | null;
+    const orbit = controls as { target?: THREE.Vector3 } | null;
     if (orbit?.target) {
       orbit.target.add(move);
-      orbit.update?.();
     }
   });
 
@@ -315,7 +314,7 @@ export function SceneCanvas({
             })}
           {orbitMode && (
             <span className="mt-0.5 border-t border-white/15 px-1 pt-1 text-center text-[9px] text-[#7ee85a]">
-              {activeFloorLabel ? `${activeFloorLabel} · ` : ""}WASD · Q/E
+              {activeFloorLabel ? `${activeFloorLabel} · ` : ""}L-drag Rotate · WASD (Shift Fast)
             </span>
           )}
         </div>
@@ -390,12 +389,18 @@ export function SceneCanvas({
           enabled={!isDraggingObject}
           enableDamping
           dampingFactor={0.08}
+          rotateSpeed={0.9}
           zoomSpeed={3.2}
           panSpeed={1.25}
           minDistance={0.05}
           maxDistance={80}
           minPolarAngle={0.05}
           maxPolarAngle={Math.PI - 0.05}
+          mouseButtons={{
+            LEFT: THREE.MOUSE.ROTATE,
+            MIDDLE: THREE.MOUSE.DOLLY,
+            RIGHT: THREE.MOUSE.PAN,
+          }}
         />
         </Canvas>
       )}
