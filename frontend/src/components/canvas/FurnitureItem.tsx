@@ -1276,6 +1276,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     <boxGeometry args={[w, wt, d]} />
                     <meshStandardMaterial color={boxCol} roughness={0.55} metalness={0.1} />
                   </mesh>
+                  {/* Top roof / ceiling plate (hollow inside, solid enclosed shell) */}
+                  <mesh position={[0, h - wt / 2, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[w, wt, d]} />
+                    <meshStandardMaterial color={boxCol} roughness={0.55} metalness={0.1} />
+                  </mesh>
                   {/* Optional sliding lift doors on front (+Z) */}
                   {item.lift_has_doors && (
                     <>

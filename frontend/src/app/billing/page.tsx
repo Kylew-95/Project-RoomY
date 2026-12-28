@@ -76,28 +76,28 @@ const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
   team: [
     {
       id: "studio",
-      name: "Team Studio",
-      monthlyGbp: 49,
-      annualMonthlyGbp: 37,
-      desc: "Per-seat pricing for freelance duos & boutique design teams.",
+      name: "RoomY Team",
+      monthlyGbp: 59,
+      annualMonthlyGbp: 44,
+      desc: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
       highlighted: true,
       features: [
+        "Everything in solo Studio",
+        "Multi-seat collaboration & shared projects",
         "50 AI 3D credits / seat / month",
         "50 direct .glb uploads / seat / month",
-        "Shared project workspace (planned)",
-        "4K AI renders & custom material library",
       ],
     },
     {
       id: "business",
-      name: "Team Plus",
-      monthlyGbp: 0,
-      annualMonthlyGbp: 0,
+      name: "RoomY Team Plus",
+      monthlyGbp: 99,
+      annualMonthlyGbp: 74,
       desc: "Expanded quotas and team asset sharing for growing studios.",
       cta: "Contact Sales Team",
       features: [
-        "Everything in Team Studio",
-        "Custom AI 3D credit volume",
+        "Everything in RoomY Team",
+        "150 AI 3D credits / month",
         "Shared branded moodboards (planned)",
         "Dedicated onboarding session",
       ],
@@ -128,6 +128,7 @@ export default function BillingPage() {
   const { user, loading } = useAuth();
   const [audience, setAudience] = useState<AudienceTab>("my_plan");
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
+  const [teamSeats, setTeamSeats] = useState<number>(3);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
@@ -443,9 +444,33 @@ export default function BillingPage() {
                 <p className="mt-1 text-xs text-white/55">{displayDesc}</p>
                 <div className="mt-5">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-bold">{displayPrice}</span>
+                    <span className="text-3xl font-bold">
+                      {!isCustom && audience === "team" && plan.name === "RoomY Team"
+                        ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
+                        : displayPrice}
+                    </span>
                     {displayPeriod && <span className="text-xs text-white/45">{displayPeriod}</span>}
                   </div>
+                  {!isCustom && audience === "team" && plan.name === "RoomY Team" && (
+                    <div className="mt-2 rounded-lg border border-white/10 bg-black/30 p-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-white/70">Seats</span>
+                        <span className="font-semibold text-[#7ee85a]">{teamSeats} seats</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={2}
+                        max={25}
+                        step={1}
+                        value={teamSeats}
+                        onChange={(e) => setTeamSeats(Number(e.target.value))}
+                        className="mt-1 w-full accent-[#7ee85a]"
+                      />
+                      <p className="mt-0.5 text-[10px] text-white/50">
+                        £{cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat/mo × {teamSeats}
+                      </p>
+                    </div>
+                  )}
                   {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (
                     <p className="mt-1 text-[11px] text-[#7ee85a]">
                       £{annualTotal}/year · Save £{annualSavings}/yr vs monthly

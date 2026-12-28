@@ -80,28 +80,28 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
   team: [
     {
       id: "studio",
-      name: "Team Studio",
-      monthlyGbp: 49,
-      annualMonthlyGbp: 37,
-      description: "Per-seat pricing for freelance duos & boutique design teams.",
+      name: "RoomY Team",
+      monthlyGbp: 59,
+      annualMonthlyGbp: 44,
+      description: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
       highlighted: true,
       features: [
+        "Everything in solo Studio",
+        "Multi-seat collaboration & shared projects",
         "50 AI 3D credits / seat / month",
         "50 direct .glb uploads / seat / month",
-        "Shared project workspace (planned)",
-        "4K AI renders & custom material library",
         "Priority conversion queue",
       ],
     },
     {
       id: "business",
-      name: "Team Plus",
+      name: "RoomY Team Plus",
       monthlyGbp: 99,
       annualMonthlyGbp: 74,
       description: "Expanded quotas and team asset sharing for growing studios.",
       cta: "Contact / Waitlist",
       features: [
-        "Everything in Team Studio",
+        "Everything in RoomY Team",
         "150 AI 3D credits / month",
         "200 direct .glb uploads / month",
         "Shared branded moodboards (planned)",
@@ -149,6 +149,7 @@ export default function PricingPage() {
   const { user } = useAuth();
   const [audience, setAudience] = useState<AudienceTab>("my_plan");
   const [cycle, setCycle] = useState<BillingCycle>("annual");
+  const [teamSeats, setTeamSeats] = useState<number>(3);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [livePrices, setLivePrices] = useState<
@@ -233,6 +234,33 @@ export default function PricingPage() {
             );
           })}
         </div>
+
+        {/* Team Seats Slider (visible on Team Plan tab) */}
+        {audience === "team" && (
+          <div className="mx-auto mt-5 max-w-sm rounded-xl border border-[#7ee85a]/30 bg-[#0e120d] px-4 py-3 text-left">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-white/85">Team Seats</span>
+              <span className="font-bold text-[#7ee85a]">{teamSeats} seats</span>
+            </div>
+            <input
+              type="range"
+              min={2}
+              max={25}
+              step={1}
+              value={teamSeats}
+              onChange={(e) => setTeamSeats(Number(e.target.value))}
+              className="mt-2 w-full accent-[#7ee85a]"
+            />
+            <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
+              <span>
+                £{cycle === "annual" ? 44 : 59}/seat/mo × {teamSeats} seats
+              </span>
+              <span className="font-semibold text-white">
+                £{(cycle === "annual" ? 44 : 59) * teamSeats}/mo
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Monthly / Annual billing cycle toggle */}
         <div className="mt-4 flex items-center justify-center gap-3 text-sm">
