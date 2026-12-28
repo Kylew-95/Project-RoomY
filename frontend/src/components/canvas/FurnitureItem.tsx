@@ -707,16 +707,57 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const outerRadius = innerRadius + treadLen;
                 const treadW = Math.max(0.26, ((Math.abs(totalRad) * outerRadius) / steps) * 1.32);
                 const showPole = Math.abs(curveDeg) >= 90 && innerRadius <= 0.4;
+                const getSpiralRailPt = (idx: number, isOuter: boolean, baseR: number, addRailH: boolean) => {
+                  const isBottom = idx === 0;
+                  const isTop = idx === steps - 1;
+                  const t = steps > 1 ? idx / (steps - 1) : 0;
+                  const angle = startRad + t * totalRad;
+                  const rotExtra = isTop
+                    ? ((item.top_step_rotate_deg ?? 0) * Math.PI) / 180
+                    : isBottom
+                      ? ((item.bottom_step_rotate_deg ?? 0) * Math.PI) / 180
+                      : 0;
+                  const totalA = angle + rotExtra;
+                  const y = stepH * (idx + 1) - stepH / 2 + (addRailH ? railH : 0);
+                  const customCorners = isTop
+                    ? item.top_step_corners
+                    : isBottom
+                      ? item.bottom_step_corners
+                      : undefined;
+                  let localX = baseR;
+                  let localZ = 0;
+                  if (customCorners && customCorners.length === 4) {
+                    const c = isOuter ? (isTop ? customCorners[2] : customCorners[1]) : (isTop ? customCorners[3] : customCorners[0]);
+                    localX = c[0];
+                    localZ = c[1];
+                  } else if (isTop) {
+                    const topW = Math.max(0.18, treadW * (item.top_step_width_scale ?? 1));
+                    localX = isOuter
+                      ? outerRadius + (item.top_step_extend_m ?? 0)
+                      : innerRadius - (item.top_step_extend_inner_m ?? 0);
+                    // Anchor the top rail endpoint all the way to the far outer/inner corner of the top step
+                    localZ = topW / 2;
+                  } else if (isBottom) {
+                    localX = isOuter
+                      ? outerRadius + (item.bottom_step_extend_m ?? 0)
+                      : innerRadius - (item.bottom_step_extend_inner_m ?? 0);
+                  }
+                  const cosA = Math.cos(totalA);
+                  const sinA = Math.sin(totalA);
+                  // Apply Y-axis rotation: (x*cos + z*sin, -x*sin + z*cos)
+                  return new THREE.Vector3(localX * cosA + localZ * sinA, y, -localX * sinA + localZ * cosA);
+                };
+
                 const spiralRails =
                   railMode === "both"
                     ? [
-                        { r: outerRadius, props: outerProps },
-                        { r: innerRadius, props: innerProps },
+                        { r: outerRadius, isOuter: true, props: outerProps },
+                        { r: innerRadius, isOuter: false, props: innerProps },
                       ]
                     : railMode === "outer"
-                      ? [{ r: outerRadius, props: outerProps }]
+                      ? [{ r: outerRadius, isOuter: true, props: outerProps }]
                       : railMode === "inner"
-                        ? [{ r: innerRadius, props: innerProps }]
+                        ? [{ r: innerRadius, isOuter: false, props: innerProps }]
                         : [];
                 return (
                   <group>
@@ -818,13 +859,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       );
                     })}
                     {spiralRails.map((sr, rIdx) => {
-                      const topPts = Array.from({ length: steps }).map((_, idx) => {
-                        const t = steps > 1 ? idx / (steps - 1) : 0;
-                        const angle = startRad + t * totalRad;
-                        const y = stepH * (idx + 1) - stepH / 2 + railH;
-                        // Matches group rotation=[0, angle, 0] local point [sr.r, 0, 0]
-                        return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
-                      });
+                      const topPts = Array.from({ length: steps }).map((_, idx) =>
+                        getSpiralRailPt(idx, sr.isOuter, sr.r, true)
+                      );
                       const tube = makeRailTube(topPts);
                       if (!tube) return null;
                       if (sr.props.isGlass) {
@@ -849,12 +886,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     {spiralRails
                       .filter((sr) => sr.props.isGlass)
                       .map((sr, rIdx) => {
-                        const bottomPts = Array.from({ length: steps }).map((_, idx) => {
-                          const t = steps > 1 ? idx / (steps - 1) : 0;
-                          const angle = startRad + t * totalRad;
-                          const y = stepH * (idx + 1) - stepH / 2;
-                          return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
-                        });
+                        const bottomPts = Array.from({ length: steps }).map((_, idx) =>
+                          getSpiralRailPt(idx, sr.isOuter, sr.r, false)
+                        );
                         const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
                         const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
                         return ribbon ? (
@@ -873,12 +907,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     {spiralRails
                       .filter((sr) => sr.props.isBrick || sr.props.isSolidMetal)
                       .map((sr, rIdx) => {
-                        const bottomPts = Array.from({ length: steps }).map((_, idx) => {
-                          const t = steps > 1 ? idx / (steps - 1) : 0;
-                          const angle = startRad + t * totalRad;
-                          const y = stepH * (idx + 1) - stepH / 2;
-                          return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
-                        });
+                        const bottomPts = Array.from({ length: steps }).map((_, idx) =>
+                          getSpiralRailPt(idx, sr.isOuter, sr.r, false)
+                        );
                         const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
                         const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
                         return ribbon ? (

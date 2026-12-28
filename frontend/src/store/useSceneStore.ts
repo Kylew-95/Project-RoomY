@@ -31,6 +31,7 @@ interface SceneStore {
   future: SceneState[];
   selectedId: string | null;
   selectedType: "wall" | "divider" | "furniture" | "floor" | null;
+  activeLevelY: number;
   pickingGroupId: string | null;
   isDraggingObject: boolean;
   orbitMode: boolean;
@@ -102,6 +103,7 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   future: [],
   selectedId: null,
   selectedType: null,
+  activeLevelY: 0,
   pickingGroupId: null,
   isDraggingObject: false,
   orbitMode: false,
@@ -161,6 +163,15 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
       set({ selectedId: id, selectedType: type });
       return;
     }
+    if (type === "floor" && id) {
+      const s = get().scene;
+      const fl =
+        s.flooring?.id === id ? s.flooring : (s.floorings || []).find((f) => f.id === id);
+      if (fl) {
+        set({ selectedId: id, selectedType: type, activeLevelY: Number((fl.y ?? 0).toFixed(2)) });
+        return;
+      }
+    }
     set({ selectedId: id, selectedType: id ? type : null });
   },
   setPickingGroupId: (pickingGroupId) => set({ pickingGroupId }),
@@ -173,14 +184,18 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
     })),
 
   addWall: (wall) =>
-    set((state) => ({
-      past: pushHistory(state.past, state.scene),
-      future: [],
-      scene: { ...state.scene, walls: [...state.scene.walls, wall] },
-      selectedId: wall.id,
-      selectedType: "wall",
-      dirty: true,
-    })),
+    set((state) => {
+      const y = wall.y !== undefined && wall.y !== 0 ? wall.y : state.activeLevelY;
+      const placed = { ...wall, y };
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: { ...state.scene, walls: [...state.scene.walls, placed] },
+        selectedId: placed.id,
+        selectedType: "wall",
+        dirty: true,
+      };
+    }),
   updateWall: (id, patch) =>
     set((state) => ({
       scene: {
@@ -215,14 +230,18 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
     })),
 
   addDivider: (divider) =>
-    set((state) => ({
-      past: pushHistory(state.past, state.scene),
-      future: [],
-      scene: { ...state.scene, dividers: [...state.scene.dividers, divider] },
-      selectedId: divider.id,
-      selectedType: "divider",
-      dirty: true,
-    })),
+    set((state) => {
+      const y = divider.y !== undefined && divider.y !== 0 ? divider.y : state.activeLevelY;
+      const placed = { ...divider, y };
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: { ...state.scene, dividers: [...state.scene.dividers, placed] },
+        selectedId: placed.id,
+        selectedType: "divider",
+        dirty: true,
+      };
+    }),
   updateDivider: (id, patch) =>
     set((state) => ({
       scene: {
@@ -245,14 +264,18 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
     })),
 
   addFurniture: (item) =>
-    set((state) => ({
-      past: pushHistory(state.past, state.scene),
-      future: [],
-      scene: { ...state.scene, furniture: [...state.scene.furniture, item] },
-      selectedId: item.id,
-      selectedType: "furniture",
-      dirty: true,
-    })),
+    set((state) => {
+      const y = item.y !== undefined && item.y !== 0 ? item.y : state.activeLevelY;
+      const placed = { ...item, y };
+      return {
+        past: pushHistory(state.past, state.scene),
+        future: [],
+        scene: { ...state.scene, furniture: [...state.scene.furniture, placed] },
+        selectedId: placed.id,
+        selectedType: "furniture",
+        dirty: true,
+      };
+    }),
   updateFurniture: (id, patch) =>
     set((state) => ({
       scene: {
