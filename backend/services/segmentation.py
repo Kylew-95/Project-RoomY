@@ -1,3 +1,11 @@
+"""
+Room photo segmentation & inpainting service.
+
+Objective:
+  Extracts furniture masks (and optionally an empty-room plate) from an
+  uploaded room photo. Uses a custom `SAM_API_URL` if set, otherwise falls
+  back to Replicate (`meta/sam-2`) via `REPLICATE_API_TOKEN`.
+"""
 from __future__ import annotations
 
 from typing import Any

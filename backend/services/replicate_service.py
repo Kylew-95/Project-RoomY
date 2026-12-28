@@ -1,3 +1,11 @@
+"""
+Replicate API client helper.
+
+Objective:
+  Provides a single, lightweight async wrapper around Replicate's HTTP API
+  using `REPLICATE_API_TOKEN` so depth estimation, segmentation, and image
+  editing/generation can all share one provider and billing account.
+"""
 from __future__ import annotations
 
 import asyncio

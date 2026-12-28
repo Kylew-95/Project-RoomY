@@ -1,3 +1,11 @@
+"""
+Metric depth & scale estimation service for uploaded room photos.
+
+Objective:
+  Infers real-world room dimensions and reference-object scale (doors, sockets,
+  counters) from a room photo. Uses a custom `DEPTH_API_URL` if set, otherwise
+  falls back to Replicate (`ibrahimpenekli/depth-pro`) via `REPLICATE_API_TOKEN`.
+"""
 from __future__ import annotations
 
 from typing import Any

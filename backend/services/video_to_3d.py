@@ -1,3 +1,11 @@
+"""
+Async walkthrough video-to-3D reconstruction job service.
+
+Objective:
+  Persists uploaded walkthrough videos, tracks background job progress in
+  SQLite (`jobs` table), and submits reconstruction work to an external
+  `VIDEO_RECON_API_URL` worker (VGGT / MASt3R-SLAM + SpatialLM).
+"""
 from __future__ import annotations
 
 import json

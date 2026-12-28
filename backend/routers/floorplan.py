@@ -1,3 +1,11 @@
+"""
+2D floorplan parsing router.
+
+Objective:
+  Accepts an uploaded 2D architectural floorplan image and uses Gemini 2.5 Flash
+  (`GEMINI_API_KEY`) to return structured JSON for parametric walls, doors, and
+  windows centered near (0, 0) in meters.
+"""
 from __future__ import annotations
 
 import base64
