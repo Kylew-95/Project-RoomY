@@ -232,6 +232,7 @@ class StripeService:
             "success_url": resolved_success,
             "cancel_url": resolved_cancel,
             "metadata": {"user_id": user["id"], "plan": plan},
+            "managed_payments": {"enabled": False},
             "idempotency_key": idem_key,
         }
         if mode == "subscription":

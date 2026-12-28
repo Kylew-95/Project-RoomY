@@ -933,20 +933,25 @@ function WallMesh({ wall }: { wall: Wall }) {
 }
 
 function DividerMesh({ divider }: { divider: Divider }) {
-  const { gl } = useThree();
+  const { gl, camera, controls } = useThree();
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
   const snapGrid = useSceneStore((s) => s.snapSettings.grid);
   const updateDivider = useSceneStore((s) => s.updateDivider);
+  const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const isSelected = selectedId === divider.id;
   const rotY = (divider.rotation_y_deg * Math.PI) / 180;
+  const baseY = divider.y ?? 0;
   const dragRef = React.useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
     offsetX: 0,
     offsetZ: 0,
   });
   const hitPoint = useMemo(() => new THREE.Vector3(), []);
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const ndc = useMemo(() => new THREE.Vector2(), []);
+  const dividerPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), -baseY), [baseY]);
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
     if (useSceneStore.getState().orbitMode) return;
@@ -954,7 +959,8 @@ function DividerMesh({ divider }: { divider: Divider }) {
     if (e.button !== 2) return;
     e.stopPropagation();
     select(divider.id, "divider");
-    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    commitHistory();
+    if (!e.ray.intersectPlane(dividerPlane, hitPoint)) return;
     dragRef.current = {
       active: true,
       offsetX: divider.x - hitPoint.x,
@@ -976,7 +982,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
     if (!dragRef.current.active) return;
     e.stopPropagation();
-    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    if (!e.ray.intersectPlane(dividerPlane, hitPoint)) return;
     const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
     const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
     const bypass = e.shiftKey || e.altKey;
@@ -1003,31 +1009,193 @@ function DividerMesh({ divider }: { divider: Divider }) {
     gl.domElement.style.cursor = "auto";
   };
 
+  const startCornerResize = (sx: number, sz: number, resizeDepth: boolean) => (e: ThreeEvent<PointerEvent>) => {
+    if (useSceneStore.getState().orbitMode) return;
+    if (e.button !== 0 && e.button !== 2) return;
+    e.stopPropagation();
+    select(divider.id, "divider");
+    commitHistory();
+
+    const origX = divider.x;
+    const origZ = divider.z;
+    const origW = divider.width_m;
+    const origD = divider.thickness_m;
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const resizePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(baseY + divider.height_m));
+    const anchorLx = -sx * (origW / 2);
+    const anchorLz = -sz * (origD / 2);
+
+    const orbit = controls as { enabled?: boolean } | null;
+    if (orbit) orbit.enabled = false;
+    setDraggingObject(true);
+    const dom = gl.domElement;
+    dom.style.cursor = "nwse-resize";
+
+    const onMove = (moveEv: PointerEvent) => {
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+        -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (Math.abs(raycaster.ray.direction.y) < 0.04) return;
+      if (!raycaster.ray.intersectPlane(resizePlane, hitPoint)) return;
+
+      const dx = hitPoint.x - origX;
+      const dz = hitPoint.z - origZ;
+      const rawLx = dx * cosR - dz * sinR;
+      const rawLz = dx * sinR + dz * cosR;
+      const bypass = moveEv.shiftKey || moveEv.altKey;
+      const step = bypass || !useSceneStore.getState().snapSettings.grid ? 0.01 : 0.05;
+      const px = Math.round(rawLx / step) * step;
+      const pz = Math.round(rawLz / step) * step;
+
+      const nextW = Math.max(0.2, Math.min(20, Math.abs(px - anchorLx)));
+      const dirX = px >= anchorLx ? 1 : -1;
+      const centerLx = anchorLx + (dirX * nextW) / 2;
+
+      let nextD = origD;
+      let centerLz = 0;
+      if (resizeDepth) {
+        nextD = Math.max(0.05, Math.min(10, Math.abs(pz - anchorLz)));
+        const dirZ = pz >= anchorLz ? 1 : -1;
+        centerLz = anchorLz + (dirZ * nextD) / 2;
+      }
+
+      const nextX = origX + centerLx * cosR + centerLz * sinR;
+      const nextZ = origZ - centerLx * sinR + centerLz * cosR;
+      updateDivider(divider.id, {
+        width_m: Number(nextW.toFixed(3)),
+        thickness_m: Number(nextD.toFixed(3)),
+        x: Number(nextX.toFixed(3)),
+        z: Number(nextZ.toFixed(3)),
+      });
+    };
+
+    const stopResize = () => {
+      if (orbit) orbit.enabled = true;
+      setDraggingObject(false);
+      dom.style.cursor = "auto";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", stopResize);
+      window.removeEventListener("pointercancel", stopResize);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", stopResize);
+    window.addEventListener("pointercancel", stopResize);
+  };
+
+  const startHeightResize = (e: ThreeEvent<PointerEvent>) => {
+    if (useSceneStore.getState().orbitMode) return;
+    if (e.button !== 0 && e.button !== 2) return;
+    e.stopPropagation();
+    select(divider.id, "divider");
+    commitHistory();
+
+    const normal = new THREE.Vector3(camera.position.x - divider.x, 0, camera.position.z - divider.z);
+    if (normal.lengthSq() < 1e-6) normal.set(0, 0, 1);
+    normal.normalize();
+    const origin = new THREE.Vector3(divider.x, baseY + divider.height_m, divider.z);
+    const vPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin);
+
+    const orbit = controls as { enabled?: boolean } | null;
+    if (orbit) orbit.enabled = false;
+    setDraggingObject(true);
+    const dom = gl.domElement;
+    dom.style.cursor = "ns-resize";
+
+    const onMove = (moveEv: PointerEvent) => {
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+        -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (!raycaster.ray.intersectPlane(vPlane, hitPoint)) return;
+      const bypass = moveEv.shiftKey || moveEv.altKey;
+      const step = bypass || !useSceneStore.getState().snapSettings.grid ? 0.01 : 0.05;
+      const rawH = Math.max(0.2, Math.min(12, hitPoint.y - baseY));
+      const nextH = Math.max(0.2, Math.round(rawH / step) * step);
+      updateDivider(divider.id, { height_m: Number(nextH.toFixed(3)) });
+    };
+
+    const stopResize = () => {
+      if (orbit) orbit.enabled = true;
+      setDraggingObject(false);
+      dom.style.cursor = "auto";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", stopResize);
+      window.removeEventListener("pointercancel", stopResize);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", stopResize);
+    window.addEventListener("pointercancel", stopResize);
+  };
+
+  const useFourCorners = divider.thickness_m >= 0.25;
+  const cornerHandles: [number, number][] = useFourCorners
+    ? [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]
+    : [
+        [-1, 0],
+        [1, 0],
+      ];
+
   return (
-    <mesh
-      position={[divider.x, (divider.y ?? 0) + divider.height_m / 2, divider.z]}
-      rotation={[0, rotY, 0]}
-      castShadow
-      receiveShadow
-      onClick={(e) => {
-        if (useSceneStore.getState().orbitMode) return;
-        e.stopPropagation();
-        if (e.delta <= 4) select(divider.id, "divider");
-      }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-    >
-      <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
-      <meshStandardMaterial
-        color={isSelected ? "#d97706" : divider.color}
-        transparent={divider.opacity < 1}
-        opacity={divider.opacity}
-        roughness={0.65}
-        metalness={0.05}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <group position={[divider.x, baseY, divider.z]} rotation={[0, rotY, 0]}>
+      <mesh
+        position={[0, divider.height_m / 2, 0]}
+        castShadow
+        receiveShadow
+        onClick={(e) => {
+          if (useSceneStore.getState().orbitMode) return;
+          e.stopPropagation();
+          if (e.delta <= 4) select(divider.id, "divider");
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
+        <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
+        <meshStandardMaterial
+          color={isSelected ? "#d97706" : divider.color}
+          transparent={divider.opacity < 1}
+          opacity={divider.opacity}
+          roughness={0.65}
+          metalness={0.05}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {isSelected && (
+        <>
+          <mesh position={[0, divider.height_m / 2, 0]} raycast={() => {}}>
+            <boxGeometry args={[divider.width_m + 0.02, divider.height_m + 0.02, divider.thickness_m + 0.02]} />
+            <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.55} />
+          </mesh>
+          {cornerHandles.map(([sx, sz], idx) => (
+            <mesh
+              key={`div-corner-${divider.id}-${idx}`}
+              position={[sx * (divider.width_m / 2), divider.height_m + 0.06, sz * (divider.thickness_m / 2)]}
+              onPointerDown={startCornerResize(sx, sz, useFourCorners)}
+            >
+              <sphereGeometry args={[0.1, 14, 14]} />
+              <meshBasicMaterial color="#7ee85a" />
+            </mesh>
+          ))}
+          <mesh position={[0, divider.height_m + 0.2, 0]} onPointerDown={startHeightResize}>
+            <sphereGeometry args={[0.09, 14, 14]} />
+            <meshBasicMaterial color="#38bdf8" />
+          </mesh>
+        </>
+      )}
+    </group>
   );
 }
 

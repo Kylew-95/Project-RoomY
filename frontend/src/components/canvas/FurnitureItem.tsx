@@ -192,6 +192,138 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
 
   const rotY = (item.rotation_y_deg * Math.PI) / 180;
 
+  const startCornerResize = (sx: number, sz: number) => (e: ThreeEvent<PointerEvent>) => {
+    if (useSceneStore.getState().orbitMode) return;
+    if (item.locked) return;
+    if (e.button !== 0 && e.button !== 2) return;
+    e.stopPropagation();
+    select(item.id, "furniture");
+    commitHistory();
+
+    const origX = item.x;
+    const origZ = item.z;
+    const origW = item.width_m;
+    const origD = item.depth_m;
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const handleY = item.y + item.height_m;
+    const resizePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -handleY);
+    const anchorLx = -sx * (origW / 2);
+    const anchorLz = -sz * (origD / 2);
+
+    const orbit = controls as { enabled?: boolean } | null;
+    if (orbit) orbit.enabled = false;
+    setDraggingObject(true);
+    gl.domElement.style.cursor = "nwse-resize";
+
+    const dom = gl.domElement;
+    const onMove = (moveEv: PointerEvent) => {
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+        -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (Math.abs(raycaster.ray.direction.y) < 0.04) return;
+      if (!raycaster.ray.intersectPlane(resizePlane, hitPoint)) return;
+
+      const dx = hitPoint.x - origX;
+      const dz = hitPoint.z - origZ;
+      // World delta -> item-local coords matching Three.js rotation.y
+      const rawLx = dx * cosR - dz * sinR;
+      const rawLz = dx * sinR + dz * cosR;
+      const bypass = moveEv.shiftKey || moveEv.altKey;
+      const step = bypass || !useSceneStore.getState().snapSettings.grid ? 0.01 : 0.05;
+      const px = Math.round(rawLx / step) * step;
+      const pz = Math.round(rawLz / step) * step;
+
+      const nextW = Math.max(0.15, Math.min(20, Math.abs(px - anchorLx)));
+      const nextD = Math.max(0.15, Math.min(20, Math.abs(pz - anchorLz)));
+      const dirX = px >= anchorLx ? 1 : -1;
+      const dirZ = pz >= anchorLz ? 1 : -1;
+      const centerLx = anchorLx + (dirX * nextW) / 2;
+      const centerLz = anchorLz + (dirZ * nextD) / 2;
+
+      const nextX = origX + centerLx * cosR + centerLz * sinR;
+      const nextZ = origZ - centerLx * sinR + centerLz * cosR;
+      updateFurniture(item.id, {
+        width_m: Number(nextW.toFixed(3)),
+        depth_m: Number(nextD.toFixed(3)),
+        x: Number(nextX.toFixed(3)),
+        z: Number(nextZ.toFixed(3)),
+      });
+    };
+
+    const stopResize = () => {
+      if (orbit) orbit.enabled = true;
+      setDraggingObject(false);
+      dom.style.cursor = "auto";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", stopResize);
+      window.removeEventListener("pointercancel", stopResize);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", stopResize);
+    window.addEventListener("pointercancel", stopResize);
+  };
+
+  const startHeightResize = (e: ThreeEvent<PointerEvent>) => {
+    if (useSceneStore.getState().orbitMode) return;
+    if (item.locked) return;
+    if (e.button !== 0 && e.button !== 2) return;
+    e.stopPropagation();
+    select(item.id, "furniture");
+    commitHistory();
+
+    const normal = new THREE.Vector3(camera.position.x - item.x, 0, camera.position.z - item.z);
+    if (normal.lengthSq() < 1e-6) normal.set(0, 0, 1);
+    normal.normalize();
+    const origin = new THREE.Vector3(item.x, item.y + item.height_m, item.z);
+    const vPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin);
+
+    const orbit = controls as { enabled?: boolean } | null;
+    if (orbit) orbit.enabled = false;
+    setDraggingObject(true);
+    const dom = gl.domElement;
+    dom.style.cursor = "ns-resize";
+
+    const onMove = (moveEv: PointerEvent) => {
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+        -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (!raycaster.ray.intersectPlane(vPlane, hitPoint)) return;
+      const bypass = moveEv.shiftKey || moveEv.altKey;
+      const step = bypass || !useSceneStore.getState().snapSettings.grid ? 0.01 : 0.05;
+      const rawH = Math.max(0.1, Math.min(12, hitPoint.y - item.y));
+      const nextH = Math.max(0.1, Math.round(rawH / step) * step);
+      updateFurniture(item.id, { height_m: Number(nextH.toFixed(3)) });
+    };
+
+    const stopResize = () => {
+      if (orbit) orbit.enabled = true;
+      setDraggingObject(false);
+      dom.style.cursor = "auto";
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", stopResize);
+      window.removeEventListener("pointercancel", stopResize);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", stopResize);
+    window.addEventListener("pointercancel", stopResize);
+  };
+
+  const resizeCorners: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+
   return (
     <group
       name={`furniture-${item.id}`}
@@ -376,9 +508,41 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
         </group>
       )}
 
-      {/* Selection / boundary-fit indicator frame */}
-      {(isSelected || outOfBounds) && (
-        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Selection wireframe box + direct corner/height resize handles */}
+      {isSelected && (
+        <mesh position={[0, item.height_m / 2, 0]} raycast={() => {}}>
+          <boxGeometry args={[item.width_m + 0.02, item.height_m + 0.02, item.depth_m + 0.02]} />
+          <meshBasicMaterial
+            color={outOfBounds ? "#ef4444" : "#7ee85a"}
+            wireframe
+            transparent
+            opacity={0.55}
+          />
+        </mesh>
+      )}
+      {isSelected && !item.locked && (
+        <>
+          {resizeCorners.map(([sx, sz], idx) => (
+            <mesh
+              key={`furn-corner-${item.id}-${idx}`}
+              position={[sx * (item.width_m / 2), item.height_m + 0.05, sz * (item.depth_m / 2)]}
+              onPointerDown={startCornerResize(sx, sz)}
+            >
+              <sphereGeometry args={[0.1, 14, 14]} />
+              <meshBasicMaterial color="#7ee85a" />
+            </mesh>
+          ))}
+          <mesh
+            position={[0, item.height_m + 0.2, 0]}
+            onPointerDown={startHeightResize}
+          >
+            <sphereGeometry args={[0.09, 14, 14]} />
+            <meshBasicMaterial color="#38bdf8" />
+          </mesh>
+        </>
+      )}
+      {outOfBounds && (
+        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
           <ringGeometry
             args={[
               Math.max(item.width_m, item.depth_m) * 0.55,
@@ -386,10 +550,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               32,
             ]}
           />
-          <meshBasicMaterial
-            color={outOfBounds ? "#ef4444" : "#f59e0b"}
-            side={THREE.DoubleSide}
-          />
+          <meshBasicMaterial color="#ef4444" side={THREE.DoubleSide} />
         </mesh>
       )}
     </group>
