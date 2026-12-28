@@ -79,7 +79,7 @@ export default function BillingPage() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  // Auto-launch Stripe Checkout immediately after returning from login with a selected plan
+  // Auto-launch custom embedded checkout immediately after returning from login with a selected plan
   const autoCheckoutFired = React.useRef(false);
   React.useEffect(() => {
     if (!user || autoCheckoutFired.current) return;
@@ -90,9 +90,12 @@ export default function BillingPage() {
       const seatsParam = Number(params.get("seats") || "1");
       const qty = p === "team" || p === "team_plus" ? Math.max(2, Math.min(100, seatsParam)) : 1;
       const cyc = params.get("cycle") === "annual" ? "annual" : "monthly";
-      void startCheckout(p, qty, cyc).then((res) => {
-        if (!res.redirected) setNotice(res.message);
-      });
+      const qs = new URLSearchParams({ plan: p });
+      if (p === "team" || p === "team_plus") {
+        qs.set("seats", String(qty));
+        qs.set("cycle", cyc);
+      }
+      window.location.href = `/billing/checkout?${qs.toString()}`;
     }
   }, [user]);
 
@@ -333,7 +336,7 @@ export default function BillingPage() {
             >
               <span>Annual</span>
               <span className="rounded-full bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7ee85a]">
-                Save ~25%
+                Save 20%
               </span>
             </button>
           </div>
@@ -356,7 +359,7 @@ export default function BillingPage() {
               className="mt-2 w-full accent-[#7ee85a]"
             />
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
-              <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
+              <span>Team Studio: £{cycle === "annual" ? 39 : 49}/seat · Team Plus: £{cycle === "annual" ? 43 : 54}/seat</span>
               <span className="font-semibold text-white">
                 +£{cycle === "annual" ? TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP : TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP}/mo flat for Team Plus
               </span>

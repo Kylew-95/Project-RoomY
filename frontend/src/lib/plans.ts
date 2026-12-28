@@ -13,8 +13,8 @@ export interface PlanDef {
   features: string[];
 }
 
-export const TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP = 150;
-export const TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP = 112;
+export const TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP = 200;
+export const TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP = 160;
 export const TEAM_PLUS_PLATFORM_FEE_LABEL =
   "Includes +100 pooled AI 3D credits/mo, BYOK AI keys (Claude/OpenAI/Gemini), shared team library, roles & priority queue";
 
@@ -43,7 +43,7 @@ export const PLANS_BY_TAB: Record<AudienceTab, PlanDef[]> = {
       id: "pro",
       name: "Pro",
       monthlyGbp: 19,
-      annualMonthlyGbp: 14,
+      annualMonthlyGbp: 15,
       description: "For homeowners and solo renovators planning full rooms.",
       highlighted: true,
       features: [
@@ -59,7 +59,7 @@ export const PLANS_BY_TAB: Record<AudienceTab, PlanDef[]> = {
       id: "studio",
       name: "Studio",
       monthlyGbp: 49,
-      annualMonthlyGbp: 37,
+      annualMonthlyGbp: 39,
       description: "For interior designers handling multiple client spaces.",
       features: [
         "Everything in Pro",
@@ -76,7 +76,7 @@ export const PLANS_BY_TAB: Record<AudienceTab, PlanDef[]> = {
       id: "team",
       name: "RoomY Team Studio",
       monthlyGbp: 49,
-      annualMonthlyGbp: 37,
+      annualMonthlyGbp: 39,
       description: "Core collaborative workspace for freelance duos & boutique design teams.",
       highlighted: false,
       features: [
@@ -93,7 +93,7 @@ export const PLANS_BY_TAB: Record<AudienceTab, PlanDef[]> = {
       id: "team_plus",
       name: "RoomY Team Plus",
       monthlyGbp: 54,
-      annualMonthlyGbp: 41,
+      annualMonthlyGbp: 43,
       description: `£54/seat/mo + £${TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP}/mo team platform fee for full libraries, roles, BYOK AI & priority queue.`,
       highlighted: true,
       cta: "Choose Team Plus",

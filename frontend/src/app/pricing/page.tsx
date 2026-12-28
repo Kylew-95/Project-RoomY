@@ -94,16 +94,12 @@ export default function PricingPage() {
       return;
     }
     setLoadingPlan(plan);
-    try {
-      const res = await startCheckout(plan as "pro" | "studio" | "team" | "team_plus", qty, cycle);
-      if (!res.redirected) {
-        setNotice(res.message);
-      }
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Could not start Stripe checkout.");
-    } finally {
-      setLoadingPlan(null);
+    const qs = new URLSearchParams({ plan });
+    if (plan === "team" || plan === "team_plus") {
+      qs.set("seats", String(qty));
+      qs.set("cycle", cycle);
     }
+    window.location.href = `/billing/checkout?${qs.toString()}`;
   };
 
   const activeTiers = TIERS_BY_TAB[audience];
@@ -151,7 +147,7 @@ export default function PricingPage() {
               className="mt-2 w-full accent-[#7ee85a]"
             />
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
-              <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
+              <span>Team Studio: £{cycle === "annual" ? 39 : 49}/seat · Team Plus: £{cycle === "annual" ? 43 : 54}/seat</span>
               <span className="font-semibold text-white">
                 +£{cycle === "annual" ? TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP : TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP}/mo flat for Team Plus
               </span>
@@ -195,7 +191,7 @@ export default function PricingPage() {
           >
             <span>Annual</span>
             <span className="rounded-full bg-[#7ee85a]/15 px-2 py-0.5 text-[11px] font-semibold text-[#7ee85a]">
-              Save ~25%
+              Save 20%
             </span>
           </button>
         </div>
