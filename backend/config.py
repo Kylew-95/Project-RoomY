@@ -27,10 +27,11 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     database_path: str = str(BASE_DIR / "room_studio.db")
 
-    # Supabase Auth
+    # Supabase Auth & optional server-side subscription sync
     supabase_url: str = ""
     supabase_publishable_key: str = ""
     supabase_anon_key: str = ""
+    supabase_service_role_key: str = ""
 
     # External AI / 3D pipelines
     image_to_3d_provider: str = ""
@@ -47,12 +48,13 @@ class Settings(BaseSettings):
     video_recon_api_url: str = ""
     video_recon_api_key: str = ""
 
-    # Stripe (deferred)
+    # Stripe Billing (deferred until STRIPE_ENABLED=true and keys are added)
     stripe_enabled: bool = False
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_price_id_pro: str = ""
     stripe_price_id_studio: str = ""
+    stripe_price_id_topup: str = ""
     frontend_url: str = "http://localhost:3000"
 
     @property

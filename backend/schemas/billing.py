@@ -4,10 +4,11 @@ from typing import Literal
 from pydantic import BaseModel
 
 PlanTier = Literal["free", "pro", "studio"]
+CheckoutItem = Literal["pro", "studio", "topup"]
 
 
 class CheckoutSessionRequest(BaseModel):
-    plan: Literal["pro", "studio"]
+    plan: CheckoutItem
     success_url: str | None = None
     cancel_url: str | None = None
 
@@ -29,6 +30,12 @@ class SubscriptionStatusResponse(BaseModel):
     stripe_enabled: bool
     plan: str
     subscription_status: str
+    current_period_end: str | None = None
+    ai_credits_used: int = 0
+    ai_credits_limit: int = 0
+    bonus_ai_credits: int = 0
+    uploads_used: int = 0
+    uploads_limit: int = 3
     message: str
 
 

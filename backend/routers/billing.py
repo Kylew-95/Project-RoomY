@@ -10,21 +10,29 @@ from schemas.billing import (
     WebhookAckResponse,
 )
 from security import get_current_user
-from services.stripe_service import stripe_service
+from services.stripe_service import get_plan_limits, stripe_service
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
 
 
 @router.get("/status", response_model=SubscriptionStatusResponse)
 def billing_status(current_user: dict = Depends(get_current_user)) -> SubscriptionStatusResponse:
+    plan = current_user.get("plan") or "free"
+    limits = get_plan_limits(plan)
     return SubscriptionStatusResponse(
         stripe_enabled=stripe_service.is_configured,
-        plan=current_user["plan"],
-        subscription_status=current_user["subscription_status"],
+        plan=plan,
+        subscription_status=current_user.get("subscription_status") or "inactive",
+        current_period_end=current_user.get("current_period_end"),
+        ai_credits_used=int(current_user.get("ai_credits_used") or 0),
+        ai_credits_limit=limits["ai_credits_limit"],
+        bonus_ai_credits=int(current_user.get("bonus_ai_credits") or 0),
+        uploads_used=int(current_user.get("uploads_used") or 0),
+        uploads_limit=limits["uploads_limit"],
         message=(
             "Stripe billing is active."
             if stripe_service.is_configured
-            else "Stripe billing is deferred and will be activated at a later date."
+            else "Stripe billing is deferred and will be activated once keys are added."
         ),
     )
 

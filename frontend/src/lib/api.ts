@@ -98,12 +98,21 @@ export const api = {
   deleteProject: (projectId: string) =>
     apiFetch<void>(`/api/projects/${projectId}`, { method: "DELETE" }),
 
-  // Billing (Stripe deferred stub)
+  // Billing (Stripe subscriptions & top-up credits)
   billingStatus: () =>
-    apiFetch<{ stripe_enabled: boolean; plan: string; subscription_status: string; message: string }>(
-      "/api/billing/status"
-    ),
-  createCheckoutSession: (plan: "pro" | "studio") =>
+    apiFetch<{
+      stripe_enabled: boolean;
+      plan: string;
+      subscription_status: string;
+      current_period_end?: string | null;
+      ai_credits_used: number;
+      ai_credits_limit: number;
+      bonus_ai_credits: number;
+      uploads_used: number;
+      uploads_limit: number;
+      message: string;
+    }>("/api/billing/status"),
+  createCheckoutSession: (plan: "pro" | "studio" | "topup") =>
     apiFetch<{ status: "ready" | "not_configured"; checkout_url: string | null; message: string }>(
       "/api/billing/checkout-session",
       { method: "POST", body: JSON.stringify({ plan }) }

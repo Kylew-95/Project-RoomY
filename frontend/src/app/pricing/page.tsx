@@ -18,9 +18,9 @@ const TIERS = [
     description: "Explore the blank-canvas 3D studio and parametric walls.",
     features: [
       "Unlimited blank-canvas editing",
-      "Grid, object & wall snapping",
-      "Live PBR flooring patterns",
-      "Export scene to .glb",
+      "3 direct .glb uploads / month",
+      "0 AI 3D conversions (manual only)",
+      "Live PBR flooring & .glb export",
     ],
   },
   {
@@ -32,9 +32,9 @@ const TIERS = [
     highlighted: true,
     features: [
       "Everything in Starter",
-      "URL-to-furniture scraping & 3D import",
-      "2D floorplan & room photo vision",
-      "Exact Fit calibration locks",
+      "15 AI 3D credits / month",
+      "10 direct .glb uploads / month",
+      "URL-to-furniture, floorplan & Exact Fit locks",
     ],
   },
   {
@@ -45,9 +45,9 @@ const TIERS = [
     description: "For interior designers handling multiple client spaces.",
     features: [
       "Everything in Pro",
-      "Async walkthrough video reconstruction",
-      "Unlimited saved room projects",
-      "Priority pipeline queues",
+      "50 AI 3D credits / month",
+      "50 direct .glb uploads / month",
+      "Walkthrough video-to-3D & priority queues",
     ],
   },
 ];

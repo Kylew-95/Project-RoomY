@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, CreditCard, Info } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { api } from "@/lib/api";
 import { openBillingPortal, startCheckout } from "@/lib/stripe";
 
 const PLANS = [
@@ -13,7 +14,12 @@ const PLANS = [
     name: "Starter",
     price: "£0",
     desc: "Blank-canvas 3D studio & core snapping.",
-    features: ["Blank-canvas 3D editing", "Grid, object & wall snapping", "Live PBR flooring", "Export .glb"],
+    features: [
+      "Blank-canvas 3D editing",
+      "3 direct .glb uploads / month",
+      "0 AI 3D conversions",
+      "Live PBR flooring & .glb export",
+    ],
   },
   {
     id: "pro" as const,
@@ -23,9 +29,9 @@ const PLANS = [
     highlighted: true,
     features: [
       "Everything in Starter",
-      "URL-to-furniture scraping & 3D import",
-      "2D floorplan & room photo vision",
-      "Exact Fit calibration locks",
+      "15 AI 3D credits / month",
+      "10 direct .glb uploads / month",
+      "URL-to-furniture, floorplan & Exact Fit locks",
     ],
   },
   {
@@ -35,9 +41,9 @@ const PLANS = [
     desc: "For designers managing multiple rooms.",
     features: [
       "Everything in Pro",
-      "Async walkthrough video reconstruction",
-      "Unlimited saved room projects",
-      "Priority pipeline queues",
+      "50 AI 3D credits / month",
+      "50 direct .glb uploads / month",
+      "Walkthrough video-to-3D & priority queues",
     ],
   },
 ];
@@ -47,14 +53,45 @@ export default function BillingPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
+  const [usage, setUsage] = useState<{
+    ai_credits_used: number;
+    ai_credits_limit: number;
+    bonus_ai_credits: number;
+    uploads_used: number;
+    uploads_limit: number;
+  } | null>(null);
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const p = params.get("plan");
     if (p === "pro" || p === "studio") setIntentPlan(p);
+    const checkout = params.get("checkout");
+    if (checkout === "success") {
+      setNotice("Payment confirmed by Stripe. Your plan and credits update automatically via webhook.");
+    } else if (checkout === "cancelled") {
+      setNotice("Checkout cancelled — no charge was made.");
+    }
   }, []);
 
-  const handleCheckout = async (plan: "pro" | "studio") => {
+  React.useEffect(() => {
+    if (!user) return;
+    api
+      .billingStatus()
+      .then((s) =>
+        setUsage({
+          ai_credits_used: s.ai_credits_used,
+          ai_credits_limit: s.ai_credits_limit,
+          bonus_ai_credits: s.bonus_ai_credits,
+          uploads_used: s.uploads_used,
+          uploads_limit: s.uploads_limit,
+        })
+      )
+      .catch(() => {
+        // Keep page usable if backend is unreachable
+      });
+  }, [user]);
+
+  const handleCheckout = async (plan: "pro" | "studio" | "topup") => {
     setNotice(null);
     setBusy(plan);
     try {
@@ -158,6 +195,52 @@ export default function BillingPage() {
           </div>
         )}
 
+        {usage && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-white/10 bg-[#0e0e0e] p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-white/60">AI 3D credits this period</span>
+                <span className="font-mono text-white">
+                  {usage.ai_credits_used} / {usage.ai_credits_limit}
+                  {usage.bonus_ai_credits > 0 ? ` (+${usage.bonus_ai_credits} bonus)` : ""}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#7ee85a]"
+                  style={{
+                    width: `${
+                      usage.ai_credits_limit > 0
+                        ? Math.min(100, (usage.ai_credits_used / usage.ai_credits_limit) * 100)
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-[#0e0e0e] p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-white/60">Direct .glb uploads this period</span>
+                <span className="font-mono text-white">
+                  {usage.uploads_used} / {usage.uploads_limit}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#7ee85a]"
+                  style={{
+                    width: `${
+                      usage.uploads_limit > 0
+                        ? Math.min(100, (usage.uploads_used / usage.uploads_limit) * 100)
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="grid gap-5 md:grid-cols-3">
           {PLANS.map((plan) => {
             const isCurrent = (user?.plan || "free") === plan.id;
@@ -226,6 +309,25 @@ export default function BillingPage() {
               </div>
             );
           })}
+        </div>
+
+        {/* One-time credit top-up pack */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0e0e0e] p-6">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-[#7ee85a]">Need more models?</p>
+            <h2 className="mt-1 text-lg font-semibold">Top-up Pack — 10 AI 3D Credits</h2>
+            <p className="mt-1 text-xs text-white/55">
+              One-time £10 purchase. Bonus credits never expire and apply after your monthly allowance.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={busy === "topup"}
+            onClick={() => void handleCheckout("topup")}
+            className="h-10 shrink-0 rounded-md border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-5 text-xs font-semibold text-[#7ee85a] transition hover:bg-[#7ee85a] hover:text-[#000001] disabled:opacity-50"
+          >
+            {busy === "topup" ? "Opening..." : "Buy 10 Credits — £10"}
+          </button>
         </div>
       </main>
     </div>

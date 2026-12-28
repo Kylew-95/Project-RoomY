@@ -35,8 +35,18 @@ def init_db() -> None:
                 stripe_customer_id TEXT,
                 stripe_subscription_id TEXT,
                 subscription_status TEXT NOT NULL DEFAULT 'inactive',
+                current_period_end TEXT,
+                ai_credits_used INTEGER NOT NULL DEFAULT 0,
+                bonus_ai_credits INTEGER NOT NULL DEFAULT 0,
+                uploads_used INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS stripe_events (
+                event_id TEXT PRIMARY KEY,
+                event_type TEXT NOT NULL,
+                processed_at TEXT NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS projects (
@@ -70,6 +80,19 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
             """
         )
+        # Safely migrate existing SQLite `users` table with new billing/quota columns
+        existing_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()
+        }
+        migrations = {
+            "current_period_end": "TEXT",
+            "ai_credits_used": "INTEGER NOT NULL DEFAULT 0",
+            "bonus_ai_credits": "INTEGER NOT NULL DEFAULT 0",
+            "uploads_used": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for col_name, col_def in migrations.items():
+            if col_name not in existing_cols:
+                conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}")
         conn.commit()
 
 

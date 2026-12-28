@@ -5,7 +5,7 @@ import { api } from "./api";
  * Calls the backend /api/billing endpoints, which gracefully return `not_configured`
  * until STRIPE_ENABLED=true and keys are added to backend/.env.
  */
-export async function startCheckout(plan: "pro" | "studio"): Promise<{
+export async function startCheckout(plan: "pro" | "studio" | "topup"): Promise<{
   redirected: boolean;
   message: string;
 }> {

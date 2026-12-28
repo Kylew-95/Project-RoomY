@@ -1,23 +1,127 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+import hashlib
+import time
 from typing import Any
 
+import httpx
+
 from config import settings
+from db import get_connection, utc_now_iso
+
+# Canonical tier entitlements matching pricing/page.tsx & billing/page.tsx (GBP)
+PLAN_LIMITS: dict[str, dict[str, int]] = {
+    "free": {"ai_credits_limit": 0, "uploads_limit": 3},
+    "pro": {"ai_credits_limit": 15, "uploads_limit": 10},
+    "studio": {"ai_credits_limit": 50, "uploads_limit": 50},
+}
+TOPUP_CREDITS_AMOUNT = 10
+
+
+def get_plan_limits(plan: str | None) -> dict[str, int]:
+    return PLAN_LIMITS.get((plan or "free").lower(), PLAN_LIMITS["free"])
+
+
+def _ts_to_iso(ts: int | float | None) -> str | None:
+    if not ts:
+        return None
+    return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat()
+
+
+def _plan_from_price_id(price_id: str | None) -> str | None:
+    if not price_id:
+        return None
+    if settings.stripe_price_id_studio and price_id == settings.stripe_price_id_studio:
+        return "studio"
+    if settings.stripe_price_id_pro and price_id == settings.stripe_price_id_pro:
+        return "pro"
+    return None
+
+
+def _sync_subscription_to_supabase(
+    *,
+    user_id: str,
+    plan: str,
+    status: str,
+    stripe_customer_id: str | None,
+    stripe_subscription_id: str | None,
+    current_period_end: str | None,
+) -> None:
+    """Best-effort mirror to Supabase public.subscriptions when SUPABASE_SERVICE_ROLE_KEY is set."""
+    if not settings.supabase_url.strip() or not settings.supabase_service_role_key.strip():
+        return
+    url = f"{settings.supabase_url.rstrip('/')}/rest/v1/subscriptions"
+    headers = {
+        "apikey": settings.supabase_service_role_key.strip(),
+        "Authorization": f"Bearer {settings.supabase_service_role_key.strip()}",
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal",
+    }
+    payload = {
+        "user_id": user_id,
+        "plan": plan if plan in ("free", "pro", "studio") else "free",
+        "status": status if status in ("inactive", "trialing", "active", "past_due", "cancelled") else "inactive",
+        "stripe_customer_id": stripe_customer_id,
+        "stripe_subscription_id": stripe_subscription_id,
+        "current_period_end": current_period_end,
+    }
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            client.post(url, headers=headers, json=payload)
+    except Exception:
+        # Local SQLite remains authoritative; Supabase mirror retries on the next webhook event
+        pass
 
 
 class StripeService:
-    """Stripe billing wrapper. Deferred by default until STRIPE_ENABLED=true and keys are supplied."""
+    """Production Stripe billing wrapper (hosted Checkout, Customer Portal, idempotent webhooks)."""
 
     @property
     def is_configured(self) -> bool:
         return bool(settings.stripe_enabled and settings.stripe_secret_key)
 
-    def _price_id_for_plan(self, plan: str) -> str:
-        if plan == "pro":
-            return settings.stripe_price_id_pro
-        if plan == "studio":
-            return settings.stripe_price_id_studio
+    def _price_id_for_item(self, item: str) -> str:
+        if item == "pro":
+            return settings.stripe_price_id_pro.strip()
+        if item == "studio":
+            return settings.stripe_price_id_studio.strip()
+        if item == "topup":
+            return settings.stripe_price_id_topup.strip()
         return ""
+
+    def _normalize_status(self, stripe_status: str | None) -> str:
+        mapping = {
+            "active": "active",
+            "trialing": "trialing",
+            "past_due": "past_due",
+            "unpaid": "past_due",
+            "canceled": "cancelled",
+            "cancelled": "cancelled",
+            "incomplete": "inactive",
+            "incomplete_expired": "inactive",
+            "paused": "inactive",
+        }
+        return mapping.get((stripe_status or "").lower(), "inactive")
+
+    def _ensure_customer(self, stripe_mod: Any, user: dict[str, Any]) -> str:
+        existing = user.get("stripe_customer_id")
+        if existing:
+            return str(existing)
+        customer = stripe_mod.Customer.create(
+            email=user["email"],
+            name=user.get("full_name") or user["email"],
+            metadata={"user_id": user["id"]},
+            idempotency_key=f"customer:{user['id']}",
+        )
+        now = utc_now_iso()
+        with get_connection() as conn:
+            conn.execute(
+                "UPDATE users SET stripe_customer_id = ?, updated_at = ? WHERE id = ?",
+                (customer.id, now, user["id"]),
+            )
+            conn.commit()
+        return str(customer.id)
 
     def create_checkout_session(
         self,
@@ -34,30 +138,48 @@ class StripeService:
                 "session_id": None,
                 "message": (
                     "Stripe billing is deferred and not yet configured. "
-                    "Set STRIPE_ENABLED=true, STRIPE_SECRET_KEY, and price IDs in backend/.env to enable checkout."
+                    "Set STRIPE_ENABLED=true, STRIPE_SECRET_KEY, and price IDs in Railway/backend env to enable checkout."
                 ),
             }
 
-        price_id = self._price_id_for_plan(plan)
+        price_id = self._price_id_for_item(plan)
         if not price_id:
             return {
                 "status": "not_configured",
                 "checkout_url": None,
                 "session_id": None,
-                "message": f"Stripe price ID for plan '{plan}' is not configured.",
+                "message": f"Stripe price ID for '{plan}' is not configured yet.",
             }
 
         import stripe  # imported lazily so Stripe stays optional until enabled
 
         stripe.api_key = settings.stripe_secret_key
-        session = stripe.checkout.Session.create(
-            mode="subscription",
-            customer_email=user["email"],
-            line_items=[{"price": price_id, "quantity": 1}],
-            success_url=success_url or f"{settings.frontend_url}/profile?billing=success",
-            cancel_url=cancel_url or f"{settings.frontend_url}/pricing?billing=cancelled",
-            metadata={"user_id": user["id"], "plan": plan},
-        )
+        customer_id = self._ensure_customer(stripe, user)
+        mode = "payment" if plan == "topup" else "subscription"
+        resolved_success = success_url or f"{settings.frontend_url}/billing?checkout=success&item={plan}"
+        resolved_cancel = cancel_url or f"{settings.frontend_url}/billing?checkout=cancelled"
+
+        # 60-second idempotency bucket prevents duplicate double-click Checkout sessions
+        bucket = int(time.time() // 60)
+        idem_seed = f"checkout:{user['id']}:{plan}:{price_id}:{bucket}"
+        idem_key = hashlib.sha256(idem_seed.encode("utf-8")).hexdigest()[:48]
+
+        kwargs: dict[str, Any] = {
+            "mode": mode,
+            "customer": customer_id,
+            "client_reference_id": user["id"],
+            "line_items": [{"price": price_id, "quantity": 1}],
+            "success_url": resolved_success,
+            "cancel_url": resolved_cancel,
+            "metadata": {"user_id": user["id"], "plan": plan},
+            "idempotency_key": idem_key,
+        }
+        if mode == "subscription":
+            kwargs["subscription_data"] = {
+                "metadata": {"user_id": user["id"], "plan": plan},
+            }
+
+        session = stripe.checkout.Session.create(**kwargs)
         return {
             "status": "ready",
             "checkout_url": session.url,
@@ -86,13 +208,107 @@ class StripeService:
         stripe.api_key = settings.stripe_secret_key
         session = stripe.billing_portal.Session.create(
             customer=customer_id,
-            return_url=f"{settings.frontend_url}/profile",
+            return_url=f"{settings.frontend_url}/billing",
         )
         return {
             "status": "ready",
             "portal_url": session.url,
             "message": "Billing portal session created.",
         }
+
+    def _find_user_id(
+        self,
+        *,
+        conn: Any,
+        metadata_user_id: str | None,
+        customer_id: str | None,
+        subscription_id: str | None,
+    ) -> str | None:
+        if metadata_user_id:
+            row = conn.execute("SELECT id FROM users WHERE id = ?", (metadata_user_id,)).fetchone()
+            if row:
+                return str(row["id"])
+        if subscription_id:
+            row = conn.execute(
+                "SELECT id FROM users WHERE stripe_subscription_id = ?", (subscription_id,)
+            ).fetchone()
+            if row:
+                return str(row["id"])
+        if customer_id:
+            row = conn.execute(
+                "SELECT id FROM users WHERE stripe_customer_id = ?", (customer_id,)
+            ).fetchone()
+            if row:
+                return str(row["id"])
+        return None
+
+    def _apply_subscription_state(
+        self,
+        *,
+        conn: Any,
+        stripe_mod: Any,
+        subscription_id: str,
+        fallback_user_id: str | None = None,
+        fallback_plan: str | None = None,
+        reset_usage: bool = False,
+    ) -> bool:
+        """Retrieve the canonical subscription object fresh from Stripe so stale webhooks never overwrite state."""
+        sub = stripe_mod.Subscription.retrieve(subscription_id)
+        customer_id = str(sub.get("customer") or "") or None
+        meta = sub.get("metadata") or {}
+        norm_status = self._normalize_status(sub.get("status"))
+        period_end_iso = _ts_to_iso(sub.get("current_period_end"))
+
+        price_id = None
+        items_data = ((sub.get("items") or {}).get("data")) or []
+        if items_data:
+            price_id = (items_data[0].get("price") or {}).get("id")
+
+        plan = _plan_from_price_id(price_id) or meta.get("plan") or fallback_plan or "free"
+        if norm_status in ("cancelled", "inactive"):
+            plan = "free"
+
+        user_id = self._find_user_id(
+            conn=conn,
+            metadata_user_id=meta.get("user_id") or fallback_user_id,
+            customer_id=customer_id,
+            subscription_id=subscription_id,
+        )
+        if not user_id:
+            return False
+
+        now = utc_now_iso()
+        if reset_usage:
+            conn.execute(
+                """
+                UPDATE users
+                SET plan = ?, subscription_status = ?, stripe_customer_id = COALESCE(?, stripe_customer_id),
+                    stripe_subscription_id = ?, current_period_end = ?,
+                    ai_credits_used = 0, uploads_used = 0, updated_at = ?
+                WHERE id = ?
+                """,
+                (plan, norm_status, customer_id, subscription_id, period_end_iso, now, user_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE users
+                SET plan = ?, subscription_status = ?, stripe_customer_id = COALESCE(?, stripe_customer_id),
+                    stripe_subscription_id = ?, current_period_end = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (plan, norm_status, customer_id, subscription_id, period_end_iso, now, user_id),
+            )
+
+        _sync_subscription_to_supabase(
+            user_id=user_id,
+            plan=plan,
+            status=norm_status,
+            stripe_customer_id=customer_id,
+            stripe_subscription_id=subscription_id,
+            current_period_end=period_end_iso,
+        )
+        return True
 
     def handle_webhook(self, *, payload: bytes, signature: str | None) -> dict[str, Any]:
         if not self.is_configured or not settings.stripe_webhook_secret:
@@ -106,11 +322,101 @@ class StripeService:
 
         stripe.api_key = settings.stripe_secret_key
         event = stripe.Webhook.construct_event(payload, signature, settings.stripe_webhook_secret)
+        event_id = str(event["id"])
+        event_type = str(event["type"])
+        data_obj = (event.get("data") or {}).get("object") or {}
+
+        with get_connection() as conn:
+            # Idempotency: ignore duplicate deliveries cleanly
+            seen = conn.execute(
+                "SELECT event_id FROM stripe_events WHERE event_id = ?", (event_id,)
+            ).fetchone()
+            if seen:
+                return {
+                    "received": True,
+                    "status": "ignored",
+                    "message": f"Duplicate Stripe event ignored: {event_id}",
+                }
+
+            processed = False
+            if event_type == "checkout.session.completed":
+                mode = data_obj.get("mode")
+                meta = data_obj.get("metadata") or {}
+                user_id_hint = meta.get("user_id") or data_obj.get("client_reference_id")
+                customer_id = str(data_obj.get("customer") or "") or None
+
+                if mode == "subscription" and data_obj.get("subscription"):
+                    processed = self._apply_subscription_state(
+                        conn=conn,
+                        stripe_mod=stripe,
+                        subscription_id=str(data_obj["subscription"]),
+                        fallback_user_id=user_id_hint,
+                        fallback_plan=meta.get("plan"),
+                        reset_usage=True,
+                    )
+                elif mode == "payment" and meta.get("plan") == "topup":
+                    user_id = self._find_user_id(
+                        conn=conn,
+                        metadata_user_id=user_id_hint,
+                        customer_id=customer_id,
+                        subscription_id=None,
+                    )
+                    if user_id:
+                        conn.execute(
+                            """
+                            UPDATE users
+                            SET bonus_ai_credits = bonus_ai_credits + ?,
+                                stripe_customer_id = COALESCE(?, stripe_customer_id),
+                                updated_at = ?
+                            WHERE id = ?
+                            """,
+                            (TOPUP_CREDITS_AMOUNT, customer_id, utc_now_iso(), user_id),
+                        )
+                        processed = True
+
+            elif event_type in (
+                "customer.subscription.created",
+                "customer.subscription.updated",
+                "customer.subscription.deleted",
+            ):
+                sub_id = data_obj.get("id")
+                if sub_id:
+                    processed = self._apply_subscription_state(
+                        conn=conn,
+                        stripe_mod=stripe,
+                        subscription_id=str(sub_id),
+                    )
+
+            elif event_type == "invoice.paid":
+                sub_id = data_obj.get("subscription")
+                if sub_id:
+                    # Reset monthly usage allowances on renewal payment
+                    processed = self._apply_subscription_state(
+                        conn=conn,
+                        stripe_mod=stripe,
+                        subscription_id=str(sub_id),
+                        reset_usage=True,
+                    )
+
+            elif event_type == "invoice.payment_failed":
+                sub_id = data_obj.get("subscription")
+                if sub_id:
+                    processed = self._apply_subscription_state(
+                        conn=conn,
+                        stripe_mod=stripe,
+                        subscription_id=str(sub_id),
+                    )
+
+            conn.execute(
+                "INSERT INTO stripe_events (event_id, event_type, processed_at) VALUES (?, ?, ?)",
+                (event_id, event_type, utc_now_iso()),
+            )
+            conn.commit()
+
         return {
             "received": True,
-            "status": "processed",
-            "message": f"Processed Stripe event: {event['type']}",
-            "event": event,
+            "status": "processed" if processed else "ignored",
+            "message": f"Handled Stripe event: {event_type}",
         }
 
 
