@@ -4,14 +4,16 @@ from typing import Any
 import httpx
 
 from config import settings
+from services.replicate_service import _data_uri, guess_mime_type, replicate_is_configured, run_replicate_model
 
 
 async def estimate_metric_depth_and_scale(image_bytes: bytes, filename: str) -> dict[str, Any]:
     """
     Estimate metric depth and reference-object scale (doors, sockets, counters).
-    Uses configured Depth Pro / Metric3D API when available; never fabricates geometry.
+    Prefers a custom DEPTH_API_URL when configured, otherwise falls back to Replicate (Depth Pro)
+    when REPLICATE_API_TOKEN is set. Never fabricates geometry.
     """
-    if not settings.depth_api_url:
+    if not settings.depth_api_url and not replicate_is_configured():
         return {
             "status": "unavailable",
             "scale_mode": "design",
@@ -19,9 +21,24 @@ async def estimate_metric_depth_and_scale(image_bytes: bytes, filename: str) -> 
             "references": [],
             "message": (
                 "Metric depth estimation service is not configured. "
-                "Set DEPTH_API_URL (Depth Pro / Metric3D endpoint) and DEPTH_API_KEY in backend/.env. "
+                "Add REPLICATE_API_TOKEN (recommended) or DEPTH_API_URL in backend/.env. "
                 "In Design Mode, auto-scaling assumes ±5–15% margin; switch to Exact Fit to lock verified dimensions."
             ),
+        }
+
+    if not settings.depth_api_url and replicate_is_configured():
+        output = await run_replicate_model(
+            "ibrahimpenekli/depth-pro",
+            {"image": _data_uri(image_bytes, guess_mime_type(filename))},
+        )
+        return {
+            "status": "completed",
+            "provider": "replicate",
+            "scale_mode": "design",
+            "scale_confidence_margin_pct": 10.0,
+            "references": [],
+            "depth_output": output,
+            "message": "Metric depth estimation completed via Replicate.",
         }
 
     headers = {}

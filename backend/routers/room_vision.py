@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from schemas.scene import JobResponse
 from services.depth_scale import compute_exact_fit_scale_factor, estimate_metric_depth_and_scale
+from services.replicate_service import replicate_is_configured, run_flux_kontext_edit
 from services.segmentation import segment_and_inpaint_room
 from services.video_to_3d import create_job, get_job, run_video_reconstruction_job, save_uploaded_video
 
@@ -77,3 +78,47 @@ def get_job_status(job_id: str) -> JobResponse:
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
     return JobResponse(**job)
+
+
+@router.post("/edit-image")
+async def edit_image_with_flux(
+    prompt: str = Form(...),
+    image_url: str | None = Form(default=None),
+    aspect_ratio: str = Form(default="match_input_image"),
+    output_format: str = Form(default="png"),
+    safety_tolerance: int = Form(default=2),
+    file: UploadFile | None = File(default=None),
+) -> dict:
+    """Edit or restyle an image using black-forest-labs/flux-kontext-pro on Replicate."""
+    if not replicate_is_configured():
+        return {
+            "status": "unavailable",
+            "image_url": None,
+            "message": "Add REPLICATE_API_TOKEN to backend/.env to enable Flux Kontext image editing.",
+        }
+
+    image_bytes = await file.read() if file is not None else None
+    filename = file.filename if file is not None and file.filename else "image.png"
+    if not image_bytes and not image_url:
+        raise HTTPException(status_code=400, detail="Provide either an uploaded image file or image_url.")
+
+    try:
+        result_url = await run_flux_kontext_edit(
+            prompt=prompt,
+            image_url=image_url,
+            image_bytes=image_bytes,
+            filename=filename,
+            aspect_ratio=aspect_ratio,
+            output_format=output_format,
+            safety_tolerance=safety_tolerance,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Replicate image edit failed: {exc}") from exc
+
+    return {
+        "status": "completed",
+        "provider": "replicate",
+        "model": "black-forest-labs/flux-kontext-pro",
+        "image_url": result_url,
+        "message": "Image edit completed via Replicate.",
+    }

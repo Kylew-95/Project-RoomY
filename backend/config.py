@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     tripo_api_key: str = ""
     meshy_api_key: str = ""
     rodin_api_key: str = ""
+    replicate_api_token: str = ""
 
     gemini_api_key: str = ""
     openai_api_key: str = ""
