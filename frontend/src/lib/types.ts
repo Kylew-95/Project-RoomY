@@ -53,6 +53,7 @@ export interface Wall {
   inner_texture_url?: string | null;
   outer_texture_url?: string | null;
   openings: Opening[];
+  hidden?: boolean;
   locked?: boolean;
 }
 
@@ -72,6 +73,7 @@ export interface Divider {
   curve_deg?: number;
   /** Inner/centerline radius in meters when curved (defaults to width_m / 2). */
   curve_radius_m?: number;
+  hidden?: boolean;
   locked?: boolean;
 }
 
@@ -101,6 +103,7 @@ export interface FurnitureItem {
   stair_radius_m?: number;
   stair_rails?: "none" | "outer" | "both";
   stair_rail_height_m?: number;
+  hidden?: boolean;
   locked?: boolean;
   category?: string;
 }

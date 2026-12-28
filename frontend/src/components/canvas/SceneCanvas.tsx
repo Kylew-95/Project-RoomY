@@ -301,7 +301,7 @@ export function SceneCanvas({
         <DistanceGuides />
         <group name="furniture-group">
           {furniture
-            .filter((item) => !isHiddenByLevel(item.y ?? 0, allFloors))
+            .filter((item) => !item.hidden && !isHiddenByLevel(item.y ?? 0, allFloors))
             .map((item) => (
               <FurnitureItemMesh key={item.id} item={item} />
             ))}

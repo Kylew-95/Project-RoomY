@@ -1269,12 +1269,12 @@ export function Architecture() {
   return (
     <group name="architecture">
       {walls
-        .filter((wall) => !isHiddenByLevel(wall.y ?? 0, sortedFloors))
+        .filter((wall) => !wall.hidden && !isHiddenByLevel(wall.y ?? 0, sortedFloors))
         .map((wall) => (
           <WallMesh key={wall.id} wall={wall} />
         ))}
       {dividers
-        .filter((divider) => !isHiddenByLevel(divider.y ?? 0, sortedFloors))
+        .filter((divider) => !divider.hidden && !isHiddenByLevel(divider.y ?? 0, sortedFloors))
         .map((divider) => (
           <DividerMesh key={divider.id} divider={divider} />
         ))}

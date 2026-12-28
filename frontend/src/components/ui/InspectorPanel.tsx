@@ -496,8 +496,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
                       style={{ backgroundColor: w.color }}
                     />
-                    <span className="truncate">{w.name || `Wall ${idx + 1}`}</span>
+                    <span className={`truncate ${w.hidden ? "line-through opacity-50" : ""}`}>
+                      {w.name || `Wall ${idx + 1}`}
+                    </span>
                   </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={w.locked ? "Unlock wall" : "Lock wall"}
+                    className={`h-6 w-6 shrink-0 ${w.locked ? "text-amber-400" : "text-muted-foreground"}`}
+                    onClick={() => updateWall(w.id, { locked: !w.locked })}
+                  >
+                    {w.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={w.hidden ? "Show wall" : "Hide wall"}
+                    className={`h-6 w-6 shrink-0 ${w.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                    onClick={() => updateWall(w.id, { hidden: !w.hidden })}
+                  >
+                    {w.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
                   <Button
                     type="button"
                     size="icon"
@@ -531,8 +553,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
                       style={{ backgroundColor: d.color }}
                     />
-                    <span className="truncate">{d.label || `Divider ${idx + 1}`}</span>
+                    <span className={`truncate ${d.hidden ? "line-through opacity-50" : ""}`}>
+                      {d.label || `Divider ${idx + 1}`}
+                    </span>
                   </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={d.locked ? "Unlock divider" : "Lock divider"}
+                    className={`h-6 w-6 shrink-0 ${d.locked ? "text-amber-400" : "text-muted-foreground"}`}
+                    onClick={() => updateDivider(d.id, { locked: !d.locked })}
+                  >
+                    {d.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={d.hidden ? "Show divider" : "Hide divider"}
+                    className={`h-6 w-6 shrink-0 ${d.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                    onClick={() => updateDivider(d.id, { hidden: !d.hidden })}
+                  >
+                    {d.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
                   <Button
                     type="button"
                     size="icon"
@@ -566,8 +610,30 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
                       style={{ backgroundColor: f.color }}
                     />
-                    <span className="truncate">{f.name}</span>
+                    <span className={`truncate ${f.hidden ? "line-through opacity-50" : ""}`}>
+                      {f.name}
+                    </span>
                   </button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={f.locked ? "Unlock item" : "Lock item"}
+                    className={`h-6 w-6 shrink-0 ${f.locked ? "text-amber-400" : "text-muted-foreground"}`}
+                    onClick={() => updateFurniture(f.id, { locked: !f.locked })}
+                  >
+                    {f.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={f.hidden ? "Show item" : "Hide item"}
+                    className={`h-6 w-6 shrink-0 ${f.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                    onClick={() => updateFurniture(f.id, { hidden: !f.hidden })}
+                  >
+                    {f.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
                   <Button
                     type="button"
                     size="icon"
