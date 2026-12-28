@@ -324,11 +324,23 @@ export function SceneCanvas({
       ) : (
         <Canvas
         shadows
+        dpr={[1, 2]}
         camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.08, far: 300 }}
         gl={{
           antialias: true,
+          powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.08,
+        }}
+        onCreated={({ gl }) => {
+          const dom = gl.domElement;
+          dom.addEventListener(
+            "webglcontextlost",
+            (event) => {
+              event.preventDefault();
+            },
+            false
+          );
         }}
         onPointerMissed={() => select(null)}
       >

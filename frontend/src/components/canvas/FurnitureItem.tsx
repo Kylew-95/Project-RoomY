@@ -12,6 +12,17 @@ import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
+/** Disposes a procedurally created BufferGeometry when replaced or unmounted to prevent GPU memory leaks. */
+function AutoDisposeGeo({ geometry }: { geometry: THREE.BufferGeometry | null }) {
+  useEffect(() => {
+    if (!geometry) return;
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
+  return null;
+}
+
 function useOptionalTexture(url: string | null | undefined) {
   const [tex, setTex] = useState<THREE.Texture | null>(null);
   useEffect(() => {
@@ -714,6 +725,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         const tube = makeRailTube(pts);
                         return tube ? (
                           <mesh key={`rail-${rIdx}`} geometry={tube} castShadow>
+                            <AutoDisposeGeo geometry={tube} />
                             <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                           </mesh>
                         ) : null;
@@ -923,6 +935,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       if (sr.props.isGlass) {
                         return (
                           <mesh key={`srail-${rIdx}`} geometry={tube}>
+                            <AutoDisposeGeo geometry={tube} />
                             <meshPhysicalMaterial
                               color="#e0f2fe"
                               transparent
@@ -935,6 +948,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       }
                       return (
                         <mesh key={`srail-${rIdx}`} geometry={tube} castShadow>
+                          <AutoDisposeGeo geometry={tube} />
                           <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                         </mesh>
                       );
@@ -949,6 +963,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
                         return ribbon ? (
                           <mesh key={`sglass-${rIdx}`} geometry={ribbon}>
+                            <AutoDisposeGeo geometry={ribbon} />
                             <meshPhysicalMaterial
                               color="#bae6fd"
                               transparent
@@ -970,6 +985,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
                         return ribbon ? (
                           <mesh key={`ssolid-${rIdx}`} geometry={ribbon} castShadow receiveShadow>
+                            <AutoDisposeGeo geometry={ribbon} />
                             <meshStandardMaterial
                               color={sr.props.color}
                               roughness={sr.props.roughness}
@@ -1026,6 +1042,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                             castShadow
                             receiveShadow
                           >
+                            <AutoDisposeGeo geometry={landGeo} />
                             {treadGlass ? (
                               <meshPhysicalMaterial
                                 color={treadColor}

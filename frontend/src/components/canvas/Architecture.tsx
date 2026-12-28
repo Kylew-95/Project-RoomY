@@ -472,7 +472,7 @@ function WallMesh({ wall }: { wall: Wall }) {
         ? polySides
         : wallShape === "zigzag"
           ? freq * 2
-          : Math.max(32, freq * 16);
+          : Math.max(64, freq * 24);
     const pts: [number, number][] = [];
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
@@ -643,10 +643,16 @@ function WallMesh({ wall }: { wall: Wall }) {
         onPointerUp={handlePointerUp}
       >
       {isSelected && (
-        <mesh position={[0, wall.height_m / 2, 0]} raycast={() => {}}>
-          <boxGeometry args={[length + 0.02, wall.height_m + 0.02, wall.thickness_m + 0.02]} />
-          <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.45} />
-        </mesh>
+        isShapedWall && shapedWallGeo ? (
+          <mesh geometry={shapedWallGeo} scale={[1.005, 1.005, 1.005]} raycast={() => {}}>
+            <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.45} />
+          </mesh>
+        ) : (
+          <mesh position={[0, wall.height_m / 2, 0]} raycast={() => {}}>
+            <boxGeometry args={[length + 0.02, wall.height_m + 0.02, wall.thickness_m + 0.02]} />
+            <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.45} />
+          </mesh>
+        )
       )}
 
       {isShapedWall && shapedWallGeo ? (
@@ -1410,10 +1416,16 @@ function DividerMesh({ divider }: { divider: Divider }) {
       )}
       {isSelected && (
         <>
-          <mesh position={[0, divider.height_m / 2, 0]} raycast={() => {}}>
-            <boxGeometry args={[divider.width_m + 0.02, divider.height_m + 0.02, divider.thickness_m + 0.02]} />
-            <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.55} />
-          </mesh>
+          {isCurvedDivider && curvedGeo ? (
+            <mesh geometry={curvedGeo} scale={[1.01, 1.01, 1.01]} raycast={() => {}}>
+              <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.55} />
+            </mesh>
+          ) : (
+            <mesh position={[0, divider.height_m / 2, 0]} raycast={() => {}}>
+              <boxGeometry args={[divider.width_m + 0.02, divider.height_m + 0.02, divider.thickness_m + 0.02]} />
+              <meshBasicMaterial color="#7ee85a" wireframe transparent opacity={0.55} />
+            </mesh>
+          )}
           {cornerHandles.map(([sx, sz], idx) => (
             <mesh
               key={`div-corner-${divider.id}-${idx}`}

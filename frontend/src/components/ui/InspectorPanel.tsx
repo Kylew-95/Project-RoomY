@@ -1977,6 +1977,56 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </Button>
               ))}
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+              onClick={() => {
+                const others = scene.walls.filter(
+                  (w) => w.id !== selectedWall.id && Math.abs((w.y ?? 0) - (selectedWall.y ?? 0)) < 0.2
+                );
+                if (others.length === 0) return;
+                const SNAP_R = 0.55;
+                let nx1 = selectedWall.x1;
+                let nz1 = selectedWall.z1;
+                let nx2 = selectedWall.x2;
+                let nz2 = selectedWall.z2;
+                let bestD1 = SNAP_R;
+                let bestD2 = SNAP_R;
+                let matchedH: number | null = null;
+                let matchedT: number | null = null;
+                for (const ow of others) {
+                  for (const [ox, oz] of [
+                    [ow.x1, ow.z1],
+                    [ow.x2, ow.z2],
+                  ]) {
+                    const d1 = Math.hypot(selectedWall.x1 - ox, selectedWall.z1 - oz);
+                    if (d1 < bestD1) {
+                      bestD1 = d1;
+                      nx1 = ox;
+                      nz1 = oz;
+                      matchedH = ow.height_m;
+                      matchedT = ow.thickness_m;
+                    }
+                    const d2 = Math.hypot(selectedWall.x2 - ox, selectedWall.z2 - oz);
+                    if (d2 < bestD2) {
+                      bestD2 = d2;
+                      nx2 = ox;
+                      nz2 = oz;
+                      matchedH = ow.height_m;
+                      matchedT = ow.thickness_m;
+                    }
+                  }
+                }
+                const patch: Partial<typeof selectedWall> = { x1: nx1, z1: nz1, x2: nx2, z2: nz2 };
+                if (matchedH !== null) patch.height_m = matchedH;
+                if (matchedT !== null) patch.thickness_m = matchedT;
+                updateWall(selectedWall.id, patch);
+              }}
+            >
+              Join Ends & Height to Nearby Walls
+            </Button>
           </div>
 
           <label className="flex items-center justify-between text-[11px]">
