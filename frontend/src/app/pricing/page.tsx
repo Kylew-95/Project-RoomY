@@ -100,12 +100,13 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
       name: "RoomY Team Plus",
       monthlyGbp: 54,
       annualMonthlyGbp: 41,
-      description: "£54/seat/mo + £99/mo team platform fee for full libraries, roles & priority AI.",
+      description: "£54/seat/mo + £299/mo team platform fee for full libraries, roles, BYOK AI & priority queue.",
       highlighted: true,
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
         "+100 pooled bonus AI 3D credits / month (capped)",
+        "Bring your own AI API keys (Claude, OpenAI, Gemini)",
         "Shared team asset & material library",
         "Granular role permissions (Admin / Designer / Viewer)",
         "Branded client moodboards & 360° share links",
@@ -266,7 +267,7 @@ export default function PricingPage() {
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
               <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
               <span className="font-semibold text-white">
-                +£{cycle === "annual" ? 74 : 99}/mo flat for Team Plus
+                +£{cycle === "annual" ? 224 : 299}/mo flat for Team Plus
               </span>
             </div>
           </div>
@@ -334,10 +335,10 @@ export default function PricingPage() {
           const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
           const isTeamStudio = (tier.id as string) === "team";
           const isTeamPlus = (tier.id as string) === "team_plus";
-          const plusFee = cycle === "annual" ? 74 : 99;
+          const plusFee = cycle === "annual" ? 224 : 299;
           const seatMult = isTeamStudio || isTeamPlus ? teamSeats : 1;
-          const extraAnnual = isTeamPlus ? 74 * 12 : 0;
-          const extraSavingsAnnual = isTeamPlus ? (99 - 74) * 12 : 0;
+          const extraAnnual = isTeamPlus ? 224 * 12 : 0;
+          const extraSavingsAnnual = isTeamPlus ? (299 - 224) * 12 : 0;
           const annualTotal = tier.annualMonthlyGbp * 12 * seatMult + extraAnnual;
           const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12 * seatMult + extraSavingsAnnual;
           const displayName = live?.name || tier.name;

@@ -96,12 +96,13 @@ const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
       name: "RoomY Team Plus",
       monthlyGbp: 54,
       annualMonthlyGbp: 41,
-      desc: "£54/seat/mo + £99/mo team platform fee for full libraries, roles & priority AI.",
+      desc: "£54/seat/mo + £299/mo team platform fee for full libraries, roles, BYOK AI & priority queue.",
       highlighted: true,
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
         "+100 pooled bonus AI 3D credits / month (capped)",
+        "Bring your own AI API keys (Claude, OpenAI, Gemini)",
         "Shared team asset & material library",
         "Granular role permissions (Admin / Designer / Viewer)",
         "Branded client moodboards & 360° share links",
@@ -471,7 +472,7 @@ export default function BillingPage() {
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
               <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
               <span className="font-semibold text-white">
-                +£{cycle === "annual" ? 74 : 99}/mo flat for Team Plus
+                +£{cycle === "annual" ? 224 : 299}/mo flat for Team Plus
               </span>
             </div>
           </div>
@@ -525,7 +526,7 @@ export default function BillingPage() {
                       {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
                         ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
                         : !isCustom && audience === "team" && plan.name === "RoomY Team Plus"
-                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats + (cycle === "annual" ? 74 : 99)}`
+                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats + (cycle === "annual" ? 224 : 299)}`
                           : displayPrice}
                     </span>
                     {displayPeriod && (
@@ -533,7 +534,7 @@ export default function BillingPage() {
                         {plan.name === "RoomY Team Studio"
                           ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats})`
                           : plan.name === "RoomY Team Plus"
-                            ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats} + £${cycle === "annual" ? 74 : 99})`
+                            ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats} + £${cycle === "annual" ? 224 : 299})`
                             : displayPeriod}
                       </span>
                     )}
@@ -545,9 +546,9 @@ export default function BillingPage() {
                         ? teamSeats
                         : 1;
                     const extraAnnual =
-                      audience === "team" && plan.name === "RoomY Team Plus" ? 74 * 12 : 0;
+                      audience === "team" && plan.name === "RoomY Team Plus" ? 224 * 12 : 0;
                     const extraSavingsAnnual =
-                      audience === "team" && plan.name === "RoomY Team Plus" ? (99 - 74) * 12 : 0;
+                      audience === "team" && plan.name === "RoomY Team Plus" ? (299 - 224) * 12 : 0;
                     return (
                       <p className="mt-1 text-[11px] text-[#7ee85a]">
                         £{annualTotal * seatMult + extraAnnual}/year · Save £
