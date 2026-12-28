@@ -364,9 +364,11 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
             try {
               const poll = await api.pollTripoTask(taskId);
               if (poll.status === "completed" && poll.model_url) {
-                setStatusMessage(`Saving 3D mesh for "${p.name}"...`);
-                const permanentUrl = await persistGlbToSupabase(poll.model_url, p.name);
-                const completedAsset = { ...newAsset, model_url: permanentUrl };
+                const completedAsset = {
+                  ...newAsset,
+                  model_url: poll.model_url,
+                  image_url: poll.image_url || newAsset.image_url,
+                };
                 addFurniture({
                   id: furnId,
                   ...completedAsset,
@@ -464,14 +466,14 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
     try {
       const res = await api.uploadGlb(file);
       const name = file.name.replace(/\.(glb|gltf)$/i, "");
-      const permanentUrl = await persistGlbToSupabase(res.model_url, name);
+      const modelUrl = res.model_url;
       addFurniture({
         id: `glb-${Date.now()}`,
         name,
-        model_url: permanentUrl,
-        width_m: 1.0,
-        depth_m: 1.0,
-        height_m: 1.0,
+        model_url: modelUrl,
+        width_m: 2.0,
+        depth_m: 1.2,
+        height_m: 0.9,
         x: 0,
         y: 0,
         z: 0,
@@ -484,10 +486,10 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         await supabase.from("furniture_assets").insert({
           user_id: user.id,
           name,
-          model_url: permanentUrl,
-          width_m: 1.0,
-          depth_m: 1.0,
-          height_m: 1.0,
+          model_url: modelUrl,
+          width_m: 2.0,
+          depth_m: 1.2,
+          height_m: 0.9,
           color: "#7c8e94",
           category: "uploaded",
         });

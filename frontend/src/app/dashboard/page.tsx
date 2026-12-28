@@ -170,6 +170,7 @@ export default function DashboardPage() {
           const url = resolveAssetUrl(a.model_url!);
           if (!url) return null;
           const res = await fetch(url, { method: "HEAD" });
+          if (!res.ok) return [a.id, `Missing (${res.status})`] as const;
           const len = Number(res.headers.get("content-length") || 0);
           if (!len || Number.isNaN(len)) return null;
           const mb = len / (1024 * 1024);
