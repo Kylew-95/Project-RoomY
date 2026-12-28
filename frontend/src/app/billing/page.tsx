@@ -519,9 +519,9 @@ export default function BillingPage() {
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold">
                       {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
-                        ? `£${((cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats - 0.01).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
                         : !isCustom && audience === "team" && plan.name === "RoomY Team Plus"
-                          ? `£${((cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats + (cycle === "annual" ? 74 : 99) - 0.01).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats + (cycle === "annual" ? 74 : 99)}`
                           : displayPrice}
                     </span>
                     {displayPeriod && (
@@ -544,17 +544,10 @@ export default function BillingPage() {
                       audience === "team" && plan.name === "RoomY Team Plus" ? 74 * 12 : 0;
                     const extraSavingsAnnual =
                       audience === "team" && plan.name === "RoomY Team Plus" ? (99 - 74) * 12 : 0;
-                    const isTeamPlan =
-                      audience === "team" &&
-                      (plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus");
-                    const yrTotal = annualTotal * seatMult + extraAnnual;
                     return (
                       <p className="mt-1 text-[11px] text-[#7ee85a]">
-                        £{(isTeamPlan ? yrTotal - 0.01 : yrTotal).toLocaleString("en-GB", {
-                          minimumFractionDigits: isTeamPlan ? 2 : 0,
-                          maximumFractionDigits: isTeamPlan ? 2 : 0,
-                        })}
-                        /year · Save £{(annualSavings * seatMult + extraSavingsAnnual).toLocaleString("en-GB")}/yr vs monthly
+                        £{annualTotal * seatMult + extraAnnual}/year · Save £
+                        {annualSavings * seatMult + extraSavingsAnnual}/yr vs monthly
                       </p>
                     );
                   })()}
