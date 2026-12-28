@@ -343,9 +343,9 @@ export default function PricingPage() {
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
           const displayPrice = isTeamStudio
-            ? `£${priceNum * teamSeats}`
+            ? `£${(priceNum * teamSeats - 0.01).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
             : isTeamPlus
-              ? `£${priceNum * teamSeats + plusFee}`
+              ? `£${(priceNum * teamSeats + plusFee - 0.01).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : live?.price_formatted || `£${priceNum}`;
           const displayPeriod = isTeamStudio
             ? `/mo total (£${priceNum}/seat × ${teamSeats})`
@@ -378,7 +378,11 @@ export default function PricingPage() {
                       <span className="text-sm text-muted-foreground">{displayPeriod}</span>
                       {cycle === "annual" && tier.monthlyGbp > 0 && (
                         <p className="mt-1 text-xs text-[#7ee85a]">
-                          £{annualTotal}/year · Save £{annualSavings}/yr vs monthly
+                          £{(isTeamStudio || isTeamPlus ? annualTotal - 0.01 : annualTotal).toLocaleString("en-GB", {
+                            minimumFractionDigits: isTeamStudio || isTeamPlus ? 2 : 0,
+                            maximumFractionDigits: isTeamStudio || isTeamPlus ? 2 : 0,
+                          })}
+                          /year · Save £{annualSavings.toLocaleString("en-GB")}/yr vs monthly
                         </p>
                       )}
                     </>
