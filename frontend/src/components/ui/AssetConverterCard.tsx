@@ -21,8 +21,8 @@ export function AssetConverterCard({
   userPlan?: string | null;
   onSaveToAssets: (file: File) => Promise<void>;
 }) {
-  const plan = (userPlan || "free").toLowerCase();
-  const isAllowed = plan !== "free";
+  // Temporarily unlocked for all users during testing (re-enable `plan !== "free"` when ready)
+  const isAllowed = true;
 
   const [scale, setScale] = useState<number>(1);
   const [converting, setConverting] = useState(false);
