@@ -81,31 +81,33 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
     {
       id: "team" as "studio",
       name: "RoomY Team Studio",
-      monthlyGbp: 59,
-      annualMonthlyGbp: 44,
-      description: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
+      monthlyGbp: 49,
+      annualMonthlyGbp: 37,
+      description: "Core collaborative workspace for freelance duos & boutique design teams.",
       highlighted: false,
       features: [
         "Everything in solo Studio",
-        "Multi-seat collaboration & shared projects",
+        "Shared team workspace & collaborative projects",
         "50 AI 3D credits / seat / month",
         "50 direct .glb uploads / seat / month",
+        "Basic team roles (Owner / Member)",
+        "Standard read-only share links",
         "Centralized team billing",
       ],
     },
     {
       id: "team_plus" as "business",
       name: "RoomY Team Plus",
-      monthlyGbp: 59,
-      annualMonthlyGbp: 44,
-      description: "Same per-seat rate + £50/mo team platform fee for shared libraries, roles & priority AI.",
+      monthlyGbp: 54,
+      annualMonthlyGbp: 41,
+      description: "£54/seat/mo + £99/mo team platform fee for full libraries, roles & priority AI.",
       highlighted: true,
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
         "+100 pooled bonus AI 3D credits / month (capped)",
         "Shared team asset & material library",
-        "Role permissions (Admin / Designer / Viewer)",
+        "Granular role permissions (Admin / Designer / Viewer)",
         "Branded client moodboards & 360° share links",
         "Version history & reusable room templates",
         "Priority conversion queue & team onboarding",
@@ -189,7 +191,7 @@ export default function PricingPage() {
       setNotice("Business plans are custom-priced — contact our sales team for agency seats and volume.");
       return;
     }
-    const qty = plan === "team" ? teamSeats : 1;
+    const qty = plan === "team" || plan === "team_plus" ? teamSeats : 1;
     if (!user) {
       try {
         sessionStorage.setItem(
@@ -262,9 +264,9 @@ export default function PricingPage() {
               className="mt-2 w-full accent-[#7ee85a]"
             />
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
-              <span>Same rate on both: £{cycle === "annual" ? 44 : 59}/seat/mo</span>
+              <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
               <span className="font-semibold text-white">
-                +£{cycle === "annual" ? 38 : 50}/mo flat for Team Plus
+                +£{cycle === "annual" ? 74 : 99}/mo flat for Team Plus
               </span>
             </div>
           </div>
@@ -330,11 +332,14 @@ export default function PricingPage() {
         {activeTiers.map((tier) => {
           const live = cycle === "monthly" ? livePrices[tier.id] : undefined;
           const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
-          const annualTotal = tier.annualMonthlyGbp * 12;
-          const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12;
           const isTeamStudio = (tier.id as string) === "team";
           const isTeamPlus = (tier.id as string) === "team_plus";
-          const plusFee = cycle === "annual" ? 38 : 50;
+          const plusFee = cycle === "annual" ? 74 : 99;
+          const seatMult = isTeamStudio || isTeamPlus ? teamSeats : 1;
+          const extraAnnual = isTeamPlus ? 74 * 12 : 0;
+          const extraSavingsAnnual = isTeamPlus ? (99 - 74) * 12 : 0;
+          const annualTotal = tier.annualMonthlyGbp * 12 * seatMult + extraAnnual;
+          const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12 * seatMult + extraSavingsAnnual;
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
           const displayPrice = isTeamStudio
