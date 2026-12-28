@@ -118,16 +118,20 @@ function CheckoutForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Express wallets (Apple Pay, Google Pay — Link hidden) */}
+      {/* Express wallets (Apple Pay, Google Pay, Link) */}
       <ExpressCheckoutElement
         onConfirm={handleExpressConfirm}
         options={{
           buttonHeight: 44,
           buttonType: { applePay: "subscribe", googlePay: "pay" },
+          layout: {
+            maxColumns: 1,
+            maxRows: 3,
+          },
           paymentMethods: {
             applePay: "auto",
             googlePay: "auto",
-            link: "never",
+            link: "auto",
           },
         }}
       />

@@ -301,14 +301,32 @@ class StripeService:
                 "message": "Payment intent ready.",
             }
 
-        sub = stripe.Subscription.create(
-            customer=customer_id,
-            items=[{"price": price_id}],
-            payment_behavior="default_incomplete",
-            payment_settings={"save_default_payment_method": "on_subscription"},
-            expand=["latest_invoice.payment_intent", "latest_invoice.confirmation_secret"],
-            metadata={"user_id": user["id"], "plan": plan},
-        )
+        # Reuse an existing incomplete subscription for the same customer & price instead of creating duplicates
+        sub = None
+        try:
+            existing_subs = stripe.Subscription.list(
+                customer=customer_id,
+                status="incomplete",
+                limit=10,
+                expand=["data.latest_invoice.payment_intent", "data.latest_invoice.confirmation_secret"],
+            )
+            for candidate in existing_subs.get("data", []):
+                items = ((candidate.get("items") or {}).get("data")) or []
+                if items and (items[0].get("price") or {}).get("id") == price_id:
+                    sub = candidate
+                    break
+        except Exception:
+            sub = None
+
+        if sub is None:
+            sub = stripe.Subscription.create(
+                customer=customer_id,
+                items=[{"price": price_id}],
+                payment_behavior="default_incomplete",
+                payment_settings={"save_default_payment_method": "on_subscription"},
+                expand=["latest_invoice.payment_intent", "latest_invoice.confirmation_secret"],
+                metadata={"user_id": user["id"], "plan": plan},
+            )
         latest_invoice = sub.get("latest_invoice") or {}
         client_secret = None
         if isinstance(latest_invoice, dict):
@@ -431,23 +449,34 @@ class StripeService:
                     sub_id,
                     expand=["default_payment_method", "items.data.price.product"],
                 )
-                sub_summary["id"] = str(sub.get("id") or sub_id)
-                sub_summary["status"] = self._normalize_status(sub.get("status"))
-                sub_summary["cancel_at_period_end"] = bool(sub.get("cancel_at_period_end"))
-                sub_summary["current_period_end"] = _ts_to_iso(sub.get("current_period_end"))
-                items = ((sub.get("items") or {}).get("data")) or []
-                if items:
-                    price = items[0].get("price") or {}
-                    sub_summary["amount_minor"] = int(price.get("unit_amount") or 0)
-                    sub_summary["currency"] = str(price.get("currency") or "gbp").upper()
-                    detected = _plan_key_from_price_obj(price)
-                    if detected in ("pro", "studio"):
-                        sub_summary["plan_id"] = detected
-                    prod = price.get("product")
-                    if isinstance(prod, dict) and prod.get("name"):
-                        sub_summary["plan_name"] = str(prod["name"])
-                if isinstance(sub.get("default_payment_method"), dict):
-                    payment_method = self._serialize_payment_method(sub.get("default_payment_method"))
+                norm_status = self._normalize_status(sub.get("status"))
+                # Only treat active / trialing / past_due subscriptions as an active paid plan.
+                # Unpaid/incomplete/cancelled subscriptions must keep showing Starter (£0.00).
+                if norm_status in ("active", "trialing", "past_due"):
+                    sub_summary["id"] = str(sub.get("id") or sub_id)
+                    sub_summary["status"] = norm_status
+                    sub_summary["cancel_at_period_end"] = bool(sub.get("cancel_at_period_end"))
+                    sub_summary["current_period_end"] = _ts_to_iso(sub.get("current_period_end"))
+                    items = ((sub.get("items") or {}).get("data")) or []
+                    if items:
+                        price = items[0].get("price") or {}
+                        sub_summary["amount_minor"] = int(price.get("unit_amount") or 0)
+                        sub_summary["currency"] = str(price.get("currency") or "gbp").upper()
+                        detected = _plan_key_from_price_obj(price)
+                        if detected in ("pro", "studio"):
+                            sub_summary["plan_id"] = detected
+                        prod = price.get("product")
+                        if isinstance(prod, dict) and prod.get("name"):
+                            sub_summary["plan_name"] = str(prod["name"])
+                    if isinstance(sub.get("default_payment_method"), dict):
+                        payment_method = self._serialize_payment_method(sub.get("default_payment_method"))
+                else:
+                    sub_summary["id"] = None
+                    sub_summary["plan_id"] = "free"
+                    sub_summary["plan_name"] = "RoomY Starter"
+                    sub_summary["status"] = "inactive"
+                    sub_summary["amount_minor"] = 0
+                    sub_summary["current_period_end"] = None
             except Exception:
                 pass
 
