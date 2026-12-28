@@ -100,6 +100,7 @@ export default function DashboardPage() {
   const [tripoTaskId, setTripoTaskId] = useState("");
   const [recovering, setRecovering] = useState(false);
   const [recoverProgress, setRecoverProgress] = useState<number>(0);
+  const [uploadingGlb, setUploadingGlb] = useState(false);
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
 
   const loadProjects = useCallback(async () => {
@@ -285,6 +286,39 @@ export default function DashboardPage() {
       setError(err instanceof Error ? err.message : "Could not recover Tripo task.");
     } finally {
       setRecovering(false);
+    }
+  };
+
+  const handleUploadGlbAsset = async (file: File | null) => {
+    if (!file || !supabase || !user) return;
+    setUploadingGlb(true);
+    setError(null);
+    setAssetStatus(`Uploading ${file.name}...`);
+    try {
+      const res = await api.uploadGlb(file);
+      const name = file.name.replace(/\.(glb|gltf)$/i, "");
+      const { data: inserted, error: dbErr } = await supabase
+        .from("furniture_assets")
+        .insert({
+          user_id: user.id,
+          name,
+          model_url: res.model_url,
+          width_m: 2.4,
+          depth_m: 1.6,
+          height_m: 0.9,
+          color: "#7c8e94",
+          category: "uploaded",
+        })
+        .select("id, name, width_m, depth_m, height_m, category, model_url, image_url")
+        .single();
+      if (dbErr) throw dbErr;
+      if (inserted) setAssets((prev) => [inserted, ...prev]);
+      setAssetStatus(`Uploaded "${name}" to your Assets library.`);
+    } catch (err) {
+      setAssetStatus(null);
+      setError(err instanceof Error ? err.message : "GLB upload failed.");
+    } finally {
+      setUploadingGlb(false);
     }
   };
 
@@ -622,9 +656,25 @@ export default function DashboardPage() {
 
           {activeTab === "assets" && (
             <section className="space-y-5">
-              <div>
-                <h1 className="text-2xl font-semibold">Furniture &amp; Assets</h1>
-                <p className="text-sm text-white/50">Reusable .glb items and scraped product specs saved to your library.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-2xl font-semibold">Furniture &amp; Assets</h1>
+                  <p className="text-sm text-white/50">Reusable .glb items and scraped product specs saved to your library.</p>
+                </div>
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-white/15 bg-[#121212] px-4 text-xs font-medium text-white hover:border-[#7ee85a]/60 hover:text-[#7ee85a]">
+                  <Plus className="h-3.5 w-3.5" />
+                  {uploadingGlb ? "Uploading..." : "Upload .glb / .gltf"}
+                  <input
+                    type="file"
+                    accept=".glb,.gltf"
+                    className="hidden"
+                    disabled={uploadingGlb}
+                    onChange={(e) => {
+                      void handleUploadGlbAsset(e.target.files?.[0] || null);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
               </div>
               <form
                 onSubmit={handleRecoverTripoAsset}
