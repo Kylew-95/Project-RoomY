@@ -179,7 +179,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginWithGoogle = useCallback(async (nextPath?: string) => {
-    if (!supabase) {
+    const sb = supabase;
+    if (!sb) {
       throw new Error(
         "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
       );
@@ -198,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const popup = window.open(
       "about:blank",
       "roomy-google-oauth",
-      `popup=yes,width=${width},height=${height},left=${Math.round(left)},top=${Math.round(top)}`
+      `width=${width},height=${height},left=${Math.round(left)},top=${Math.round(top)},menubar=no,toolbar=no,status=no,resizable=yes,scrollbars=yes`
     );
     if (popup) {
       try {
@@ -211,8 +212,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}${popup ? "&popup=1" : ""}`;
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}&popup=1`;
+    const { data, error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo, skipBrowserRedirect: Boolean(popup) },
     });
@@ -230,18 +231,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
-      const cleanup = () => {
-        window.removeEventListener("message", onMessage);
-        window.clearInterval(pollTimer);
-      };
-      const onMessage = async (event: MessageEvent) => {
-        if (event.origin !== window.location.origin) return;
-        const payload = event.data as { type?: string; next?: string; error?: string } | null;
-        if (!payload || (payload.type !== "ROOMY_OAUTH_DONE" && payload.type !== "ROOMY_OAUTH_ERROR")) {
-          return;
-        }
+      const bc =
+        typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("roomy_oauth") : null;
+
+      const finish = async (payload: { type?: string; next?: string; error?: string } | null) => {
+        if (settled || !payload) return;
+        if (payload.type !== "ROOMY_OAUTH_DONE" && payload.type !== "ROOMY_OAUTH_ERROR") return;
         settled = true;
         cleanup();
+        try {
+          popup.close();
+        } catch {}
         if (payload.type === "ROOMY_OAUTH_ERROR") {
           reject(new Error(payload.error || "Google sign-in failed."));
           return;
@@ -254,12 +254,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.location.replace(dest);
         resolve();
       };
+
+      const onMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
+        void finish(event.data as { type?: string; next?: string; error?: string } | null);
+      };
+
+      const onStorage = (event: StorageEvent) => {
+        if (event.key !== "roomy_oauth_event" || !event.newValue) return;
+        try {
+          const parsed = JSON.parse(event.newValue) as { type?: string; next?: string; error?: string };
+          void finish(parsed);
+        } catch {}
+      };
+
+      const onBroadcast = (event: MessageEvent) => {
+        void finish(event.data as { type?: string; next?: string; error?: string } | null);
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("message", onMessage);
+        window.removeEventListener("storage", onStorage);
+        if (bc) {
+          bc.removeEventListener("message", onBroadcast);
+          bc.close();
+        }
+        window.clearInterval(pollTimer);
+      };
+
       window.addEventListener("message", onMessage);
+      window.addEventListener("storage", onStorage);
+      if (bc) bc.addEventListener("message", onBroadcast);
+
       const pollTimer = window.setInterval(() => {
         if (popup.closed && !settled) {
           settled = true;
           cleanup();
-          resolve();
+          // Even if COOP severed window.opener, check if Supabase session cookies were set
+          void sb.auth.getSession().then(async ({ data: sessionData }) => {
+            if (sessionData.session?.user) {
+              await refreshUser();
+              window.location.replace(safeNext);
+            }
+            resolve();
+          });
         }
       }, 300);
     });

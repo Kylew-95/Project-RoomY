@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   const popupHtml = (payload: { type: string; next?: string; error?: string }, fallbackUrl: string) =>
     new NextResponse(
-      `<!doctype html><html><head><meta charset="utf-8"><title>Signing in…</title></head><body style="background:#050505;color:#fff;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><p style="font-size:13px;opacity:.75">Completing sign-in…</p><script>(function(){var p=${JSON.stringify(payload)};if(window.opener&&!window.opener.closed){window.opener.postMessage(p,window.location.origin);window.close();}else{window.location.replace(${JSON.stringify(fallbackUrl)});}})();</script></body></html>`,
+      `<!doctype html><html><head><meta charset="utf-8"><title>Signing in…</title></head><body style="background:#050505;color:#fff;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><p style="font-size:13px;opacity:.75">Completing sign-in…</p><script>(function(){var p=${JSON.stringify(payload)};try{p.ts=Date.now();localStorage.setItem("roomy_oauth_event",JSON.stringify(p));}catch(e){}try{if(typeof BroadcastChannel!=="undefined"){var bc=new BroadcastChannel("roomy_oauth");bc.postMessage(p);bc.close();}}catch(e){}try{if(window.opener&&!window.opener.closed){window.opener.postMessage(p,window.location.origin);}}catch(e){}try{window.close();}catch(e){}setTimeout(function(){window.location.replace(${JSON.stringify(fallbackUrl)});},250);})();</script></body></html>`,
       { headers: { "Content-Type": "text/html; charset=utf-8" } }
     );
 
