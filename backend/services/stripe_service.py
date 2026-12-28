@@ -361,6 +361,191 @@ class StripeService:
             "message": "Billing portal session created.",
         }
 
+    def _serialize_payment_method(self, pm: Any) -> dict[str, Any] | None:
+        if not pm or not isinstance(pm, dict):
+            return None
+        pm_type = str(pm.get("type") or "card").lower()
+        card = pm.get("card") if isinstance(pm.get("card"), dict) else {}
+        wallet_obj = card.get("wallet") if isinstance(card.get("wallet"), dict) else {}
+        billing = pm.get("billing_details") if isinstance(pm.get("billing_details"), dict) else {}
+        wallet_type = wallet_obj.get("type") if wallet_obj else None
+        brand = str(card.get("brand") or pm_type)
+        holder_name = billing.get("name")
+        email = billing.get("email")
+        if pm_type == "link" and isinstance(pm.get("link"), dict):
+            email = email or pm["link"].get("email")
+        if pm_type == "paypal" and isinstance(pm.get("paypal"), dict):
+            email = email or pm["paypal"].get("payer_email")
+        return {
+            "id": str(pm.get("id") or ""),
+            "type": pm_type,
+            "brand": brand,
+            "last4": card.get("last4"),
+            "exp_month": card.get("exp_month"),
+            "exp_year": card.get("exp_year"),
+            "wallet": wallet_type,
+            "email": email,
+            "holder_name": holder_name,
+        }
+
+    def get_billing_management(self, *, user: dict[str, Any]) -> dict[str, Any]:
+        """Return live active subscription summary and non-sensitive Stripe PaymentMethod metadata (Project Meret pattern)."""
+        plan_id = str(user.get("plan") or "free").lower()
+        sub_status = str(user.get("subscription_status") or "inactive").lower()
+        fallback_prices = {"free": 0, "pro": 1900, "studio": 4900}
+        plan_names = {"free": "RoomY Starter", "pro": "RoomY Pro", "studio": "RoomY Studio"}
+        sub_summary: dict[str, Any] = {
+            "id": user.get("stripe_subscription_id"),
+            "plan_id": plan_id,
+            "plan_name": plan_names.get(plan_id, plan_id.title()),
+            "status": sub_status,
+            "cancel_at_period_end": False,
+            "current_period_end": user.get("current_period_end"),
+            "amount_minor": fallback_prices.get(plan_id, 0),
+            "currency": "GBP",
+        }
+        payment_method: dict[str, Any] | None = None
+
+        if not self.is_configured:
+            return {
+                "stripe_enabled": False,
+                "subscription": sub_summary,
+                "payment_method": None,
+            }
+
+        customer_id = user.get("stripe_customer_id")
+        if not customer_id:
+            return {
+                "stripe_enabled": True,
+                "subscription": sub_summary,
+                "payment_method": None,
+            }
+
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        sub_id = user.get("stripe_subscription_id")
+        if sub_id:
+            try:
+                sub = stripe.Subscription.retrieve(
+                    sub_id,
+                    expand=["default_payment_method", "items.data.price.product"],
+                )
+                sub_summary["id"] = str(sub.get("id") or sub_id)
+                sub_summary["status"] = self._normalize_status(sub.get("status"))
+                sub_summary["cancel_at_period_end"] = bool(sub.get("cancel_at_period_end"))
+                sub_summary["current_period_end"] = _ts_to_iso(sub.get("current_period_end"))
+                items = ((sub.get("items") or {}).get("data")) or []
+                if items:
+                    price = items[0].get("price") or {}
+                    sub_summary["amount_minor"] = int(price.get("unit_amount") or 0)
+                    sub_summary["currency"] = str(price.get("currency") or "gbp").upper()
+                    detected = _plan_key_from_price_obj(price)
+                    if detected in ("pro", "studio"):
+                        sub_summary["plan_id"] = detected
+                    prod = price.get("product")
+                    if isinstance(prod, dict) and prod.get("name"):
+                        sub_summary["plan_name"] = str(prod["name"])
+                if isinstance(sub.get("default_payment_method"), dict):
+                    payment_method = self._serialize_payment_method(sub.get("default_payment_method"))
+            except Exception:
+                pass
+
+        if payment_method is None:
+            try:
+                cust = stripe.Customer.retrieve(
+                    customer_id,
+                    expand=["invoice_settings.default_payment_method"],
+                )
+                inv_settings = cust.get("invoice_settings") if isinstance(cust, dict) else {}
+                if isinstance(inv_settings, dict) and isinstance(inv_settings.get("default_payment_method"), dict):
+                    payment_method = self._serialize_payment_method(inv_settings.get("default_payment_method"))
+            except Exception:
+                pass
+
+        if payment_method is None:
+            try:
+                pms = stripe.PaymentMethod.list(customer=customer_id, limit=1)
+                data = pms.get("data") or []
+                if data:
+                    payment_method = self._serialize_payment_method(data[0])
+            except Exception:
+                pass
+
+        return {
+            "stripe_enabled": True,
+            "subscription": sub_summary,
+            "payment_method": payment_method,
+        }
+
+    def cancel_subscription(self, *, user: dict[str, Any]) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("Stripe billing is not configured.")
+        sub_id = user.get("stripe_subscription_id")
+        if not sub_id:
+            raise ValueError("No active Stripe subscription found for this account.")
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        sub = stripe.Subscription.modify(sub_id, cancel_at_period_end=True)
+        return {
+            "subscription_id": str(sub["id"]),
+            "status": self._normalize_status(sub.get("status")),
+            "cancel_at_period_end": bool(sub.get("cancel_at_period_end")),
+            "current_period_end": _ts_to_iso(sub.get("current_period_end")),
+        }
+
+    def resume_subscription(self, *, user: dict[str, Any]) -> dict[str, Any]:
+        if not self.is_configured:
+            raise RuntimeError("Stripe billing is not configured.")
+        sub_id = user.get("stripe_subscription_id")
+        if not sub_id:
+            raise ValueError("No active Stripe subscription found for this account.")
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        sub = stripe.Subscription.modify(sub_id, cancel_at_period_end=False)
+        return {
+            "subscription_id": str(sub["id"]),
+            "status": self._normalize_status(sub.get("status")),
+            "cancel_at_period_end": bool(sub.get("cancel_at_period_end")),
+            "current_period_end": _ts_to_iso(sub.get("current_period_end")),
+        }
+
+    def create_payment_method_setup_session(
+        self,
+        *,
+        user: dict[str, Any],
+        success_url: str | None = None,
+        cancel_url: str | None = None,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            return {
+                "status": "not_configured",
+                "checkout_url": None,
+                "session_id": None,
+                "message": "Stripe billing is not configured yet.",
+            }
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        customer_id = self._ensure_customer(stripe, user)
+        resolved_success = success_url or f"{settings.frontend_url}/billing/manage?billing=card_updated"
+        resolved_cancel = cancel_url or f"{settings.frontend_url}/billing/manage?billing=cancelled"
+        session = stripe.checkout.Session.create(
+            mode="setup",
+            customer=customer_id,
+            success_url=resolved_success,
+            cancel_url=resolved_cancel,
+            currency="gbp",
+        )
+        return {
+            "status": "ready",
+            "checkout_url": session.url,
+            "session_id": session.id,
+            "message": "Payment method setup session created.",
+        }
+
     def _find_user_id(
         self,
         *,

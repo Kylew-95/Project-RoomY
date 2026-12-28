@@ -136,17 +136,8 @@ export default function BillingPage() {
     }
   };
 
-  const handlePortal = async () => {
-    setNotice(null);
-    setBusy("portal");
-    try {
-      const res = await openBillingPortal();
-      if (!res.redirected) setNotice(res.message);
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Unable to open billing portal.");
-    } finally {
-      setBusy(null);
-    }
+  const handlePortal = () => {
+    window.location.href = "/billing/manage";
   };
 
   if (!loading && !user) {

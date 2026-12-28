@@ -150,6 +150,50 @@ export const api = {
       "/api/billing/portal-session",
       { method: "POST" }
     ),
+  billingManage: () =>
+    apiFetch<{
+      stripe_enabled: boolean;
+      subscription: {
+        id?: string | null;
+        plan_id: string;
+        plan_name: string;
+        status: string;
+        cancel_at_period_end: boolean;
+        current_period_end?: string | null;
+        amount_minor: number;
+        currency: string;
+      };
+      payment_method: {
+        id: string;
+        type: string;
+        brand: string;
+        last4?: string | null;
+        exp_month?: number | null;
+        exp_year?: number | null;
+        wallet?: string | null;
+        email?: string | null;
+        holder_name?: string | null;
+      } | null;
+    }>("/api/billing/manage"),
+  cancelSubscription: () =>
+    apiFetch<{
+      subscription_id: string;
+      status: string;
+      cancel_at_period_end: boolean;
+      current_period_end?: string | null;
+    }>("/api/billing/subscription/cancel", { method: "POST" }),
+  resumeSubscription: () =>
+    apiFetch<{
+      subscription_id: string;
+      status: string;
+      cancel_at_period_end: boolean;
+      current_period_end?: string | null;
+    }>("/api/billing/subscription/resume", { method: "POST" }),
+  createPaymentMethodSetup: () =>
+    apiFetch<{ status: "ready" | "not_configured"; checkout_url: string | null; message: string }>(
+      "/api/billing/payment-method/setup",
+      { method: "POST" }
+    ),
 
   // Phase 3 — Furniture & Flooring
   scrapeFurniture: (url: string, generate3d = true) =>

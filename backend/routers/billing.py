@@ -73,6 +73,28 @@ def create_portal_session(current_user: dict = Depends(get_current_user)) -> Por
     return PortalSessionResponse(**result)
 
 
+@router.get("/manage")
+def billing_manage(current_user: dict = Depends(get_current_user)) -> dict:
+    """Live subscription & saved payment method metadata for custom /billing/manage page (Project Meret pattern)."""
+    return stripe_service.get_billing_management(user=current_user)
+
+
+@router.post("/subscription/cancel")
+def cancel_subscription(current_user: dict = Depends(get_current_user)) -> dict:
+    return stripe_service.cancel_subscription(user=current_user)
+
+
+@router.post("/subscription/resume")
+def resume_subscription(current_user: dict = Depends(get_current_user)) -> dict:
+    return stripe_service.resume_subscription(user=current_user)
+
+
+@router.post("/payment-method/setup", response_model=CheckoutSessionResponse)
+def create_payment_method_setup(current_user: dict = Depends(get_current_user)) -> CheckoutSessionResponse:
+    result = stripe_service.create_payment_method_setup_session(user=current_user)
+    return CheckoutSessionResponse(**result)
+
+
 @router.post("/webhook", response_model=WebhookAckResponse)
 async def stripe_webhook(
     request: Request,
