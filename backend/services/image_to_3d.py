@@ -5,6 +5,7 @@ import uuid
 import httpx
 
 from config import MODELS_DIR, settings
+from services.glb_optimizer import optimize_glb_textures
 
 
 def get_active_3d_provider() -> tuple[str | None, str | None]:
@@ -194,12 +195,32 @@ async def poll_tripo_task(task_id: str) -> dict[str, Any]:
         target_name = f"tripo_{task_id}.glb"
         target_path = MODELS_DIR / target_name
         if target_path.exists() and target_path.stat().st_size > 0:
+            # Automatically compress existing oversized GLBs (> 15 MB) in place
+            existing_size = target_path.stat().st_size
+            if existing_size > 15 * 1024 * 1024:
+                try:
+                    raw_bytes = target_path.read_bytes()
+                    shrunk = optimize_glb_textures(raw_bytes, max_dim=1024, quality=80)
+                    if len(shrunk) < len(raw_bytes):
+                        target_path.write_bytes(shrunk)
+                        print(
+                            f"[glb_optimizer] shrunk {target_name}: {len(raw_bytes)} -> {len(shrunk)} bytes",
+                            flush=True,
+                        )
+                except Exception as opt_exc:
+                    print(f"[glb_optimizer] skipped {target_name}: {opt_exc}", flush=True)
             local_url = f"/static/models/{target_name}"
         else:
             async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
                 glb_res = await client.get(remote_glb)
                 glb_res.raise_for_status()
-                target_path.write_bytes(glb_res.content)
+                raw_bytes = glb_res.content
+                shrunk = optimize_glb_textures(raw_bytes, max_dim=1024, quality=80)
+                target_path.write_bytes(shrunk)
+                print(
+                    f"[glb_optimizer] saved {target_name}: {len(raw_bytes)} -> {len(shrunk)} bytes",
+                    flush=True,
+                )
                 local_url = f"/static/models/{target_name}"
         return {
             "status": "completed",
