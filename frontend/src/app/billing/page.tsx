@@ -489,7 +489,7 @@ export default function BillingPage() {
         </div>
 
         <p className="text-center text-xs text-white/45">
-          All prices shown exclude VAT. Applicable VAT / sales tax is calculated at checkout.
+          All prices shown include VAT.
         </p>
 
         {/* One-time credit top-up pack */}

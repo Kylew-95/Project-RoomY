@@ -35,7 +35,7 @@ Use this skill whenever adding, updating, debugging, or auditing Stripe products
 - Never duplicate `TIERS_BY_TAB` or `PLANS_BY_TAB` inside `/pricing` or `/billing`.
 - Always compute displayed totals via `computePlanTotals(plan, cycle, teamSeats)`.
 - Annual discount rule: **20% off annual** across Pro (`£15`), Studio (`£39`), Team Studio (`£39/seat`), Team Plus (`£43/seat`), and Team Plus platform fee (`£160/mo`).
-- VAT disclosure: `/pricing`, `/billing`, and `/billing/checkout` all clearly state prices exclude VAT where applicable.
+- VAT disclosure: `/pricing`, `/billing`, and `/billing/checkout` all clearly state prices **include VAT**.
 
 ## 4. Custom Embedded Checkout Routing
 - **Every** plan button (`/pricing`, `/billing`, AND post-login auto-checkout redirect) routes to:
