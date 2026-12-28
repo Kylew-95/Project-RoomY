@@ -1000,7 +1000,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     type="range"
                     min={-360}
                     max={360}
-                    step={15}
+                    step={1}
                     value={selectedFurniture.stair_curve_deg ?? 0}
                     onChange={(e) =>
                       updateFurniture(selectedFurniture.id, { stair_curve_deg: Number(e.target.value) })
@@ -1441,7 +1441,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                                 type="range"
                                 min={15}
                                 max={360}
-                                step={5}
+                                step={1}
                                 value={selectedFurniture.stair_landing_arc_deg ?? 90}
                                 onChange={(e) =>
                                   updateFurniture(selectedFurniture.id, {
@@ -1592,19 +1592,33 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
+            <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
               <span>Rotation</span>
-              <span>{Math.round(selectedFurniture.rotation_y_deg)}°</span>
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={0}
+                  max={360}
+                  step={0.5}
+                  value={Number(selectedFurniture.rotation_y_deg.toFixed(1))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!Number.isFinite(v)) return;
+                    updateFurniture(selectedFurniture.id, { rotation_y_deg: Math.max(0, Math.min(360, v)) });
+                  }}
+                  className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                />
+                <span>°</span>
+              </div>
             </div>
             <input
               type="range"
               min={0}
               max={360}
+              step={1}
               value={selectedFurniture.rotation_y_deg}
               onChange={(e) => {
-                const raw = Number(e.target.value);
-                const next = snapSettings.rotation ? snapRotationDeg(raw, 15) : raw;
-                updateFurniture(selectedFurniture.id, { rotation_y_deg: next });
+                updateFurniture(selectedFurniture.id, { rotation_y_deg: Number(e.target.value) });
               }}
               className="w-full accent-[#7ee85a]"
             />
@@ -1913,19 +1927,33 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
+            <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
               <span>Rotation</span>
-              <span>{Math.round(wallMetrics.angleDeg)}°</span>
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={0}
+                  max={360}
+                  step={0.5}
+                  value={Number(wallMetrics.angleDeg.toFixed(1))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!Number.isFinite(v)) return;
+                    updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Math.max(0, Math.min(360, v)));
+                  }}
+                  className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                />
+                <span>°</span>
+              </div>
             </div>
             <input
               type="range"
               min={0}
               max={360}
+              step={1}
               value={wallMetrics.angleDeg}
               onChange={(e) => {
-                const raw = Number(e.target.value);
-                const next = snapSettings.rotation ? snapRotationDeg(raw, 15) : raw;
-                updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, next);
+                updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Number(e.target.value));
               }}
               className="w-full accent-[#7ee85a]"
             />
@@ -2453,7 +2481,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               type="range"
               min={0}
               max={360}
-              step={5}
+              step={1}
               value={selectedDivider.curve_deg ?? 0}
               onChange={(e) => updateDivider(selectedDivider.id, { curve_deg: Number(e.target.value) })}
               className="w-full accent-[#7ee85a]"
@@ -2605,48 +2633,52 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             />
           </div>
           <div className="space-y-1.5">
-            <div className="flex justify-between text-[10px] uppercase text-muted-foreground">
+            <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
               <span>Rotation</span>
-              <span>{Math.round(selectedDivider.rotation_y_deg)}°</span>
+              <div className="flex items-center gap-1">
+                <input
+                  type="number"
+                  min={0}
+                  max={360}
+                  step={0.5}
+                  value={Number(selectedDivider.rotation_y_deg.toFixed(1))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (!Number.isFinite(v)) return;
+                    updateDivider(selectedDivider.id, { rotation_y_deg: Math.max(0, Math.min(360, v)) });
+                  }}
+                  className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                />
+                <span>°</span>
+              </div>
             </div>
             <input
               type="range"
               min={0}
               max={360}
+              step={1}
               value={selectedDivider.rotation_y_deg}
               onChange={(e) => {
-                const raw = Number(e.target.value);
-                updateDivider(selectedDivider.id, {
-                  rotation_y_deg: snapSettings.rotation ? snapRotationDeg(raw, 15) : raw,
-                });
+                updateDivider(selectedDivider.id, { rotation_y_deg: Number(e.target.value) });
               }}
               className="w-full accent-[#7ee85a]"
             />
-            <div className="grid grid-cols-2 gap-1">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 gap-1 text-[10px]"
-                onClick={() =>
-                  updateDivider(selectedDivider.id, {
-                    rotation_y_deg: snapRotationDeg(selectedDivider.rotation_y_deg - 15, 15),
-                  })
-                }
-              >
-                <RotateCcw className="h-3 w-3" /> -15°
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 gap-1 text-[10px]"
-                onClick={() =>
-                  updateDivider(selectedDivider.id, {
-                    rotation_y_deg: snapRotationDeg(selectedDivider.rotation_y_deg + 15, 15),
-                  })
-                }
-              >
-                <RotateCw className="h-3 w-3" /> +15°
-              </Button>
+            <div className="grid grid-cols-4 gap-1">
+              {[-15, -1, 1, 15].map((delta) => (
+                <Button
+                  key={delta}
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-1 text-[10px]"
+                  onClick={() =>
+                    updateDivider(selectedDivider.id, {
+                      rotation_y_deg: Math.max(0, Math.min(360, Number((selectedDivider.rotation_y_deg + delta).toFixed(1)))),
+                    })
+                  }
+                >
+                  {delta > 0 ? `+${delta}°` : `${delta}°`}
+                </Button>
+              ))}
             </div>
           </div>
           <label className="block space-y-1">

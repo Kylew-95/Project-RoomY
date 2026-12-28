@@ -587,9 +587,21 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 };
 
                 const makeRailTube = (pts: THREE.Vector3[]) => {
-                  if (pts.length < 2) return null;
-                  const curve = new THREE.CatmullRomCurve3(pts);
-                  return new THREE.TubeGeometry(curve, Math.max(24, pts.length * 4), 0.025, 8, false);
+                  const clean: THREE.Vector3[] = [];
+                  for (const p of pts) {
+                    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) continue;
+                    const prev = clean[clean.length - 1];
+                    if (!prev || prev.distanceToSquared(p) > 1e-6) {
+                      clean.push(p);
+                    }
+                  }
+                  if (clean.length < 2) return null;
+                  try {
+                    const curve = new THREE.CatmullRomCurve3(clean);
+                    return new THREE.TubeGeometry(curve, Math.max(24, clean.length * 4), 0.025, 8, false);
+                  } catch {
+                    return null;
+                  }
                 };
 
                 const makeSlopedRibbonGeo = (bottomPts: THREE.Vector3[], topPts: THREE.Vector3[]) => {

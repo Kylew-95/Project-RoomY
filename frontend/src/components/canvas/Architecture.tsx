@@ -1248,15 +1248,26 @@ function DividerMesh({ divider }: { divider: Divider }) {
     const radiusZ = Math.max(0.15, divider.curve_radius_z_m ?? radiusX);
     const segs = Math.max(16, Math.round((curveDeg / 360) * 64));
     const startAngle = -radSpan / 2;
+    const closed = curveDeg >= 359;
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i <= segs; i++) {
+      if (closed && i === segs) continue;
       const a = startAngle + (i / segs) * radSpan;
       // ExtrudeGeometry rotated -PI/2 around X maps (x, y) -> (x, 0, -y)
-      pts.push(new THREE.Vector3(Math.cos(a) * radiusX, divider.height_m, -Math.sin(a) * radiusZ));
+      const px = Math.cos(a) * radiusX;
+      const pz = -Math.sin(a) * radiusZ;
+      if (Number.isFinite(px) && Number.isFinite(pz) && Number.isFinite(divider.height_m)) {
+        pts.push(new THREE.Vector3(px, divider.height_m, pz));
+      }
     }
-    const curve = new THREE.CatmullRomCurve3(pts, curveDeg >= 359);
-    const capR = matStyle === "glass" ? 0.02 : matStyle === "wood" ? 0.032 : 0.026;
-    return new THREE.TubeGeometry(curve, segs, capR, 10, curveDeg >= 359);
+    if (pts.length < 2) return null;
+    try {
+      const curve = new THREE.CatmullRomCurve3(pts, closed);
+      const capR = matStyle === "glass" ? 0.02 : matStyle === "wood" ? 0.032 : 0.026;
+      return new THREE.TubeGeometry(curve, segs, capR, 10, closed);
+    } catch {
+      return null;
+    }
   }, [
     isCurvedDivider,
     matStyle,
