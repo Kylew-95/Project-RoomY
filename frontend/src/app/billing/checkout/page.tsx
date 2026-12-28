@@ -30,7 +30,7 @@ const PLAN_COPY: Record<
 > = {
   pro: {
     name: "RoomY Pro",
-    price: "£19.00",
+    price: "£19",
     cadence: "Monthly",
     typeLabel: "Subscription",
     description: "15 AI 3D credits · 10 direct .glb uploads per month",
@@ -43,7 +43,7 @@ const PLAN_COPY: Record<
   },
   studio: {
     name: "RoomY Studio",
-    price: "£49.00",
+    price: "£49",
     cadence: "Monthly",
     typeLabel: "Subscription",
     description: "50 AI 3D credits · 50 direct .glb uploads per month",
@@ -56,7 +56,7 @@ const PLAN_COPY: Record<
   },
   topup: {
     name: "RoomY Top-up Pack",
-    price: "£10.00",
+    price: "£10",
     cadence: "One-time",
     typeLabel: "Credit Pack",
     description: "+10 non-expiring bonus AI 3D credits",
@@ -233,7 +233,8 @@ export default function CustomCheckoutPage() {
         if (res.status === "ready" && res.client_secret) {
           setClientSecret(res.client_secret);
           if (res.amount !== null && res.amount !== undefined) {
-            setLiveAmount(`£${(res.amount / 100).toFixed(2)}`);
+            const major = res.amount / 100;
+            setLiveAmount(`£${Number.isInteger(major) ? major : major.toFixed(2)}`);
           }
           if (res.plan_name) setLiveName(res.plan_name);
         } else {
@@ -352,7 +353,7 @@ export default function CustomCheckoutPage() {
         {/* Amount Hero Row */}
         <div className="mt-5 flex items-center justify-between gap-3">
           <div>
-            <p className="font-mono text-2xl font-bold tracking-tight text-white">{displayAmount}</p>
+            <p className="text-3xl font-bold text-white">{displayAmount}</p>
             <p className="mt-0.5 text-xs text-white/50">
               {displayName} · {copy.cadence}
             </p>

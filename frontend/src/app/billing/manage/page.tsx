@@ -23,9 +23,10 @@ type ManageState = {
 };
 
 function formatMinor(amountMinor: number, currency: string) {
-  if (!Number.isFinite(amountMinor) || amountMinor <= 0) return "£0.00";
+  if (!Number.isFinite(amountMinor) || amountMinor <= 0) return "£0";
   const sym = currency.toUpperCase() === "GBP" ? "£" : `${currency.toUpperCase()} `;
-  return `${sym}${(amountMinor / 100).toFixed(2)}`;
+  const major = amountMinor / 100;
+  return `${sym}${Number.isInteger(major) ? major : major.toFixed(2)}`;
 }
 
 export default function ManageBillingPage() {
@@ -148,7 +149,7 @@ export default function ManageBillingPage() {
   })();
 
   const monthlyLabel =
-    sub && sub.amount_minor > 0 ? formatMinor(sub.amount_minor, sub.currency) : "£0.00";
+    sub && sub.amount_minor > 0 ? formatMinor(sub.amount_minor, sub.currency) : "£0";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#1e1e1e] p-4 text-white">
@@ -184,7 +185,7 @@ export default function ManageBillingPage() {
         {/* Amount Hero Row */}
         <div className="mt-5 flex items-center justify-between gap-3">
           <div>
-            <p className="font-mono text-2xl font-bold tracking-tight text-white">
+            <p className="text-3xl font-bold text-white">
               {fetching && !data ? "—" : monthlyLabel}
             </p>
             <p className="mt-0.5 text-xs text-white/50">
