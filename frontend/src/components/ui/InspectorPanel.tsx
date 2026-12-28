@@ -79,6 +79,35 @@ function NumInput({
 export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const { user } = useAuth();
   const [texStatus, setTexStatus] = React.useState<string | null>(null);
+  const [matPickerTarget, setMatPickerTarget] = React.useState<
+    | { kind: "floor"; side: "top" | "bottom" }
+    | { kind: "divider"; id: string }
+    | null
+  >(null);
+  const [pickerMaterials, setPickerMaterials] = React.useState<
+    { id: string; name: string; base_color?: string | null; albedo_url?: string | null }[]
+  >([]);
+  const [pickerLoading, setPickerLoading] = React.useState(false);
+
+  const openMaterialPicker = React.useCallback(
+    async (
+      target: { kind: "floor"; side: "top" | "bottom" } | { kind: "divider"; id: string }
+    ) => {
+      setMatPickerTarget(target);
+      if (!supabase || !user) return;
+      setPickerLoading(true);
+      try {
+        const { data } = await supabase
+          .from("flooring_materials")
+          .select("id, name, base_color, albedo_url")
+          .order("created_at", { ascending: false });
+        setPickerMaterials(data || []);
+      } finally {
+        setPickerLoading(false);
+      }
+    },
+    [user]
+  );
   const scene = useSceneStore((s) => s.scene);
   const selectedId = useSceneStore((s) => s.selectedId);
   const selectedType = useSceneStore((s) => s.selectedType);
@@ -2537,6 +2566,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </button>
               ))}
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 w-full text-[10px]"
+              onClick={() => openMaterialPicker({ kind: "divider", id: selectedDivider.id })}
+            >
+              {selectedDivider.texture_url ? "Change Texture from Materials" : "Choose from Materials"}
+            </Button>
             {selectedDivider.texture_url && (
               <div className="space-y-1.5 pt-1">
                 <div className="flex justify-end">
@@ -3651,78 +3689,156 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               />
             </label>
           </div>
-          {/* Independent Bottom (Ceiling) surface — matches Wall Inside/Outside workflow */}
-          <div className="space-y-1.5 rounded-md border border-white/10 bg-background/50 p-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold uppercase tracking-wider text-[10px] text-muted-foreground">
-                Bottom (Ceiling)
-              </span>
-              <input
-                type="color"
-                value={activeFloor.bottom_color || "#f5f5f4"}
-                onChange={(e) => updateActiveFloor({ bottom_color: e.target.value })}
-                className="h-5 w-8 cursor-pointer rounded border"
-              />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <label className="flex h-7 flex-1 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 px-2 text-[10px] text-white/80 hover:bg-secondary">
-                {activeFloor.bottom_texture_url ? "Change Ceiling Texture" : "Upload Ceiling Texture"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    const localUrl = URL.createObjectURL(f);
-                    updateActiveFloor({ bottom_texture_url: localUrl });
-                    if (!supabase || !user) return;
-                    try {
-                      const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-                      const storagePath = `${user.id}/floors/ceiling_${Date.now()}_${safeName}`;
-                      const { error: upErr } = await supabase.storage
-                        .from("room-media")
-                        .upload(storagePath, f, { upsert: true, contentType: f.type });
-                      if (upErr) throw upErr;
-                      const { data: signed, error: signErr } = await supabase.storage
-                        .from("room-media")
-                        .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
-                      if (signErr || !signed?.signedUrl) throw signErr || new Error("Signed URL failed");
-                      updateActiveFloor({ bottom_texture_url: signed.signedUrl });
-                    } catch (err) {
-                      setTexStatus(err instanceof Error ? `Upload failed: ${err.message}` : "Ceiling texture upload failed.");
-                    }
-                  }}
-                />
-              </label>
-              {activeFloor.bottom_texture_url && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  title="Remove ceiling texture"
-                  className="h-7 w-7 shrink-0 text-destructive"
-                  onClick={() =>
-                    updateActiveFloor({
-                      bottom_texture_url: null,
-                      bottom_texture_transform: undefined,
-                    })
-                  }
-                >
-                  <Trash2 className="h-3 w-3" />
-                </Button>
-              )}
-            </div>
-            {activeFloor.bottom_texture_url && (
-              <TextureTransformControls
-                label="Ceiling Texture Transform"
-                value={activeFloor.bottom_texture_transform}
-                onChange={(next) => updateActiveFloor({ bottom_texture_transform: next })}
-                onReset={() => updateActiveFloor({ bottom_texture_transform: undefined })}
-              />
-            )}
+          {/* Floor Surfaces — matches Wall Surfaces dual-side layout, opens Materials Picker instead of direct upload */}
+          <div className="space-y-2 rounded-md border border-white/10 bg-background/50 p-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Floor Surfaces
+            </span>
+            {(["top", "bottom"] as const).map((side) => {
+              const label = side === "top" ? "Top (Walkable Floor)" : "Bottom (Underside / Ceiling)";
+              const colorKey = side === "top" ? "base_color" : "bottom_color";
+              const texKey = side === "top" ? "albedo_url" : "bottom_texture_url";
+              const transformKey =
+                side === "top" ? "top_texture_transform" : "bottom_texture_transform";
+              const currentColor =
+                side === "top"
+                  ? activeFloor.base_color || "#b8956a"
+                  : activeFloor.bottom_color || "#f5f5f4";
+              const currentTex = activeFloor[texKey];
+              const currentTransform = activeFloor[transformKey];
+              return (
+                <div key={side} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-foreground/85">{label}</span>
+                    <input
+                      type="color"
+                      value={currentColor}
+                      onChange={(e) => updateActiveFloor({ [colorKey]: e.target.value })}
+                      className="h-5 w-8 cursor-pointer rounded border"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 flex-1 text-[10px]"
+                      onClick={() => openMaterialPicker({ kind: "floor", side })}
+                    >
+                      {currentTex
+                        ? `Change ${side === "top" ? "Top" : "Bottom"} Texture (Materials)`
+                        : `Select ${side === "top" ? "Top" : "Bottom"} from Materials`}
+                    </Button>
+                    {currentTex && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title={`Remove ${side} texture`}
+                        className="h-7 w-7 shrink-0 text-destructive"
+                        onClick={() =>
+                          updateActiveFloor({
+                            [texKey]: null,
+                            [transformKey]: undefined,
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                  {currentTex && (
+                    <TextureTransformControls
+                      label={`${side === "top" ? "Top" : "Bottom"} Texture Transform`}
+                      value={currentTransform}
+                      onChange={(next) => updateActiveFloor({ [transformKey]: next })}
+                      onReset={() => updateActiveFloor({ [transformKey]: undefined })}
+                    />
+                  )}
+                </div>
+              );
+            })}
+            <p className="text-[9px] text-muted-foreground">
+              To upload a new texture image, use <strong>Upload Floor Image</strong> in the Materials panel.
+            </p>
           </div>
         </CollapsibleSection>
+      )}
+      {matPickerTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setMatPickerTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-lg border border-white/15 bg-[#121614] p-3 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold">
+                {matPickerTarget.kind === "floor"
+                  ? `Select ${matPickerTarget.side === "top" ? "Top Floor" : "Bottom Underside"} Material`
+                  : "Select Surface Material"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMatPickerTarget(null)}
+                className="rounded px-1.5 py-0.5 text-xs text-white/70 hover:bg-white/10"
+              >
+                ✕
+              </button>
+            </div>
+            {pickerLoading ? (
+              <p className="py-6 text-center text-xs text-white/60">Loading Materials library…</p>
+            ) : pickerMaterials.length === 0 ? (
+              <p className="py-6 text-center text-xs text-white/60">
+                No saved materials yet. Upload one via <strong>Materials → Upload Floor Image</strong>.
+              </p>
+            ) : (
+              <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
+                {pickerMaterials.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      if (matPickerTarget.kind === "floor") {
+                        const isTop = matPickerTarget.side === "top";
+                        updateActiveFloor({
+                          [isTop ? "albedo_url" : "bottom_texture_url"]: m.albedo_url ?? null,
+                          [isTop ? "base_color" : "bottom_color"]: m.albedo_url
+                            ? "#ffffff"
+                            : m.base_color || "#b8956a",
+                        });
+                      } else {
+                        updateDivider(matPickerTarget.id, {
+                          texture_url: m.albedo_url ?? null,
+                          color: m.albedo_url ? "#ffffff" : m.base_color || "#e2e8f0",
+                          material_style: "default",
+                          opacity: 1,
+                        });
+                      }
+                      setMatPickerTarget(null);
+                    }}
+                    className="flex items-center gap-2 rounded border border-white/10 bg-white/5 p-1.5 text-left hover:border-[#7ee85a]/60 hover:bg-[#7ee85a]/10"
+                  >
+                    {m.albedo_url ? (
+                      <img
+                        src={m.albedo_url}
+                        alt={m.name}
+                        className="h-7 w-7 shrink-0 rounded border border-white/20 object-cover"
+                      />
+                    ) : (
+                      <span
+                        className="h-7 w-7 shrink-0 rounded border border-white/20"
+                        style={{ backgroundColor: m.base_color || "#b8956a" }}
+                      />
+                    )}
+                    <span className="truncate text-[10px] font-medium">{m.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </aside>
   );

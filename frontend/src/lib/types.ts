@@ -195,7 +195,8 @@ export interface FlooringConfig {
   hidden?: boolean;
   locked?: boolean;
   cutouts?: FloorCutout[];
-  /** Independent bottom (ceiling) color & texture so floor slabs match Wall Inside/Outside controls. */
+  /** Independent top/bottom surface transform & underside color/texture (mirrors Wall Surfaces). */
+  top_texture_transform?: TextureTransform;
   bottom_color?: string;
   bottom_texture_url?: string | null;
   bottom_texture_transform?: TextureTransform;

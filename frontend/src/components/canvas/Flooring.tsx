@@ -264,6 +264,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
   const { albedo, normal, roughness } = usePbrTextures(floor);
+  const topTex = useMappedTexture(floor.albedo_url, floor.top_texture_transform);
+  const topVar = floor.top_texture_transform?.variation ?? 0;
   const bottomTex = useMappedTexture(floor.bottom_texture_url, floor.bottom_texture_transform);
   const noiseMap = useMemo(() => getVariationNoiseMap(), []);
   const bottomVar = floor.bottom_texture_transform?.variation ?? 0;
@@ -718,10 +720,12 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         }}
       >
         <meshStandardMaterial
-          key={floor.albedo_url || floor.pattern}
-          map={albedo || undefined}
+          key={`${floor.albedo_url || floor.pattern}-${topVar > 0 ? "v1" : "v0"}`}
+          map={topTex || albedo || undefined}
           normalMap={normal || undefined}
-          roughnessMap={roughness || undefined}
+          roughnessMap={topVar > 0 && noiseMap ? noiseMap : roughness || undefined}
+          bumpMap={topVar > 0 && noiseMap ? noiseMap : undefined}
+          bumpScale={0.09 * topVar}
           color={floor.albedo_url ? floor.base_color : (albedo ? "#ffffff" : floor.base_color)}
           roughness={floor.roughness ?? 0.65}
           metalness={floor.metalness ?? 0.0}
