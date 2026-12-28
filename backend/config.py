@@ -48,13 +48,10 @@ class Settings(BaseSettings):
     video_recon_api_url: str = ""
     video_recon_api_key: str = ""
 
-    # Stripe Billing (deferred until STRIPE_ENABLED=true and keys are added)
+    # Stripe Billing (catalog lives purely in Stripe; resolved dynamically by lookup_key/metadata)
     stripe_enabled: bool = False
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
-    stripe_price_id_pro: str = ""
-    stripe_price_id_studio: str = ""
-    stripe_price_id_topup: str = ""
     frontend_url: str = "http://localhost:3000"
 
     @property

@@ -53,6 +53,9 @@ export default function BillingPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
+  const [livePrices, setLivePrices] = useState<
+    Record<string, { name: string; description: string; price_formatted: string; interval: string | null }>
+  >({});
   const [usage, setUsage] = useState<{
     ai_credits_used: number;
     ai_credits_limit: number;
@@ -71,6 +74,30 @@ export default function BillingPage() {
     } else if (checkout === "cancelled") {
       setNotice("Checkout cancelled — no charge was made.");
     }
+  }, []);
+
+  React.useEffect(() => {
+    api
+      .billingCatalog()
+      .then((res) => {
+        if (!res.stripe_enabled || !res.items?.length) return;
+        const next: Record<
+          string,
+          { name: string; description: string; price_formatted: string; interval: string | null }
+        > = {};
+        for (const item of res.items) {
+          next[item.id] = {
+            name: item.name,
+            description: item.description,
+            price_formatted: item.price_formatted,
+            interval: item.interval,
+          };
+        }
+        setLivePrices(next);
+      })
+      .catch(() => {
+        // Keep GBP fallback display if backend is unreachable
+      });
   }, []);
 
   React.useEffect(() => {
@@ -244,6 +271,11 @@ export default function BillingPage() {
         <div className="grid gap-5 md:grid-cols-3">
           {PLANS.map((plan) => {
             const isCurrent = (user?.plan || "free") === plan.id;
+            const live = livePrices[plan.id];
+            const displayName = live?.name || plan.name;
+            const displayDesc = live?.description || plan.desc;
+            const displayPrice = live?.price_formatted || plan.price;
+            const displayPeriod = live?.interval ? `/${live.interval}` : "/month";
             return (
               <div
                 key={plan.id}
@@ -254,7 +286,7 @@ export default function BillingPage() {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold">{plan.name}</h2>
+                  <h2 className="text-lg font-semibold">{displayName}</h2>
                   {isCurrent ? (
                     <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#d2e6d1]">
                       Current
@@ -265,10 +297,10 @@ export default function BillingPage() {
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-xs text-white/55">{plan.desc}</p>
+                <p className="mt-1 text-xs text-white/55">{displayDesc}</p>
                 <div className="mt-5 flex items-baseline gap-1">
-                  <span className="text-3xl font-bold">{plan.price}</span>
-                  <span className="text-xs text-white/45">/month</span>
+                  <span className="text-3xl font-bold">{displayPrice}</span>
+                  <span className="text-xs text-white/45">{displayPeriod}</span>
                 </div>
                 <ul className="mt-6 flex-1 space-y-2.5 text-xs text-white/80">
                   {plan.features.map((f) => (

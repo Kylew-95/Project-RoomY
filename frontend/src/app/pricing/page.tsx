@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { api } from "@/lib/api";
 import { startCheckout } from "@/lib/stripe";
 import { useAuth } from "@/components/layout/AuthProvider";
 
@@ -57,6 +58,33 @@ export default function PricingPage() {
   const { user } = useAuth();
   const [notice, setNotice] = useState<string | null>(null);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+  const [livePrices, setLivePrices] = useState<
+    Record<string, { name: string; description: string; price_formatted: string; interval: string | null }>
+  >({});
+
+  useEffect(() => {
+    api
+      .billingCatalog()
+      .then((res) => {
+        if (!res.stripe_enabled || !res.items?.length) return;
+        const next: Record<
+          string,
+          { name: string; description: string; price_formatted: string; interval: string | null }
+        > = {};
+        for (const item of res.items) {
+          next[item.id] = {
+            name: item.name,
+            description: item.description,
+            price_formatted: item.price_formatted,
+            interval: item.interval,
+          };
+        }
+        setLivePrices(next);
+      })
+      .catch(() => {
+        // Keep GBP fallback display if backend is unreachable
+      });
+  }, []);
 
   const handleSelectPlan = async (plan: "pro" | "studio") => {
     setNotice(null);
@@ -99,24 +127,30 @@ export default function PricingPage() {
       )}
 
       <div className="mt-10 grid gap-6 md:grid-cols-3">
-        {TIERS.map((tier) => (
+        {TIERS.map((tier) => {
+          const live = livePrices[tier.id];
+          const displayName = live?.name || tier.name;
+          const displayDesc = live?.description || tier.description;
+          const displayPrice = live?.price_formatted || tier.price;
+          const displayPeriod = live?.interval ? `/${live.interval}` : tier.period;
+          return (
           <Card
             key={tier.id}
             className={tier.highlighted ? "flex flex-col border-accent shadow-md" : "flex flex-col"}
           >
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
-                <span>{tier.name}</span>
+                <span>{displayName}</span>
                 {tier.highlighted && (
                   <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-medium text-accent">
                     Popular
                   </span>
                 )}
               </CardTitle>
-              <CardDescription>{tier.description}</CardDescription>
+              <CardDescription>{displayDesc}</CardDescription>
               <div className="pt-3">
-                <span className="text-4xl font-bold">{tier.price}</span>
-                <span className="text-sm text-muted-foreground">{tier.period}</span>
+                <span className="text-4xl font-bold">{displayPrice}</span>
+                <span className="text-sm text-muted-foreground">{displayPeriod}</span>
               </div>
             </CardHeader>
             <CardContent className="flex-1">
@@ -152,7 +186,8 @@ export default function PricingPage() {
               )}
             </CardFooter>
           </Card>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

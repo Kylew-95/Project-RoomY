@@ -15,6 +15,12 @@ from services.stripe_service import get_plan_limits, stripe_service
 router = APIRouter(prefix="/api/billing", tags=["billing"])
 
 
+@router.get("/catalog")
+def billing_catalog() -> dict:
+    """Public live catalog fetched directly from Stripe (falls back cleanly when Stripe is off)."""
+    return stripe_service.get_catalog()
+
+
 @router.get("/status", response_model=SubscriptionStatusResponse)
 def billing_status(current_user: dict = Depends(get_current_user)) -> SubscriptionStatusResponse:
     plan = current_user.get("plan") or "free"

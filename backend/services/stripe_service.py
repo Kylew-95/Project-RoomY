@@ -19,6 +19,14 @@ PLAN_LIMITS: dict[str, dict[str, int]] = {
 TOPUP_CREDITS_AMOUNT = 10
 
 
+# Lookup keys / metadata.plan tags used to discover the live catalog purely inside Stripe
+LOOKUP_KEY_MAP: dict[str, str] = {
+    "roomy_pro_monthly": "pro",
+    "roomy_studio_monthly": "studio",
+    "roomy_topup_10": "topup",
+}
+
+
 def get_plan_limits(plan: str | None) -> dict[str, int]:
     return PLAN_LIMITS.get((plan or "free").lower(), PLAN_LIMITS["free"])
 
@@ -29,13 +37,33 @@ def _ts_to_iso(ts: int | float | None) -> str | None:
     return datetime.fromtimestamp(float(ts), tz=timezone.utc).isoformat()
 
 
-def _plan_from_price_id(price_id: str | None) -> str | None:
-    if not price_id:
-        return None
-    if settings.stripe_price_id_studio and price_id == settings.stripe_price_id_studio:
-        return "studio"
-    if settings.stripe_price_id_pro and price_id == settings.stripe_price_id_pro:
-        return "pro"
+def _format_amount(unit_amount: int | None, currency: str | None) -> str:
+    if unit_amount is None:
+        return "£0"
+    symbols = {"gbp": "£", "usd": "$", "eur": "€"}
+    sym = symbols.get((currency or "gbp").lower(), f"{(currency or 'GBP').upper()} ")
+    major = unit_amount / 100.0
+    if major.is_integer():
+        return f"{sym}{int(major)}"
+    return f"{sym}{major:.2f}"
+
+
+def _plan_key_from_price_obj(price_obj: dict[str, Any]) -> str | None:
+    lookup = (price_obj.get("lookup_key") or "").strip().lower()
+    if lookup in LOOKUP_KEY_MAP:
+        return LOOKUP_KEY_MAP[lookup]
+    product = price_obj.get("product")
+    if isinstance(product, dict):
+        meta_plan = ((product.get("metadata") or {}).get("plan") or "").strip().lower()
+        if meta_plan in ("pro", "studio", "topup"):
+            return meta_plan
+        name = (product.get("name") or "").lower()
+        if "studio" in name:
+            return "studio"
+        if "pro" in name:
+            return "pro"
+        if "top" in name or "credit" in name:
+            return "topup"
     return None
 
 
@@ -81,13 +109,42 @@ class StripeService:
     def is_configured(self) -> bool:
         return bool(settings.stripe_enabled and settings.stripe_secret_key)
 
-    def _price_id_for_item(self, item: str) -> str:
-        if item == "pro":
-            return settings.stripe_price_id_pro.strip()
-        if item == "studio":
-            return settings.stripe_price_id_studio.strip()
-        if item == "topup":
-            return settings.stripe_price_id_topup.strip()
+    def get_catalog(self) -> dict[str, Any]:
+        """Fetch live active products & prices purely from Stripe (zero price IDs in .env)."""
+        if not self.is_configured:
+            return {"stripe_enabled": False, "items": []}
+
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        prices = stripe.Price.list(active=True, expand=["data.product"], limit=50)
+        items: dict[str, dict[str, Any]] = {}
+        for price in prices.get("data", []):
+            plan_key = _plan_key_from_price_obj(price)
+            if not plan_key or plan_key in items:
+                continue
+            product = price.get("product") if isinstance(price.get("product"), dict) else {}
+            recurring = price.get("recurring") or {}
+            items[plan_key] = {
+                "id": plan_key,
+                "price_id": price["id"],
+                "name": product.get("name") or plan_key.title(),
+                "description": product.get("description") or "",
+                "unit_amount": price.get("unit_amount"),
+                "currency": (price.get("currency") or "gbp").lower(),
+                "price_formatted": _format_amount(price.get("unit_amount"), price.get("currency")),
+                "interval": recurring.get("interval"),
+                "lookup_key": price.get("lookup_key"),
+            }
+        return {"stripe_enabled": True, "items": list(items.values())}
+
+    def _resolve_price_id(self, stripe_mod: Any, item: str) -> str:
+        """Look up a live Stripe Price ID directly from Stripe by lookup_key or product metadata/name."""
+        stripe_mod.api_key = settings.stripe_secret_key
+        prices = stripe_mod.Price.list(active=True, expand=["data.product"], limit=50)
+        for price in prices.get("data", []):
+            if _plan_key_from_price_obj(price) == item:
+                return str(price["id"])
         return ""
 
     def _normalize_status(self, stripe_status: str | None) -> str:
@@ -142,18 +199,21 @@ class StripeService:
                 ),
             }
 
-        price_id = self._price_id_for_item(plan)
+        import stripe  # imported lazily so Stripe stays optional until enabled
+
+        stripe.api_key = settings.stripe_secret_key
+        price_id = self._resolve_price_id(stripe, plan)
         if not price_id:
             return {
                 "status": "not_configured",
                 "checkout_url": None,
                 "session_id": None,
-                "message": f"Stripe price ID for '{plan}' is not configured yet.",
+                "message": (
+                    f"No active Stripe Price found for '{plan}'. "
+                    "Create it in Stripe with lookup_key 'roomy_pro_monthly', 'roomy_studio_monthly', or 'roomy_topup_10' "
+                    "(or set product metadata plan='pro'|'studio'|'topup')."
+                ),
             }
-
-        import stripe  # imported lazily so Stripe stays optional until enabled
-
-        stripe.api_key = settings.stripe_secret_key
         customer_id = self._ensure_customer(stripe, user)
         mode = "payment" if plan == "topup" else "subscription"
         resolved_success = success_url or f"{settings.frontend_url}/billing?checkout=success&item={plan}"
@@ -259,12 +319,14 @@ class StripeService:
         norm_status = self._normalize_status(sub.get("status"))
         period_end_iso = _ts_to_iso(sub.get("current_period_end"))
 
-        price_id = None
+        plan = meta.get("plan") or fallback_plan or "free"
         items_data = ((sub.get("items") or {}).get("data")) or []
         if items_data:
-            price_id = (items_data[0].get("price") or {}).get("id")
-
-        plan = _plan_from_price_id(price_id) or meta.get("plan") or fallback_plan or "free"
+            first_item = items_data[0]
+            price_obj = first_item.get("price") or {}
+            detected = _plan_key_from_price_obj(price_obj)
+            if detected in ("pro", "studio"):
+                plan = detected
         if norm_status in ("cancelled", "inactive"):
             plan = "free"
 

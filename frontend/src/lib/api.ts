@@ -98,7 +98,22 @@ export const api = {
   deleteProject: (projectId: string) =>
     apiFetch<void>(`/api/projects/${projectId}`, { method: "DELETE" }),
 
-  // Billing (Stripe subscriptions & top-up credits)
+  // Billing (Stripe subscriptions & live catalog fetched directly from Stripe)
+  billingCatalog: () =>
+    apiFetch<{
+      stripe_enabled: boolean;
+      items: {
+        id: "pro" | "studio" | "topup";
+        price_id: string;
+        name: string;
+        description: string;
+        unit_amount: number | null;
+        currency: string;
+        price_formatted: string;
+        interval: string | null;
+        lookup_key: string | null;
+      }[];
+    }>("/api/billing/catalog"),
   billingStatus: () =>
     apiFetch<{
       stripe_enabled: boolean;
