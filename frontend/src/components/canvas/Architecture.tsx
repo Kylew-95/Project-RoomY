@@ -662,7 +662,7 @@ function WallMesh({ wall }: { wall: Wall }) {
         <mesh geometry={shapedWallGeo} castShadow receiveShadow>
           <meshStandardMaterial
             key={`shaped-${innerTex?.uuid || "none"}-${innerVar > 0 ? "v1" : "v0"}`}
-            color={innerTex ? "#ffffff" : innerColor}
+            color={innerColor}
             map={innerTex || undefined}
             bumpMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
             bumpScale={0.09 * innerVar}
@@ -682,7 +682,7 @@ function WallMesh({ wall }: { wall: Wall }) {
           <meshStandardMaterial
             key={`in-${innerTex?.uuid || "none"}-${innerVar > 0 ? "v1" : "v0"}`}
             attach="material-4"
-            color={innerTex ? "#ffffff" : innerColor}
+            color={innerColor}
             map={innerTex || undefined}
             bumpMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
             bumpScale={0.09 * innerVar}
@@ -693,7 +693,7 @@ function WallMesh({ wall }: { wall: Wall }) {
           <meshStandardMaterial
             key={`out-${outerTex?.uuid || "none"}-${outerVar > 0 ? "v1" : "v0"}`}
             attach="material-5"
-            color={outerTex ? "#ffffff" : outerColor}
+            color={outerColor}
             map={outerTex || undefined}
             bumpMap={outerVar > 0 && noiseMap ? noiseMap : undefined}
             bumpScale={0.09 * outerVar}

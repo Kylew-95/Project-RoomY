@@ -743,7 +743,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         >
           <meshStandardMaterial
             key={`bottom-${bottomTex?.uuid || "no-tex"}-${bottomVar > 0 ? "v1" : "v0"}`}
-            color={bottomTex ? "#ffffff" : floor.bottom_color || "#f5f5f4"}
+            color={floor.bottom_color || "#f5f5f4"}
             map={bottomTex || undefined}
             bumpMap={bottomVar > 0 && noiseMap ? noiseMap : undefined}
             bumpScale={0.09 * bottomVar}
