@@ -962,6 +962,48 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       />
                     </label>
                   )}
+                  <div className="space-y-1 pt-1">
+                    <span className="text-[10px] text-muted-foreground">Handrails</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: "none", label: "None" },
+                          { id: "outer", label: "Outer" },
+                          { id: "both", label: "Both" },
+                        ] as const
+                      ).map((opt) => (
+                        <Button
+                          key={opt.id}
+                          type="button"
+                          size="sm"
+                          variant={(selectedFurniture.stair_rails || "none") === opt.id ? "default" : "outline"}
+                          className="h-6 px-1 text-[9px]"
+                          onClick={() => updateFurniture(selectedFurniture.id, { stair_rails: opt.id })}
+                        >
+                          {opt.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  {(selectedFurniture.stair_rails || "none") !== "none" && (
+                    <label className="block space-y-0.5">
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>Rail Height</span>
+                        <span>{(selectedFurniture.stair_rail_height_m ?? 0.95).toFixed(2)} m</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.6}
+                        max={1.4}
+                        step={0.05}
+                        value={selectedFurniture.stair_rail_height_m ?? 0.95}
+                        onChange={(e) =>
+                          updateFurniture(selectedFurniture.id, { stair_rail_height_m: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
+                  )}
                 </div>
               </div>
             );
@@ -1830,6 +1872,59 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               onChange={(v) => updateDivider(selectedDivider.id, { z: v })}
             />
           </div>
+          <div className="space-y-1.5 rounded border border-white/10 bg-background/40 p-2">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
+              <span>Curve / Cylinder</span>
+              <span>{Math.round(selectedDivider.curve_deg ?? 0)}°</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={360}
+              step={5}
+              value={selectedDivider.curve_deg ?? 0}
+              onChange={(e) => updateDivider(selectedDivider.id, { curve_deg: Number(e.target.value) })}
+              className="w-full accent-[#7ee85a]"
+            />
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { label: "Flat", deg: 0 },
+                { label: "90°", deg: 90 },
+                { label: "180° Semi", deg: 180 },
+                { label: "360°", deg: 360 },
+              ].map((opt) => (
+                <button
+                  key={opt.deg}
+                  type="button"
+                  onClick={() => updateDivider(selectedDivider.id, { curve_deg: opt.deg })}
+                  className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
+                    Math.round(selectedDivider.curve_deg ?? 0) === opt.deg
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                      : "border-white/10 text-muted-foreground hover:bg-secondary"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {(selectedDivider.curve_deg ?? 0) >= 1 && (
+              <label className="block space-y-0.5 pt-1">
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span>Radius</span>
+                  <span>{(selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.25}
+                  max={5}
+                  step={0.05}
+                  value={selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
+                  onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_m: Number(e.target.value) })}
+                  className="w-full accent-[#7ee85a]"
+                />
+              </label>
+            )}
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <NumInput
               label="Width"
@@ -2249,7 +2344,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 addExtraFloor({
                   ...activeFloor,
                   id: `floor-lvl-${Date.now()}`,
-                  name: `Level ${lvlNum}`,
+                  name: `Floor ${allFloors.length + 1}`,
                   y: nextY,
                   hidden: false,
                   cutouts: [],
@@ -2259,11 +2354,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               + Upper Level Above (+2.7 m)
             </Button>
           </div>
-          <div className="space-y-2 border-t border-white/10 pt-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Floor Cutouts / Gaps
+          <CollapsibleSection
+            title="Floor Cutouts"
+            defaultOpen
+            badge={
+              <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                {(activeFloor.cutouts || []).length}
               </span>
+            }
+            headerAction={
               <button
                 type="button"
                 onClick={() => {
@@ -2277,14 +2376,52 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         z: 0,
                         width_m: 1.2,
                         depth_m: 2.8,
+                        shape: "rect",
                       },
                     ],
                   });
                 }}
-                className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:border-[#7ee85a]/60 hover:bg-[#7ee85a]/10"
+                className="rounded border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:bg-[#7ee85a]/20"
               >
                 + Cutout
               </button>
+            }
+          >
+            <div className="grid grid-cols-2 gap-1.5 pb-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-[10px]"
+                onClick={() => {
+                  const existing = activeFloor.cutouts || [];
+                  updateActiveFloor({
+                    cutouts: [
+                      ...existing,
+                      { id: `cut-${Date.now()}`, x: 0, z: 0, width_m: 1.2, depth_m: 2.8, shape: "rect" },
+                    ],
+                  });
+                }}
+              >
+                + Square Gap
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                onClick={() => {
+                  const existing = activeFloor.cutouts || [];
+                  updateActiveFloor({
+                    cutouts: [
+                      ...existing,
+                      { id: `cut-${Date.now()}`, x: 0, z: 0, width_m: 2.0, depth_m: 2.0, shape: "circle" },
+                    ],
+                  });
+                }}
+              >
+                + Circle Gap
+              </Button>
             </div>
             {(activeFloor.cutouts || []).map((cut, idx) => (
               <div key={cut.id} className="space-y-1.5 rounded border border-white/10 bg-background/50 p-2">
@@ -2384,7 +2521,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </div>
               </div>
             ))}
-          </div>
+          </CollapsibleSection>
           <Button
             size="sm"
             variant="secondary"

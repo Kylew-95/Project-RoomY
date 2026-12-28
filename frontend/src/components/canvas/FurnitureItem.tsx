@@ -413,28 +413,74 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const curveDeg = item.stair_curve_deg ?? 0;
                 const stepH = item.height_m / steps;
                 const color = outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color;
+                const railMode = item.stair_rails || "none";
+                const railH = Math.max(0.6, Math.min(1.4, item.stair_rail_height_m ?? 0.95));
+                const railColor = outOfBounds ? "#ef4444" : "#27272a";
+
+                const makeRailTube = (pts: THREE.Vector3[]) => {
+                  if (pts.length < 2) return null;
+                  const curve = new THREE.CatmullRomCurve3(pts);
+                  return new THREE.TubeGeometry(curve, Math.max(24, pts.length * 4), 0.025, 8, false);
+                };
 
                 if (Math.abs(curveDeg) < 1) {
                   const stepD = item.depth_m / steps;
-                  return Array.from({ length: steps }).map((_, idx) => {
-                    const h = stepH * (idx + 1);
-                    const z = -item.depth_m / 2 + stepD * (idx + 0.5);
-                    return (
-                      <mesh key={idx} position={[0, h / 2, z]} castShadow receiveShadow>
-                        <boxGeometry args={[item.width_m, h, stepD]} />
-                        <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
-                      </mesh>
-                    );
-                  });
+                  const sideXs =
+                    railMode === "both"
+                      ? [-item.width_m / 2 + 0.03, item.width_m / 2 - 0.03]
+                      : railMode === "outer"
+                        ? [item.width_m / 2 - 0.03]
+                        : [];
+                  return (
+                    <group>
+                      {Array.from({ length: steps }).map((_, idx) => {
+                        const h = stepH * (idx + 1);
+                        const z = -item.depth_m / 2 + stepD * (idx + 0.5);
+                        return (
+                          <group key={idx}>
+                            <mesh position={[0, h / 2, z]} castShadow receiveShadow>
+                              <boxGeometry args={[item.width_m, h, stepD]} />
+                              <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
+                            </mesh>
+                            {sideXs.map((rx, rIdx) => (
+                              <mesh key={rIdx} position={[rx, h + railH / 2, z]} castShadow>
+                                <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
+                                <meshStandardMaterial color={railColor} roughness={0.4} metalness={0.5} />
+                              </mesh>
+                            ))}
+                          </group>
+                        );
+                      })}
+                      {sideXs.map((rx, rIdx) => {
+                        const pts = Array.from({ length: steps }).map((_, idx) => {
+                          const h = stepH * (idx + 1);
+                          const z = -item.depth_m / 2 + stepD * (idx + 0.5);
+                          return new THREE.Vector3(rx, h + railH, z);
+                        });
+                        const tube = makeRailTube(pts);
+                        return tube ? (
+                          <mesh key={`rail-${rIdx}`} geometry={tube} castShadow>
+                            <meshStandardMaterial color={railColor} roughness={0.35} metalness={0.6} />
+                          </mesh>
+                        ) : null;
+                      })}
+                    </group>
+                  );
                 }
 
-                // Curved / Spiral staircase with adjustable inner radius (center opening)
+                // Curved / Spiral staircase with adjustable inner radius (center opening) & optional rails
                 const totalRad = (curveDeg * Math.PI) / 180;
                 const innerRadius = Math.max(0.05, item.stair_radius_m ?? 0.25);
                 const treadLen = Math.max(0.5, item.width_m * 0.75);
                 const outerRadius = innerRadius + treadLen;
                 const treadW = Math.max(0.26, ((Math.abs(totalRad) * outerRadius) / steps) * 1.32);
                 const showPole = Math.abs(curveDeg) >= 90 && innerRadius <= 0.4;
+                const railRadii =
+                  railMode === "both"
+                    ? [outerRadius - 0.04, innerRadius + 0.04]
+                    : railMode === "outer"
+                      ? [outerRadius - 0.04]
+                      : [];
                 return (
                   <group>
                     {showPole && (
@@ -453,8 +499,29 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                             <boxGeometry args={[treadLen, Math.max(0.05, stepH * 0.65), treadW]} />
                             <meshStandardMaterial color={color} roughness={0.6} metalness={0.05} />
                           </mesh>
+                          {railRadii.map((rr, rIdx) => (
+                            <mesh key={rIdx} position={[rr, railH / 2, 0]} castShadow>
+                              <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
+                              <meshStandardMaterial color={railColor} roughness={0.4} metalness={0.5} />
+                            </mesh>
+                          ))}
                         </group>
                       );
+                    })}
+                    {railRadii.map((rr, rIdx) => {
+                      const pts = Array.from({ length: steps }).map((_, idx) => {
+                        const t = steps > 1 ? idx / (steps - 1) : 0;
+                        const angle = t * totalRad;
+                        const y = stepH * (idx + 1) - stepH / 2 + railH;
+                        // Matches group rotation=[0, angle, 0] local point [rr, 0, 0]
+                        return new THREE.Vector3(Math.cos(angle) * rr, y, -Math.sin(angle) * rr);
+                      });
+                      const tube = makeRailTube(pts);
+                      return tube ? (
+                        <mesh key={`srail-${rIdx}`} geometry={tube} castShadow>
+                          <meshStandardMaterial color={railColor} roughness={0.35} metalness={0.6} />
+                        </mesh>
+                      ) : null;
                     })}
                   </group>
                 );

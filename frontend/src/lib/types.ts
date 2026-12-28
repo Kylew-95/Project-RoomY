@@ -68,6 +68,10 @@ export interface Divider {
   color: string;
   opacity: number;
   label: string;
+  /** Arc angle in degrees: 0 = flat, 180 = semicircle, 360 = hollow cylinder. */
+  curve_deg?: number;
+  /** Inner/centerline radius in meters when curved (defaults to width_m / 2). */
+  curve_radius_m?: number;
   locked?: boolean;
 }
 
@@ -95,6 +99,8 @@ export interface FurnitureItem {
   stair_steps?: number;
   stair_curve_deg?: number;
   stair_radius_m?: number;
+  stair_rails?: "none" | "outer" | "both";
+  stair_rail_height_m?: number;
   locked?: boolean;
   category?: string;
 }

@@ -1156,10 +1156,56 @@ function DividerMesh({ divider }: { divider: Divider }) {
         [1, 0],
       ];
 
+  const curveDeg = Math.max(0, Math.min(360, divider.curve_deg ?? 0));
+  const isCurvedDivider = curveDeg >= 1;
+  const curvedGeo = useMemo<THREE.BufferGeometry | null>(() => {
+    if (!isCurvedDivider) return null;
+    const radSpan = (curveDeg * Math.PI) / 180;
+    const radius = Math.max(0.15, divider.curve_radius_m ?? divider.width_m / 2);
+    const halfT = Math.max(0.01, divider.thickness_m / 2);
+    const outerR = radius + halfT;
+    const innerR = Math.max(0.02, radius - halfT);
+    const segs = Math.max(16, Math.round((curveDeg / 360) * 64));
+    const startAngle = -radSpan / 2;
+
+    const shape = new THREE.Shape();
+    if (curveDeg >= 359) {
+      // Full hollow cylinder around spiral/circular stairs
+      shape.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+    } else {
+      for (let i = 0; i <= segs; i++) {
+        const a = startAngle + (i / segs) * radSpan;
+        const x = Math.cos(a) * outerR;
+        const y = Math.sin(a) * outerR;
+        if (i === 0) shape.moveTo(x, y);
+        else shape.lineTo(x, y);
+      }
+      for (let i = segs; i >= 0; i--) {
+        const a = startAngle + (i / segs) * radSpan;
+        shape.lineTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+      }
+      shape.closePath();
+    }
+
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: divider.height_m, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+  }, [isCurvedDivider, curveDeg, divider.curve_radius_m, divider.width_m, divider.thickness_m, divider.height_m]);
+
+  useEffect(() => {
+    return () => {
+      curvedGeo?.dispose();
+    };
+  }, [curvedGeo]);
+
   return (
     <group position={[divider.x, baseY, divider.z]} rotation={[0, rotY, 0]}>
       <mesh
-        position={[0, divider.height_m / 2, 0]}
+        position={[0, isCurvedDivider ? 0 : divider.height_m / 2, 0]}
+        geometry={curvedGeo || undefined}
         castShadow
         receiveShadow
         onClick={(e) => {
@@ -1171,7 +1217,9 @@ function DividerMesh({ divider }: { divider: Divider }) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
       >
-        <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
+        {!isCurvedDivider && (
+          <boxGeometry args={[divider.width_m, divider.height_m, divider.thickness_m]} />
+        )}
         <meshStandardMaterial
           color={isSelected ? "#d97706" : divider.color}
           transparent={divider.opacity < 1}
