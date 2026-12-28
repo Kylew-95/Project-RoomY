@@ -555,23 +555,8 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           // Fall back to backend URL if storage upload fails
         }
       }
-      setFlooring({
-        id: res.id,
-        name: derivedName,
-        source_url: res.source_url,
-        pattern: "straight",
-        rotation_deg: 0,
-        plank_width_m: 0.18,
-        plank_length_m: 1.2,
-        grout_width_m: 0.004,
-        grout_color: "#5b554c",
-        base_color: res.base_color,
-        albedo_url: persistentAlbedo,
-        normal_url: res.normal_url,
-        roughness_url: res.roughness_url,
-        roughness: 0.65,
-        metalness: 0.0,
-      });
+      // Only save to the Textures & Materials library — NEVER overwrite Level 1's shape/cutouts/position!
+      // Users click "Apply" on the saved swatch to apply it to any selected Wall, Floor (Top/Bottom), Stair, or Divider.
       if (supabase && user) {
         await supabase.from("flooring_materials").insert({
           user_id: user.id,
@@ -588,7 +573,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         void refreshLibrary();
       }
       setFloorUrl("");
-      setStatusMessage(`Saved "${derivedName}" to Materials library.`);
+      setStatusMessage(`Saved "${derivedName}" to Textures & Materials. Click Apply to use it on any surface.`);
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : "Flooring generation failed.");
     } finally {
@@ -901,7 +886,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       >
         {savedMaterials.length === 0 ? (
           <p className="text-[10px] leading-snug text-muted-foreground">
-            No saved flooring materials yet. Upload a texture or generate one below to save it here.
+            No saved textures or materials yet. Upload an asset below to save it here.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-1">
@@ -975,7 +960,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="Flooring & Materials"
+        title="Textures & Materials"
         icon={<Layers className="h-3.5 w-3.5" />}
         defaultOpen
       >
@@ -1002,7 +987,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed text-[11px] text-muted-foreground hover:bg-secondary">
-            Upload Floor Image
+            Upload Asset
             <input
               type="file"
               accept="image/*"

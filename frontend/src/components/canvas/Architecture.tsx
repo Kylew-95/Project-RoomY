@@ -1332,20 +1332,7 @@ function DividerMesh({ divider }: { divider: Divider }) {
     return arr;
   }, [isRailPosts, curveDeg, startDeg, endDeg, divider.curve_radius_m, divider.curve_radius_z_m, divider.width_m]);
 
-  const matColor =
-    isSelected
-      ? "#d97706"
-      : matStyle === "wood"
-        ? "#9a6b3e"
-        : matStyle === "brick"
-          ? "#9f3a2c"
-          : matStyle === "solid_metal"
-            ? "#475569"
-            : matStyle === "metal"
-              ? "#334155"
-              : matStyle === "glass"
-                ? "#bae6fd"
-                : divider.color;
+  const matColor = isSelected ? "#d97706" : divider.color || "#e2e8f0";
   const matRough =
     matStyle === "wood"
       ? 0.68

@@ -80,7 +80,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const { user } = useAuth();
   const [texStatus, setTexStatus] = React.useState<string | null>(null);
   const [matPickerTarget, setMatPickerTarget] = React.useState<
-    | { kind: "floor"; side: "top" | "bottom" }
+    | { kind: "floor"; id: string; side: "top" | "bottom" }
     | { kind: "divider"; id: string }
     | null
   >(null);
@@ -91,7 +91,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   const openMaterialPicker = React.useCallback(
     async (
-      target: { kind: "floor"; side: "top" | "bottom" } | { kind: "divider"; id: string }
+      target: { kind: "floor"; id: string; side: "top" | "bottom" } | { kind: "divider"; id: string }
     ) => {
       setMatPickerTarget(target);
       if (!supabase || !user) return;
@@ -2550,12 +2550,21 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const presetColors: Record<string, string> = {
+                      default: selectedDivider.color || "#e2e8f0",
+                      metal: "#334155",
+                      solid_metal: "#475569",
+                      wood: "#9a6b3e",
+                      glass: "#bae6fd",
+                      brick: "#9f3a2c",
+                    };
                     updateDivider(selectedDivider.id, {
                       material_style: opt.id,
+                      color: presetColors[opt.id] || selectedDivider.color,
                       opacity: opt.id === "glass" ? 0.35 : 1,
-                    })
-                  }
+                    });
+                  }}
                   className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
                     (selectedDivider.material_style || "default") === opt.id
                       ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
@@ -3723,7 +3732,9 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       size="sm"
                       variant="outline"
                       className="h-7 flex-1 text-[10px]"
-                      onClick={() => openMaterialPicker({ kind: "floor", side })}
+                      onClick={() =>
+                        openMaterialPicker({ kind: "floor", id: activeFloor.id, side })
+                      }
                     >
                       {currentTex
                         ? `Change ${side === "top" ? "Top" : "Bottom"} Texture (Materials)`
@@ -3759,7 +3770,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               );
             })}
             <p className="text-[9px] text-muted-foreground">
-              To upload a new texture image, use <strong>Upload Floor Image</strong> in the Materials panel.
+              To upload a new texture image, use <strong>Upload Asset</strong> in the Textures &amp; Materials panel.
             </p>
           </div>
         </CollapsibleSection>
@@ -3791,7 +3802,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <p className="py-6 text-center text-xs text-white/60">Loading Materials library…</p>
             ) : pickerMaterials.length === 0 ? (
               <p className="py-6 text-center text-xs text-white/60">
-                No saved materials yet. Upload one via <strong>Materials → Upload Floor Image</strong>.
+                No saved materials yet. Upload one via <strong>Textures &amp; Materials → Upload Asset</strong>.
               </p>
             ) : (
               <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-y-auto pr-1">
@@ -3802,7 +3813,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     onClick={() => {
                       if (matPickerTarget.kind === "floor") {
                         const isTop = matPickerTarget.side === "top";
-                        updateActiveFloor({
+                        updateFloorById(matPickerTarget.id, {
                           [isTop ? "albedo_url" : "bottom_texture_url"]: m.albedo_url ?? null,
                           [isTop ? "base_color" : "bottom_color"]: m.albedo_url
                             ? "#ffffff"
