@@ -132,6 +132,10 @@ export interface FlooringConfig {
   depth_m?: number;
   thickness_m?: number;
   corner_radius_m?: number;
+  /** Per-corner radii [NW (-X,-Z), NE (+X,-Z), SE (+X,+Z), SW (-X,+Z)] in meters. */
+  corner_radii_m?: [number, number, number, number];
+  /** Per-edge quadratic curve offsets [North (-Z), East (+X), South (+Z), West (-X)] in meters (+ outward, - inward). */
+  edge_curves_m?: [number, number, number, number];
   hidden?: boolean;
   locked?: boolean;
   cutouts?: FloorCutout[];

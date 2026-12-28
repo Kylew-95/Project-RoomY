@@ -588,31 +588,54 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const boxGeo = useMemo<THREE.BufferGeometry>(() => {
     const cutouts = floor.cutouts || [];
     const maxR = Math.min(width, depth) / 2;
-    const radius = Math.max(0, Math.min(maxR, floor.corner_radius_m ?? 0));
-    if (cutouts.length === 0 && radius <= 0.001) {
+    const baseR = Math.max(0, Math.min(maxR, floor.corner_radius_m ?? 0));
+    const [rNW, rNE, rSE, rSW] = floor.corner_radii_m
+      ? floor.corner_radii_m.map((v) => Math.max(0, Math.min(maxR, v ?? 0)))
+      : [baseR, baseR, baseR, baseR];
+    const [eN, eE, eS, eW] = floor.edge_curves_m || [0, 0, 0, 0];
+    const hasCornerCurve = rNW > 0.001 || rNE > 0.001 || rSE > 0.001 || rSW > 0.001;
+    const hasEdgeCurve =
+      Math.abs(eN) > 0.005 || Math.abs(eE) > 0.005 || Math.abs(eS) > 0.005 || Math.abs(eW) > 0.005;
+
+    if (cutouts.length === 0 && !hasCornerCurve && !hasEdgeCurve) {
       return new THREE.BoxGeometry(width, thickness, depth);
     }
     const hw = width / 2;
     const hd = depth / 2;
+    // Shape Y maps to -Z after rotateX(-Math.PI / 2):
+    //   North (-Z) => y = +hd, South (+Z) => y = -hd
+    //   West  (-X) => x = -hw, East  (+X) => x = +hw
+    const drawEdge = (
+      x1: number,
+      y1: number,
+      x2: number,
+      y2: number,
+      nx: number,
+      ny: number,
+      bulge: number
+    ) => {
+      if (Math.abs(bulge) > 0.005) {
+        // Multiply by 2 so the curve apex at t=0.5 matches the exact bulge offset in meters
+        const cx = (x1 + x2) / 2 + nx * bulge * 2;
+        const cy = (y1 + y2) / 2 + ny * bulge * 2;
+        shape.quadraticCurveTo(cx, cy, x2, y2);
+      } else {
+        shape.lineTo(x2, y2);
+      }
+    };
+
     const shape = new THREE.Shape();
-    if (radius > 0.001) {
-      const r = Math.min(radius, hw, hd);
-      shape.moveTo(-hw + r, -hd);
-      shape.lineTo(hw - r, -hd);
-      shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
-      shape.lineTo(hw, hd - r);
-      shape.quadraticCurveTo(hw, hd, hw - r, hd);
-      shape.lineTo(-hw + r, hd);
-      shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
-      shape.lineTo(-hw, -hd + r);
-      shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
-    } else {
-      shape.moveTo(-hw, -hd);
-      shape.lineTo(hw, -hd);
-      shape.lineTo(hw, hd);
-      shape.lineTo(-hw, hd);
-      shape.closePath();
-    }
+    // Start after NW corner on North edge, go clockwise: N -> E -> S -> W
+    shape.moveTo(-hw + rNW, hd);
+    drawEdge(-hw + rNW, hd, hw - rNE, hd, 0, 1, eN);
+    if (rNE > 0.001) shape.quadraticCurveTo(hw, hd, hw, hd - rNE);
+    drawEdge(hw, hd - rNE, hw, -hd + rSE, 1, 0, eE);
+    if (rSE > 0.001) shape.quadraticCurveTo(hw, -hd, hw - rSE, -hd);
+    drawEdge(hw - rSE, -hd, -hw + rSW, -hd, 0, -1, eS);
+    if (rSW > 0.001) shape.quadraticCurveTo(-hw, -hd, -hw, -hd + rSW);
+    drawEdge(-hw, -hd + rSW, -hw, hd - rNW, -1, 0, eW);
+    if (rNW > 0.001) shape.quadraticCurveTo(-hw, hd, -hw + rNW, hd);
+    shape.closePath();
 
     for (const c of cutouts) {
       const chW = Math.max(0.15, Math.min(width - 0.1, c.width_m));
@@ -646,7 +669,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     }
     uv.needsUpdate = true;
     return geo;
-  }, [width, thickness, depth, floor.cutouts, floor.corner_radius_m]);
+  }, [width, thickness, depth, floor.cutouts, floor.corner_radius_m, floor.corner_radii_m, floor.edge_curves_m]);
   const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
 
   useEffect(() => {

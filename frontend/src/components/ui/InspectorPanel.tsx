@@ -2008,20 +2008,44 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </button>
             ))}
           </div>
-          {/* Corner Curve / Radius */}
+          {/* Floor Shape: All Corners, Per-Corner Radius, and Per-Edge Curve (matches curved walls) */}
           {(() => {
             const maxR = Number((Math.min(activeFloor.width_m ?? 8, activeFloor.depth_m ?? 8) / 2).toFixed(2));
-            const curR = Math.min(maxR, Math.max(0, activeFloor.corner_radius_m ?? 0));
+            const baseR = Math.min(maxR, Math.max(0, activeFloor.corner_radius_m ?? 0));
+            const radii: [number, number, number, number] = activeFloor.corner_radii_m
+              ? [
+                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[0] ?? 0)),
+                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[1] ?? 0)),
+                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[2] ?? 0)),
+                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[3] ?? 0)),
+                ]
+              : [baseR, baseR, baseR, baseR];
+            const edges: [number, number, number, number] = activeFloor.edge_curves_m
+              ? [
+                  activeFloor.edge_curves_m[0] ?? 0,
+                  activeFloor.edge_curves_m[1] ?? 0,
+                  activeFloor.edge_curves_m[2] ?? 0,
+                  activeFloor.edge_curves_m[3] ?? 0,
+                ]
+              : [0, 0, 0, 0];
+            const hasAnyCurve = radii.some((v) => v > 0) || edges.some((v) => Math.abs(v) > 0.005);
+
             return (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span className="uppercase tracking-wider">Corner Curve</span>
+                  <span className="uppercase tracking-wider">Corner Curve (All)</span>
                   <div className="flex items-center gap-1.5">
-                    <span>{curR.toFixed(2)} m</span>
-                    {curR > 0 && (
+                    <span>{baseR.toFixed(2)} m</span>
+                    {hasAnyCurve && (
                       <button
                         type="button"
-                        onClick={() => updateActiveFloor({ corner_radius_m: 0 })}
+                        onClick={() =>
+                          updateActiveFloor({
+                            corner_radius_m: 0,
+                            corner_radii_m: [0, 0, 0, 0],
+                            edge_curves_m: [0, 0, 0, 0],
+                          })
+                        }
                         className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
                       >
                         Reset
@@ -2034,10 +2058,75 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   min={0}
                   max={maxR}
                   step={0.05}
-                  value={curR}
-                  onChange={(e) => updateActiveFloor({ corner_radius_m: Number(e.target.value) })}
+                  value={baseR}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    updateActiveFloor({
+                      corner_radius_m: next,
+                      corner_radii_m: [next, next, next, next],
+                    });
+                  }}
                   className="w-full accent-[#7ee85a]"
                 />
+
+                <CollapsibleSection title="Per-Corner Radius" defaultOpen={false}>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["Top Left", "Top Right", "Bottom Right", "Bottom Left"] as const).map((label, idx) => (
+                      <label key={label} className="block space-y-0.5">
+                        <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                          <span>{label}</span>
+                          <span>{radii[idx].toFixed(2)}m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={maxR}
+                          step={0.05}
+                          value={radii[idx]}
+                          onChange={(e) => {
+                            const next: [number, number, number, number] = [...radii] as [number, number, number, number];
+                            next[idx] = Number(e.target.value);
+                            updateActiveFloor({ corner_radii_m: next });
+                          }}
+                          className="w-full accent-[#7ee85a]"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </CollapsibleSection>
+
+                <CollapsibleSection title="Edge Curves (Match Wall)" defaultOpen={false}>
+                  <div className="space-y-1.5">
+                    {(["Back Edge (-Z)", "Right Edge (+X)", "Front Edge (+Z)", "Left Edge (-X)"] as const).map(
+                      (label, idx) => (
+                        <label key={label} className="block space-y-0.5">
+                          <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                            <span>{label}</span>
+                            <span>{edges[idx].toFixed(2)}m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={-3}
+                            max={3}
+                            step={0.05}
+                            value={edges[idx]}
+                            onChange={(e) => {
+                              const next: [number, number, number, number] = [...edges] as [
+                                number,
+                                number,
+                                number,
+                                number,
+                              ];
+                              next[idx] = Number(e.target.value);
+                              updateActiveFloor({ edge_curves_m: next });
+                            }}
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                      )
+                    )}
+                  </div>
+                </CollapsibleSection>
               </div>
             );
           })()}
