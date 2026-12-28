@@ -75,8 +75,8 @@ const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
   ],
   team: [
     {
-      id: "studio",
-      name: "RoomY Team",
+      id: "team" as "studio",
+      name: "RoomY Team Studio",
       monthlyGbp: 59,
       annualMonthlyGbp: 44,
       desc: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
@@ -89,14 +89,14 @@ const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
       ],
     },
     {
-      id: "business",
+      id: "team_plus" as "business",
       name: "RoomY Team Plus",
       monthlyGbp: 99,
       annualMonthlyGbp: 74,
       desc: "Expanded quotas and team asset sharing for growing studios.",
-      cta: "Contact Sales Team",
+      cta: "Choose Team Plus",
       features: [
-        "Everything in RoomY Team",
+        "Everything in RoomY Team Studio",
         "150 AI 3D credits / month",
         "Shared branded moodboards (planned)",
         "Dedicated onboarding session",
@@ -145,8 +145,31 @@ export default function BillingPage() {
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const p = params.get("plan");
+    let p = params.get("plan");
+    let seats = Number(params.get("seats") || "0");
+    let cyc = params.get("cycle");
+    if (!p) {
+      try {
+        const raw = sessionStorage.getItem("roomy_pending_checkout");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          p = parsed.plan || null;
+          seats = Number(parsed.seats || "0");
+          cyc = parsed.cycle || null;
+          sessionStorage.removeItem("roomy_pending_checkout");
+        }
+      } catch {}
+    }
     if (p === "pro" || p === "studio") setIntentPlan(p);
+    if (p === "team" || p === "team_plus") {
+      setAudience("team");
+    }
+    if (seats >= 2 && seats <= 100) {
+      setTeamSeats(seats);
+    }
+    if (cyc === "monthly" || cyc === "annual") {
+      setCycle(cyc);
+    }
     const checkout = params.get("checkout");
     if (checkout === "success") {
       setNotice("Payment confirmed by Stripe. Your plan and credits update automatically via webhook.");
@@ -197,16 +220,17 @@ export default function BillingPage() {
       });
   }, [user]);
 
-  const handleCheckout = async (plan: "pro" | "studio" | "topup") => {
+  const handleCheckout = async (plan: "pro" | "studio" | "team" | "team_plus" | "topup") => {
     setNotice(null);
-    // Use our custom dark/lime Stripe Elements checkout screen when publishable key is set
-    if (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
+    const qty = plan === "team" ? teamSeats : 1;
+    // Use Stripe Hosted Checkout directly for multi-seat / annual Team plans so exact quantity & price apply
+    if (plan !== "team" && plan !== "team_plus" && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
       window.location.href = `/billing/checkout?plan=${plan}`;
       return;
     }
     setBusy(plan);
     try {
-      const res = await startCheckout(plan);
+      const res = await startCheckout(plan, qty, cycle);
       if (!res.redirected) setNotice(res.message);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Could not start checkout.");
@@ -445,13 +469,17 @@ export default function BillingPage() {
                 <div className="mt-5">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold">
-                      {!isCustom && audience === "team" && plan.name === "RoomY Team"
+                      {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
                         ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
                         : displayPrice}
                     </span>
-                    {displayPeriod && <span className="text-xs text-white/45">{displayPeriod}</span>}
+                    {displayPeriod && (
+                      <span className="text-xs text-white/45">
+                        {plan.name === "RoomY Team Studio" ? "/ mo total" : displayPeriod}
+                      </span>
+                    )}
                   </div>
-                  {!isCustom && audience === "team" && plan.name === "RoomY Team" && (
+                  {!isCustom && audience === "team" && plan.name === "RoomY Team Studio" && (
                     <div className="mt-2 rounded-lg border border-white/10 bg-black/30 p-2">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-white/70">Seats</span>
@@ -467,7 +495,7 @@ export default function BillingPage() {
                         className="mt-1 w-full accent-[#7ee85a]"
                       />
                       <p className="mt-0.5 text-[10px] text-white/50">
-                        £{cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat/mo × {teamSeats}
+                        £{cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp} per seat / mo × {teamSeats} seats
                       </p>
                     </div>
                   )}
@@ -514,7 +542,7 @@ export default function BillingPage() {
                     <button
                       type="button"
                       disabled={busy === plan.id}
-                      onClick={() => handleCheckout(plan.id as "pro" | "studio")}
+                      onClick={() => handleCheckout(plan.id as "pro" | "studio" | "team" | "team_plus")}
                       className={`h-10 w-full rounded-md text-xs font-semibold transition disabled:opacity-50 ${
                         plan.highlighted
                           ? "bg-[#7ee85a] text-[#000001] hover:bg-[#94f073]"

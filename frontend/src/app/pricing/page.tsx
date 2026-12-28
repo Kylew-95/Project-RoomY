@@ -79,8 +79,8 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
   ],
   team: [
     {
-      id: "studio",
-      name: "RoomY Team",
+      id: "team" as "studio",
+      name: "RoomY Team Studio",
       monthlyGbp: 59,
       annualMonthlyGbp: 44,
       description: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
@@ -94,14 +94,14 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
       ],
     },
     {
-      id: "business",
+      id: "team_plus" as "business",
       name: "RoomY Team Plus",
       monthlyGbp: 99,
       annualMonthlyGbp: 74,
       description: "Expanded quotas and team asset sharing for growing studios.",
-      cta: "Contact / Waitlist",
+      cta: "Choose Team Plus",
       features: [
-        "Everything in RoomY Team",
+        "Everything in RoomY Team Studio",
         "150 AI 3D credits / month",
         "200 direct .glb uploads / month",
         "Shared branded moodboards (planned)",
@@ -180,23 +180,30 @@ export default function PricingPage() {
       });
   }, []);
 
-  const handleSelectPlan = async (plan: "pro" | "studio" | "business") => {
+  const handleSelectPlan = async (plan: string) => {
     setNotice(null);
     if (plan === "business") {
-      setNotice("Business & Team Plus plans are coming soon — email us or join the waitlist for custom seats and volume.");
+      setNotice("Business plans are custom-priced — contact our sales team for agency seats and volume.");
       return;
     }
+    const qty = plan === "team" ? teamSeats : 1;
     if (!user) {
-      router.push(`/auth/login?next=/billing&plan=${plan}`);
+      try {
+        sessionStorage.setItem(
+          "roomy_pending_checkout",
+          JSON.stringify({ plan, seats: qty, cycle })
+        );
+      } catch {}
+      router.push(`/auth/login?next=/billing&plan=${encodeURIComponent(plan)}&seats=${qty}&cycle=${cycle}`);
       return;
     }
     if ((user.plan || "free") === plan) {
-      setNotice(`You are already on the ${plan === "pro" ? "Pro" : "Studio"} plan.`);
+      setNotice(`You are already on the ${plan} plan.`);
       return;
     }
     setLoadingPlan(plan);
     try {
-      const res = await startCheckout(plan);
+      const res = await startCheckout(plan as "pro" | "studio" | "team" | "team_plus", qty, cycle);
       if (!res.redirected) {
         setNotice(res.message);
       }
@@ -324,10 +331,17 @@ export default function PricingPage() {
           const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
           const annualTotal = tier.annualMonthlyGbp * 12;
           const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12;
+          const isTeamSeatsCard = (tier.id as string) === "team";
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
-          const displayPrice = live?.price_formatted || `£${priceNum}`;
-          const displayPeriod = live?.interval ? `/${live.interval}` : "/month";
+          const displayPrice = isTeamSeatsCard
+            ? `£${priceNum * teamSeats}`
+            : live?.price_formatted || `£${priceNum}`;
+          const displayPeriod = isTeamSeatsCard
+            ? `/mo total (£${priceNum}/seat × ${teamSeats})`
+            : live?.interval
+              ? `/${live.interval}`
+              : "/month";
           return (
             <Card
               key={`${audience}-${tier.id}-${tier.name}`}

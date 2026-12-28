@@ -15,6 +15,8 @@ PLAN_LIMITS: dict[str, dict[str, int]] = {
     "free": {"ai_credits_limit": 0, "uploads_limit": 3},
     "pro": {"ai_credits_limit": 15, "uploads_limit": 10},
     "studio": {"ai_credits_limit": 50, "uploads_limit": 50},
+    "team": {"ai_credits_limit": 75, "uploads_limit": 75},
+    "team_plus": {"ai_credits_limit": 150, "uploads_limit": 200},
 }
 TOPUP_CREDITS_AMOUNT = 10
 
@@ -23,6 +25,10 @@ TOPUP_CREDITS_AMOUNT = 10
 LOOKUP_KEY_MAP: dict[str, str] = {
     "roomy_pro_monthly": "pro",
     "roomy_studio_monthly": "studio",
+    "roomy_team_monthly": "team",
+    "roomy_team_annual": "team",
+    "roomy_team_plus_monthly": "team_plus",
+    "roomy_team_plus_annual": "team_plus",
     "roomy_topup_10": "topup",
 }
 
@@ -138,14 +144,20 @@ class StripeService:
             }
         return {"stripe_enabled": True, "items": list(items.values())}
 
-    def _resolve_price_id(self, stripe_mod: Any, item: str) -> str:
+    def _resolve_price_id(self, stripe_mod: Any, item: str, cycle: str = "monthly") -> str:
         """Look up a live Stripe Price ID directly from Stripe by lookup_key or product metadata/name."""
         stripe_mod.api_key = settings.stripe_secret_key
+        desired_interval = "year" if cycle == "annual" else "month"
         prices = stripe_mod.Price.list(active=True, expand=["data.product"], limit=50)
+        fallback = ""
         for price in prices.get("data", []):
             if _plan_key_from_price_obj(price) == item:
-                return str(price["id"])
-        return ""
+                recurring = price.get("recurring") or {}
+                if item == "topup" or recurring.get("interval") == desired_interval:
+                    return str(price["id"])
+                if not fallback:
+                    fallback = str(price["id"])
+        return fallback
 
     def _normalize_status(self, stripe_status: str | None) -> str:
         mapping = {
@@ -185,6 +197,8 @@ class StripeService:
         *,
         user: dict[str, Any],
         plan: str,
+        quantity: int = 1,
+        cycle: str = "monthly",
         success_url: str | None = None,
         cancel_url: str | None = None,
     ) -> dict[str, Any]:
@@ -202,42 +216,42 @@ class StripeService:
         import stripe  # imported lazily so Stripe stays optional until enabled
 
         stripe.api_key = settings.stripe_secret_key
-        price_id = self._resolve_price_id(stripe, plan)
+        qty = max(1, min(100, int(quantity or 1)))
+        price_id = self._resolve_price_id(stripe, plan, cycle=cycle)
         if not price_id:
             return {
                 "status": "not_configured",
                 "checkout_url": None,
                 "session_id": None,
                 "message": (
-                    f"No active Stripe Price found for '{plan}'. "
-                    "Create it in Stripe with lookup_key 'roomy_pro_monthly', 'roomy_studio_monthly', or 'roomy_topup_10' "
-                    "(or set product metadata plan='pro'|'studio'|'topup')."
+                    f"No active Stripe Price found for '{plan}' ({cycle}). "
+                    "Create it in Stripe with lookup_key 'roomy_pro_monthly', 'roomy_studio_monthly', 'roomy_team_monthly', 'roomy_team_annual', 'roomy_team_plus_monthly', or 'roomy_topup_10'."
                 ),
             }
         customer_id = self._ensure_customer(stripe, user)
         mode = "payment" if plan == "topup" else "subscription"
-        resolved_success = success_url or f"{settings.frontend_url}/billing?checkout=success&item={plan}"
+        resolved_success = success_url or f"{settings.frontend_url}/billing?checkout=success&item={plan}&seats={qty}"
         resolved_cancel = cancel_url or f"{settings.frontend_url}/billing?checkout=cancelled"
 
         # 60-second idempotency bucket prevents duplicate double-click Checkout sessions
         bucket = int(time.time() // 60)
-        idem_seed = f"checkout:{user['id']}:{plan}:{price_id}:{bucket}"
+        idem_seed = f"checkout:{user['id']}:{plan}:{price_id}:{qty}:{bucket}"
         idem_key = hashlib.sha256(idem_seed.encode("utf-8")).hexdigest()[:48]
 
         kwargs: dict[str, Any] = {
             "mode": mode,
             "customer": customer_id,
             "client_reference_id": user["id"],
-            "line_items": [{"price": price_id, "quantity": 1}],
+            "line_items": [{"price": price_id, "quantity": qty}],
             "success_url": resolved_success,
             "cancel_url": resolved_cancel,
-            "metadata": {"user_id": user["id"], "plan": plan},
+            "metadata": {"user_id": user["id"], "plan": plan, "seats": str(qty), "cycle": cycle},
             "managed_payments": {"enabled": False},
             "idempotency_key": idem_key,
         }
         if mode == "subscription":
             kwargs["subscription_data"] = {
-                "metadata": {"user_id": user["id"], "plan": plan},
+                "metadata": {"user_id": user["id"], "plan": plan, "seats": str(qty), "cycle": cycle},
             }
 
         session = stripe.checkout.Session.create(**kwargs)

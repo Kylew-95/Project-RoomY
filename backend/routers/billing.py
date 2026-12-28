@@ -52,6 +52,8 @@ def create_checkout_session(
     result = stripe_service.create_checkout_session(
         user=current_user,
         plan=payload.plan,
+        quantity=payload.quantity,
+        cycle=payload.cycle,
         success_url=payload.success_url,
         cancel_url=payload.cancel_url,
     )

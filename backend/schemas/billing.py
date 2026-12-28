@@ -3,12 +3,14 @@ from __future__ import annotations
 from typing import Literal
 from pydantic import BaseModel
 
-PlanTier = Literal["free", "pro", "studio"]
-CheckoutItem = Literal["pro", "studio", "topup"]
+PlanTier = Literal["free", "pro", "studio", "team", "team_plus"]
+CheckoutItem = Literal["pro", "studio", "team", "team_plus", "topup"]
 
 
 class CheckoutSessionRequest(BaseModel):
     plan: CheckoutItem
+    quantity: int = 1
+    cycle: Literal["monthly", "annual"] = "monthly"
     success_url: str | None = None
     cancel_url: str | None = None
 

@@ -24,8 +24,15 @@ export default function LoginPage() {
     if (err) setError(err);
     const next = params.get("next");
     const plan = params.get("plan");
+    const seats = params.get("seats");
+    const cycle = params.get("cycle");
     if (next && next.startsWith("/")) {
-      setNextUrl(plan ? `${next}?plan=${encodeURIComponent(plan)}` : next);
+      const qs = new URLSearchParams();
+      if (plan) qs.set("plan", plan);
+      if (seats) qs.set("seats", seats);
+      if (cycle) qs.set("cycle", cycle);
+      const qStr = qs.toString();
+      setNextUrl(qStr ? `${next}${next.includes("?") ? "&" : "?"}${qStr}` : next);
     }
   }, []);
 

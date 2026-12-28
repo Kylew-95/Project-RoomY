@@ -127,10 +127,14 @@ export const api = {
       uploads_limit: number;
       message: string;
     }>("/api/billing/status"),
-  createCheckoutSession: (plan: "pro" | "studio" | "topup") =>
+  createCheckoutSession: (
+    plan: "pro" | "studio" | "team" | "team_plus" | "topup",
+    quantity = 1,
+    cycle: "monthly" | "annual" = "monthly"
+  ) =>
     apiFetch<{ status: "ready" | "not_configured"; checkout_url: string | null; message: string }>(
       "/api/billing/checkout-session",
-      { method: "POST", body: JSON.stringify({ plan }) }
+      { method: "POST", body: JSON.stringify({ plan, quantity, cycle }) }
     ),
   createElementsIntent: (plan: "pro" | "studio" | "topup") =>
     apiFetch<{
