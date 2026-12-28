@@ -225,8 +225,8 @@ export function SceneCanvas({
 
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
-      {/* Quick 2D / 3D switcher pill (Planner 5D style) */}
-      <div className="pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-0.5 rounded-full border border-white/15 bg-[#0d0d0d]/85 p-1 text-[11px] font-semibold shadow-lg backdrop-blur">
+      {/* Quick 2D / 3D switcher pill (Planner 5D style) — offset left so it never overlaps Inspector toggle */}
+      <div className="pointer-events-auto absolute right-14 top-3 z-20 flex items-center gap-0.5 rounded-full border border-white/15 bg-[#0d0d0d]/85 p-1 text-[11px] font-semibold shadow-lg backdrop-blur">
         {(
           [
             { id: "top", label: "2D" },

@@ -153,8 +153,13 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     item.shape === "stairs" ? item.stair_texture_url : null,
     item.stair_texture_transform
   );
+  const stairBottomTex = useMappedTexture(
+    item.shape === "stairs" ? item.stair_bottom_texture_url : null,
+    item.stair_bottom_texture_transform
+  );
   const noiseMap = useMemo(() => getVariationNoiseMap(), []);
   const stairVar = item.stair_texture_transform?.variation ?? 0;
+  const stairBottomVar = item.stair_bottom_texture_transform?.variation ?? 0;
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
@@ -1238,6 +1243,55 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 />
               </mesh>
             </group>
+          ) : item.shape === "hollow_box" ? (
+            (() => {
+              const wt = Math.max(0.03, Math.min(Math.min(item.width_m, item.depth_m) * 0.42, item.hollow_wall_m ?? 0.12));
+              const w = item.width_m;
+              const d = item.depth_m;
+              const h = item.height_m;
+              const doorOpen = Math.max(0, Math.min(1, item.lift_door_open ?? 0));
+              const innerW = Math.max(0.2, w - wt * 2);
+              const panelW = innerW / 2;
+              const slideOffset = doorOpen * (panelW * 0.92);
+              const boxCol = outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color;
+              return (
+                <group>
+                  {/* Back wall (-Z) */}
+                  <mesh position={[0, h / 2, -d / 2 + wt / 2]} castShadow receiveShadow>
+                    <boxGeometry args={[w, h, wt]} />
+                    <meshStandardMaterial color={boxCol} roughness={0.5} metalness={0.12} />
+                  </mesh>
+                  {/* Left wall (-X) */}
+                  <mesh position={[-w / 2 + wt / 2, h / 2, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[wt, h, Math.max(0.05, d - wt)]} />
+                    <meshStandardMaterial color={boxCol} roughness={0.5} metalness={0.12} />
+                  </mesh>
+                  {/* Right wall (+X) */}
+                  <mesh position={[w / 2 - wt / 2, h / 2, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[wt, h, Math.max(0.05, d - wt)]} />
+                    <meshStandardMaterial color={boxCol} roughness={0.5} metalness={0.12} />
+                  </mesh>
+                  {/* Bottom floor plate */}
+                  <mesh position={[0, wt / 2, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[w, wt, d]} />
+                    <meshStandardMaterial color={boxCol} roughness={0.55} metalness={0.1} />
+                  </mesh>
+                  {/* Optional sliding lift doors on front (+Z) */}
+                  {item.lift_has_doors && (
+                    <>
+                      <mesh position={[-panelW / 2 - slideOffset, h / 2, d / 2 - wt / 2]} castShadow receiveShadow>
+                        <boxGeometry args={[panelW - 0.005, h - wt, Math.max(0.025, wt * 0.5)]} />
+                        <meshStandardMaterial color="#94a3b8" roughness={0.28} metalness={0.82} />
+                      </mesh>
+                      <mesh position={[panelW / 2 + slideOffset, h / 2, d / 2 - wt / 2]} castShadow receiveShadow>
+                        <boxGeometry args={[panelW - 0.005, h - wt, Math.max(0.025, wt * 0.5)]} />
+                        <meshStandardMaterial color="#94a3b8" roughness={0.28} metalness={0.82} />
+                      </mesh>
+                    </>
+                  )}
+                </group>
+              );
+            })()
           ) : (
             <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
               <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />

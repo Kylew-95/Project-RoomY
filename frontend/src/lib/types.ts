@@ -100,7 +100,7 @@ export interface Divider {
   locked?: boolean;
 }
 
-export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block" | "stairs" | "column";
+export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block" | "stairs" | "column" | "hollow_box";
 
 export interface FurnitureItem {
   id: string;
@@ -132,6 +132,14 @@ export interface FurnitureItem {
   stair_material?: "default" | "wood" | "glass" | "brick" | "mortar" | "carpet";
   stair_texture_url?: string | null;
   stair_texture_transform?: TextureTransform;
+  stair_bottom_color?: string;
+  stair_bottom_texture_url?: string | null;
+  stair_bottom_texture_transform?: TextureTransform;
+  /** Optional wall thickness for hollow_box (Hollow Block / Lift Shaft) in meters. */
+  hollow_wall_m?: number;
+  /** Optional sliding lift door opening (0 = closed, 1 = fully open). */
+  lift_door_open?: number;
+  lift_has_doors?: boolean;
   stair_landing?: boolean;
   stair_landing_depth_m?: number;
   stair_landing_width_m?: number;

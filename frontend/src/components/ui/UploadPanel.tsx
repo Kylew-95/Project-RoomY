@@ -758,6 +758,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
               items: [
                 { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
                 { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
+                { name: "Hollow Block", shape: "hollow_box" as const, w: 1.4, d: 1.4, h: 2.7, color: "#cbd5e1", curve: 0 },
               ],
             },
           ].map(({ group, items }) => (

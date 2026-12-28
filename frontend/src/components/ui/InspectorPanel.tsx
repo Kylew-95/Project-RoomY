@@ -82,6 +82,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const [matPickerTarget, setMatPickerTarget] = React.useState<
     | { kind: "floor"; id: string; side: "top" | "bottom" }
     | { kind: "divider"; id: string }
+    | { kind: "stairs"; id: string; side: "top" | "bottom" }
     | null
   >(null);
   const [pickerMaterials, setPickerMaterials] = React.useState<
@@ -91,7 +92,10 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   const openMaterialPicker = React.useCallback(
     async (
-      target: { kind: "floor"; id: string; side: "top" | "bottom" } | { kind: "divider"; id: string }
+      target:
+        | { kind: "floor"; id: string; side: "top" | "bottom" }
+        | { kind: "divider"; id: string }
+        | { kind: "stairs"; id: string; side: "top" | "bottom" }
     ) => {
       setMatPickerTarget(target);
       if (!supabase || !user) return;
@@ -894,6 +898,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   { id: "arch_block", label: "Arch" },
                   { id: "stairs", label: "Stairs" },
                   { id: "column", label: "Column" },
+                  { id: "hollow_box", label: "Hollow / Lift" },
                 ] as const
               ).map((sh) => {
                 const active = (selectedFurniture.shape || "box") === sh.id;
@@ -1116,7 +1121,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           </button>
                         </div>
                         <TextureTransformControls
-                          label="Stair Texture Transform"
+                          label="Stair Top Texture Transform"
                           value={selectedFurniture.stair_texture_transform}
                           onChange={(next) =>
                             updateFurniture(selectedFurniture.id, { stair_texture_transform: next })
@@ -1127,6 +1132,64 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         />
                       </div>
                     )}
+                    <div className="space-y-1.5 rounded border border-white/10 bg-black/20 p-1.5 pt-1.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-muted-foreground">Bottom (Underside)</span>
+                        <input
+                          type="color"
+                          value={selectedFurniture.stair_bottom_color || selectedFurniture.color || "#b8956a"}
+                          onChange={(e) =>
+                            updateFurniture(selectedFurniture.id, { stair_bottom_color: e.target.value })
+                          }
+                          className="h-5 w-8 cursor-pointer rounded border"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 flex-1 text-[9px]"
+                          onClick={() =>
+                            openMaterialPicker({ kind: "stairs", id: selectedFurniture.id, side: "bottom" })
+                          }
+                        >
+                          {selectedFurniture.stair_bottom_texture_url
+                            ? "Change Bottom (Materials)"
+                            : "Select Bottom from Materials"}
+                        </Button>
+                        {selectedFurniture.stair_bottom_texture_url && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-6 w-6 shrink-0 text-destructive"
+                            onClick={() =>
+                              updateFurniture(selectedFurniture.id, {
+                                stair_bottom_texture_url: null,
+                                stair_bottom_texture_transform: undefined,
+                              })
+                            }
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </div>
+                      {selectedFurniture.stair_bottom_texture_url && (
+                        <TextureTransformControls
+                          label="Stair Bottom Texture Transform"
+                          value={selectedFurniture.stair_bottom_texture_transform}
+                          onChange={(next) =>
+                            updateFurniture(selectedFurniture.id, { stair_bottom_texture_transform: next })
+                          }
+                          onReset={() =>
+                            updateFurniture(selectedFurniture.id, {
+                              stair_bottom_texture_transform: undefined,
+                            })
+                          }
+                        />
+                      )}
+                    </div>
                   </div>
                   <div className="space-y-1.5 pt-1">
                     <span className="text-[10px] text-muted-foreground">Terminal Step Tuning</span>
@@ -1551,6 +1614,68 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </div>
             );
           })()}
+
+          {/* Hollow Block / Lift Shaft controls */}
+          {selectedFurniture.shape === "hollow_box" && (
+            <div className="space-y-2 rounded-md border border-white/10 bg-background/50 p-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Hollow Block / Lift Doors
+              </span>
+              <label className="block space-y-0.5">
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span>Wall Thickness</span>
+                  <span>{(selectedFurniture.hollow_wall_m ?? 0.12).toFixed(2)} m</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.04}
+                  max={0.4}
+                  step={0.01}
+                  value={selectedFurniture.hollow_wall_m ?? 0.12}
+                  onChange={(e) =>
+                    updateFurniture(selectedFurniture.id, { hollow_wall_m: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#7ee85a]"
+                />
+              </label>
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-muted-foreground">Sliding Lift Doors</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectedFurniture.lift_has_doors ? "default" : "outline"}
+                  className="h-6 px-2 text-[9px]"
+                  onClick={() =>
+                    updateFurniture(selectedFurniture.id, {
+                      lift_has_doors: !selectedFurniture.lift_has_doors,
+                      lift_door_open: selectedFurniture.lift_door_open ?? 0,
+                    })
+                  }
+                >
+                  {selectedFurniture.lift_has_doors ? "Doors: On" : "Add Doors"}
+                </Button>
+              </div>
+              {selectedFurniture.lift_has_doors && (
+                <label className="block space-y-0.5">
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>Door Open</span>
+                    <span>{Math.round((selectedFurniture.lift_door_open ?? 0) * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={selectedFurniture.lift_door_open ?? 0}
+                    onChange={(e) =>
+                      updateFurniture(selectedFurniture.id, { lift_door_open: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#7ee85a]"
+                  />
+                </label>
+              )}
+            </div>
+          )}
 
           {/* Match Height Options — collapsed by default, available for ALL assets (columns, stairs, etc.) */}
           <CollapsibleSection title="Height Options" defaultOpen={false}>
@@ -3818,6 +3943,15 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           [isTop ? "base_color" : "bottom_color"]: m.albedo_url
                             ? "#ffffff"
                             : m.base_color || "#b8956a",
+                        });
+                      } else if (matPickerTarget.kind === "stairs") {
+                        const isTop = matPickerTarget.side === "top";
+                        updateFurniture(matPickerTarget.id, {
+                          [isTop ? "stair_texture_url" : "stair_bottom_texture_url"]:
+                            m.albedo_url ?? null,
+                          ...(isTop
+                            ? { stair_material: "default", color: m.albedo_url ? "#ffffff" : m.base_color || "#b8956a" }
+                            : { stair_bottom_color: m.albedo_url ? "#ffffff" : m.base_color || "#b8956a" }),
                         });
                       } else {
                         updateDivider(matPickerTarget.id, {
