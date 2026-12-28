@@ -92,10 +92,10 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
               ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001] hover:bg-[#7ee85a]/90"
               : "border-white/15 hover:border-[#7ee85a]/60 hover:text-[#7ee85a]"
           }`}
-          title="Orbit Mode — lock all items so you can freely orbit, pan & zoom (Esc to exit)"
+          title="Orbit 360 Walkthrough — lock all items so you can look around, walk with WASD, pan & zoom (Esc to exit)"
         >
           <Orbit className="h-3.5 w-3.5" />
-          {orbitMode ? "Orbit ON" : "Orbit"}
+          {orbitMode ? "Orbit 360 ON" : "Orbit 360"}
         </Button>
 
         <Button

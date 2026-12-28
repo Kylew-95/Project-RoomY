@@ -450,7 +450,7 @@ export default function BillingPage() {
 
         {/* Team Seats Slider — OUTSIDE above both cards so users see it controls both */}
         {audience === "team" && (
-          <div className="mb-5 rounded-xl border border-[#7ee85a]/30 bg-[#0e120d] px-4 py-3">
+          <div className="mx-auto mb-5 max-w-md rounded-xl border border-[#7ee85a]/30 bg-[#0e120d] px-4 py-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-white/85">Team Seats (applies to both plans)</span>
               <span className="font-bold text-[#7ee85a]">{teamSeats} seats</span>
