@@ -1599,7 +1599,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   type="number"
                   min={0}
                   max={360}
-                  step={0.5}
+                  step={0.1}
                   value={Number(selectedFurniture.rotation_y_deg.toFixed(1))}
                   onChange={(e) => {
                     const v = Number(e.target.value);
@@ -1615,7 +1615,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               type="range"
               min={0}
               max={360}
-              step={1}
+              step={0.1}
               value={selectedFurniture.rotation_y_deg}
               onChange={(e) => {
                 updateFurniture(selectedFurniture.id, { rotation_y_deg: Number(e.target.value) });
@@ -1934,7 +1934,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   type="number"
                   min={0}
                   max={360}
-                  step={0.5}
+                  step={0.1}
                   value={Number(wallMetrics.angleDeg.toFixed(1))}
                   onChange={(e) => {
                     const v = Number(e.target.value);
@@ -1950,7 +1950,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               type="range"
               min={0}
               max={360}
-              step={1}
+              step={0.1}
               value={wallMetrics.angleDeg}
               onChange={(e) => {
                 updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Number(e.target.value));
@@ -2624,7 +2624,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     type="range"
                     min={0.25}
                     max={5}
-                    step={0.05}
+                    step={0.01}
                     value={selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
                     onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_m: Number(e.target.value) })}
                     className="w-full accent-[#7ee85a]"
@@ -2641,7 +2641,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     type="range"
                     min={0.25}
                     max={5}
-                    step={0.05}
+                    step={0.01}
                     value={selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
                     onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_z_m: Number(e.target.value) })}
                     className="w-full accent-[#7ee85a]"
@@ -2746,7 +2746,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   type="number"
                   min={0}
                   max={360}
-                  step={0.5}
+                  step={0.1}
                   value={Number(selectedDivider.rotation_y_deg.toFixed(1))}
                   onChange={(e) => {
                     const v = Number(e.target.value);
@@ -2762,7 +2762,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               type="range"
               min={0}
               max={360}
-              step={1}
+              step={0.1}
               value={selectedDivider.rotation_y_deg}
               onChange={(e) => {
                 updateDivider(selectedDivider.id, { rotation_y_deg: Number(e.target.value) });
