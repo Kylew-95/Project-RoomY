@@ -118,24 +118,7 @@ function CheckoutForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* 1. Link on top */}
-      <ExpressCheckoutElement
-        onConfirm={handleExpressConfirm}
-        options={{
-          buttonHeight: 44,
-          layout: {
-            maxColumns: 1,
-            maxRows: 1,
-          },
-          paymentMethods: {
-            applePay: "never",
-            googlePay: "never",
-            link: "auto",
-          },
-        }}
-      />
-
-      {/* 2. Apple Pay & Google Pay directly underneath */}
+      {/* Express wallets (single element required by Stripe; renders Link above G Pay / Apple Pay) */}
       <ExpressCheckoutElement
         onConfirm={handleExpressConfirm}
         options={{
@@ -143,12 +126,12 @@ function CheckoutForm({
           buttonType: { applePay: "subscribe", googlePay: "pay" },
           layout: {
             maxColumns: 1,
-            maxRows: 2,
+            maxRows: 3,
           },
           paymentMethods: {
             applePay: "auto",
             googlePay: "auto",
-            link: "never",
+            link: "auto",
           },
         }}
       />
