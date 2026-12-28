@@ -2,74 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, CreditCard, Info, ShieldCheck, Sparkles, Wifi } from "lucide-react";
+import { ArrowLeft, Check, CreditCard, Info } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api } from "@/lib/api";
 import { openBillingPortal, startCheckout } from "@/lib/stripe";
-
-type WalletCardId = "card" | "apple_pay" | "google_pay" | "link";
-
-const WALLET_CARDS: {
-  id: WalletCardId;
-  label: string;
-  brand: string;
-  subtitle: string;
-  last4: string;
-  expiry: string;
-  surface: string;
-  accent: string;
-  badgeClass: string;
-}[] = [
-  {
-    id: "card",
-    label: "RoomY Visa",
-    brand: "VISA",
-    subtitle: "Debit & Credit Cards",
-    last4: "4242",
-    expiry: "12 / 28",
-    surface:
-      "bg-gradient-to-br from-[#161a14] via-[#0d100c] to-[#050505] border-[#7ee85a]/45 shadow-[0_12px_40px_rgba(126,232,90,0.12)]",
-    accent: "text-[#7ee85a]",
-    badgeClass: "bg-[#7ee85a]/15 text-[#7ee85a] border-[#7ee85a]/30",
-  },
-  {
-    id: "apple_pay",
-    label: "Apple Pay",
-    brand: " Pay",
-    subtitle: "Express Wallet · Safari",
-    last4: "iOS",
-    expiry: "Instant",
-    surface:
-      "bg-gradient-to-br from-[#2b2b2f] via-[#18181b] to-[#09090b] border-white/25 shadow-[0_12px_36px_rgba(0,0,0,0.45)]",
-    accent: "text-white",
-    badgeClass: "bg-white/10 text-white border-white/20",
-  },
-  {
-    id: "google_pay",
-    label: "Google Pay",
-    brand: "G Pay",
-    subtitle: "Express Wallet · Chrome & Android",
-    last4: "Pay",
-    expiry: "Instant",
-    surface:
-      "bg-gradient-to-br from-[#1d2432] via-[#12161f] to-[#0a0c10] border-sky-400/30 shadow-[0_12px_36px_rgba(56,189,248,0.08)]",
-    accent: "text-sky-300",
-    badgeClass: "bg-sky-400/10 text-sky-200 border-sky-400/25",
-  },
-  {
-    id: "link",
-    label: "Link",
-    brand: "link",
-    subtitle: "1-Click Stripe Checkout",
-    last4: "Fast",
-    expiry: "Saved",
-    surface:
-      "bg-gradient-to-br from-[#0e2219] via-[#091610] to-[#050a08] border-emerald-400/30 shadow-[0_12px_36px_rgba(16,185,129,0.08)]",
-    accent: "text-emerald-300",
-    badgeClass: "bg-emerald-400/10 text-emerald-200 border-emerald-400/25",
-  },
-];
 
 const PLANS = [
   {
@@ -115,7 +52,6 @@ export default function BillingPage() {
   const { user, loading } = useAuth();
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [activeCard, setActiveCard] = useState<WalletCardId>("card");
   const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
   const [livePrices, setLivePrices] = useState<
     Record<string, { name: string; description: string; price_formatted: string; interval: string | null }>
@@ -283,101 +219,6 @@ export default function BillingPage() {
             </button>
           </div>
         )}
-
-        {/* Custom Bank-Card Payment Wallet View */}
-        <section className="rounded-2xl border border-white/10 bg-[#0a0a0a] p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#7ee85a]">
-                Payment Wallet
-              </p>
-              <h2 className="mt-0.5 text-lg font-semibold text-white">Cards &amp; Express Pay</h2>
-              <p className="mt-0.5 text-xs text-white/50">
-                Select your preferred payment method style. All payments are secured by Stripe.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={busy === "portal"}
-              onClick={handlePortal}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3.5 text-xs font-medium text-white transition hover:border-[#7ee85a]/50 hover:bg-[#7ee85a]/10 disabled:opacity-50"
-            >
-              <CreditCard className="h-3.5 w-3.5 text-[#7ee85a]" />
-              {busy === "portal" ? "Opening..." : "Add / Edit Card in Stripe"}
-            </button>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {WALLET_CARDS.map((card) => {
-              const isActive = activeCard === card.id;
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={() => setActiveCard(card.id)}
-                  className={`group relative flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left transition duration-200 ${card.surface} ${
-                    isActive
-                      ? "ring-2 ring-[#7ee85a] ring-offset-2 ring-offset-[#0a0a0a]"
-                      : "opacity-85 hover:opacity-100 hover:-translate-y-0.5"
-                  }`}
-                >
-                  {/* Subtle top sheen */}
-                  <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-white/10 blur-2xl" />
-                  {card.id === "google_pay" && (
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#4285F4] via-[#EA4335] via-[#FBBC05] to-[#34A853]" />
-                  )}
-
-                  <div className="relative flex items-start justify-between gap-2">
-                    <span className={`text-lg font-bold tracking-tight ${card.accent}`}>
-                      {card.brand}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {isActive && (
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${card.badgeClass}`}
-                        >
-                          Preferred
-                        </span>
-                      )}
-                      <Wifi className="h-3.5 w-3.5 rotate-90 text-white/40" />
-                    </div>
-                  </div>
-
-                  {/* Metallic EMV chip for classic card */}
-                  <div className="relative flex items-center justify-between">
-                    {card.id === "card" ? (
-                      <div className="h-6 w-8 rounded-md border border-[#d4af37]/40 bg-gradient-to-br from-[#e6cf7e]/70 to-[#9a7b2c]/50 shadow-inner" />
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-white/55">
-                        <Sparkles className="h-3 w-3 opacity-70" />
-                        Tap / 1-Click
-                      </span>
-                    )}
-                    <span className="font-mono text-xs tracking-[0.2em] text-white/80">
-                      •••• {card.last4}
-                    </span>
-                  </div>
-
-                  <div className="relative flex items-end justify-between text-[10px]">
-                    <div>
-                      <p className="font-medium text-white/90">{card.label}</p>
-                      <p className="text-white/45">{card.subtitle}</p>
-                    </div>
-                    <span className="font-mono text-white/50">{card.expiry}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[11px] text-white/45">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#7ee85a]" />
-              256-bit encrypted checkout · Revolut Pay, Klarna &amp; regional wallets appear automatically where supported
-            </span>
-            <span className="font-mono text-white/35">GBP (£)</span>
-          </div>
-        </section>
 
         {notice && (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200">
