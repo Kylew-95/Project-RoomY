@@ -299,6 +299,10 @@ export default function PricingPage() {
         })}
       </div>
 
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        All prices shown exclude VAT. Applicable VAT / sales tax is calculated at checkout.
+      </p>
+
       {/* Feature comparison table */}
       <div className="mt-16 overflow-x-auto rounded-xl border border-white/10 bg-card/50">
         <table className="w-full min-w-[640px] text-left text-sm">
