@@ -91,13 +91,13 @@ const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
     {
       id: "team_plus" as "business",
       name: "RoomY Team Plus",
-      monthlyGbp: 99,
-      annualMonthlyGbp: 74,
-      desc: "Expanded quotas and team asset sharing for growing studios.",
+      monthlyGbp: 79,
+      annualMonthlyGbp: 59,
+      desc: "Per-seat expanded quotas and team asset sharing for growing studios.",
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
-        "150 AI 3D credits / month",
+        "150 AI 3D credits / seat / month",
         "Shared branded moodboards (planned)",
         "Dedicated onboarding session",
       ],
@@ -178,6 +178,23 @@ export default function BillingPage() {
     }
   }, []);
 
+  // Auto-launch Stripe Checkout immediately after returning from login with a selected plan
+  const autoCheckoutFired = React.useRef(false);
+  React.useEffect(() => {
+    if (!user || autoCheckoutFired.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get("plan");
+    if (p === "pro" || p === "studio" || p === "team" || p === "team_plus") {
+      autoCheckoutFired.current = true;
+      const seatsParam = Number(params.get("seats") || "1");
+      const qty = p === "team" || p === "team_plus" ? Math.max(2, Math.min(100, seatsParam)) : 1;
+      const cyc = params.get("cycle") === "annual" ? "annual" : "monthly";
+      void startCheckout(p, qty, cyc).then((res) => {
+        if (!res.redirected) setNotice(res.message);
+      });
+    }
+  }, [user]);
+
   React.useEffect(() => {
     api
       .billingCatalog()
@@ -222,7 +239,7 @@ export default function BillingPage() {
 
   const handleCheckout = async (plan: "pro" | "studio" | "team" | "team_plus" | "topup") => {
     setNotice(null);
-    const qty = plan === "team" ? teamSeats : 1;
+    const qty = plan === "team" || plan === "team_plus" ? teamSeats : 1;
     // Use Stripe Hosted Checkout directly for multi-seat / annual Team plans so exact quantity & price apply
     if (plan !== "team" && plan !== "team_plus" && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
       window.location.href = `/billing/checkout?plan=${plan}`;
@@ -469,19 +486,17 @@ export default function BillingPage() {
                 <div className="mt-5">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold">
-                      {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
+                      {!isCustom &&
+                      audience === "team" &&
+                      (plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus")
                         ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
-                        : !isCustom && audience === "team" && plan.name === "RoomY Team Plus"
-                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) + Math.max(0, teamSeats - 3) * (cycle === "annual" ? 29 : 39)}`
-                          : displayPrice}
+                        : displayPrice}
                     </span>
                     {displayPeriod && (
                       <span className="text-xs text-white/45">
-                        {plan.name === "RoomY Team Studio"
-                          ? "/ mo total"
-                          : plan.name === "RoomY Team Plus"
-                            ? `/ mo (3 seats incl.${Math.max(0, teamSeats - 3) > 0 ? ` + ${Math.max(0, teamSeats - 3)} extra` : ""})`
-                            : displayPeriod}
+                        {plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus"
+                          ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats})`
+                          : displayPeriod}
                       </span>
                     )}
                   </div>
@@ -505,11 +520,18 @@ export default function BillingPage() {
                       </p>
                     </div>
                   )}
-                  {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (
-                    <p className="mt-1 text-[11px] text-[#7ee85a]">
-                      £{annualTotal}/year · Save £{annualSavings}/yr vs monthly
-                    </p>
-                  )}
+                  {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (() => {
+                    const seatMult =
+                      audience === "team" &&
+                      (plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus")
+                        ? teamSeats
+                        : 1;
+                    return (
+                      <p className="mt-1 text-[11px] text-[#7ee85a]">
+                        £{annualTotal * seatMult}/year · Save £{annualSavings * seatMult}/yr vs monthly
+                      </p>
+                    );
+                  })()}
                 </div>
                 <ul className="mt-6 flex-1 space-y-2.5 text-xs text-white/80">
                   {plan.features.map((f) => (

@@ -96,14 +96,14 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
     {
       id: "team_plus" as "business",
       name: "RoomY Team Plus",
-      monthlyGbp: 99,
-      annualMonthlyGbp: 74,
-      description: "Expanded quotas and team asset sharing for growing studios.",
+      monthlyGbp: 79,
+      annualMonthlyGbp: 59,
+      description: "Per-seat expanded quotas and team asset sharing for growing studios.",
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
-        "150 AI 3D credits / month",
-        "200 direct .glb uploads / month",
+        "150 AI 3D credits / seat / month",
+        "200 direct .glb uploads / seat / month",
         "Shared branded moodboards (planned)",
         "Dedicated onboarding session",
       ],
@@ -331,24 +331,18 @@ export default function PricingPage() {
           const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
           const annualTotal = tier.annualMonthlyGbp * 12;
           const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12;
-          const isTeamSeatsCard = (tier.id as string) === "team";
-          const isTeamPlusCard = (tier.id as string) === "team_plus";
-          const extraSeats = Math.max(0, teamSeats - 3);
-          const plusExtraRate = cycle === "annual" ? 29 : 39;
+          const isTeamSeatsCard =
+            (tier.id as string) === "team" || (tier.id as string) === "team_plus";
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
           const displayPrice = isTeamSeatsCard
             ? `£${priceNum * teamSeats}`
-            : isTeamPlusCard
-              ? `£${priceNum + extraSeats * plusExtraRate}`
-              : live?.price_formatted || `£${priceNum}`;
+            : live?.price_formatted || `£${priceNum}`;
           const displayPeriod = isTeamSeatsCard
             ? `/mo total (£${priceNum}/seat × ${teamSeats})`
-            : isTeamPlusCard
-              ? `/mo total (3 seats incl.${extraSeats > 0 ? ` + ${extraSeats} × £${plusExtraRate}` : ""})`
-              : live?.interval
-                ? `/${live.interval}`
-                : "/month";
+            : live?.interval
+              ? `/${live.interval}`
+              : "/month";
           return (
             <Card
               key={`${audience}-${tier.id}-${tier.name}`}
