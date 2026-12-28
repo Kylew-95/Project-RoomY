@@ -42,6 +42,12 @@ const PATTERNS: { id: FlooringPattern; label: string }[] = [
   { id: "brick", label: "Brick" },
 ];
 
+// Standardized Inspector typography hierarchy
+const ITEM_TITLE = "truncate text-sm font-semibold text-foreground";
+const SUB_HEADER = "text-[10px] font-semibold uppercase tracking-wider text-muted-foreground";
+const CTRL_LABEL = "text-[10px] font-medium text-muted-foreground";
+const HINT_TEXT = "text-[10px] text-muted-foreground/80";
+
 function NumInput({
   label,
   value,
@@ -59,7 +65,7 @@ function NumInput({
 }) {
   return (
     <label className="space-y-1">
-      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</span>
+      <span className={`block ${CTRL_LABEL}`}>{label}</span>
       <input
         type="number"
         step={step}
@@ -218,7 +224,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               <PanelRightClose className="h-4 w-4" />
             </button>
           )}
-          <h2 className="font-semibold uppercase tracking-wider text-muted-foreground">Inspector</h2>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">Inspector</h2>
         </div>
         {selectedType && (
           <span className="rounded bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-medium capitalize text-[#7ee85a]">
@@ -830,375 +836,434 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
       {/* Selected Furniture */}
       {selectedFurniture && (
-        <div className="space-y-3.5 border-t pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-semibold">{selectedFurniture.name}</span>
-            <div className="flex items-center gap-1">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                title={selectedFurniture.locked ? "Unlock" : "Lock"}
-                onClick={() =>
-                  updateFurniture(selectedFurniture.id, { locked: !selectedFurniture.locked })
-                }
-              >
-                {selectedFurniture.locked ? (
-                  <Lock className="h-3.5 w-3.5 text-amber-400" />
-                ) : (
-                  <Unlock className="h-3.5 w-3.5" />
-                )}
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                title="Duplicate"
-                onClick={() =>
-                  addFurniture({
-                    ...selectedFurniture,
-                    id: `item-${Date.now()}`,
-                    x: selectedFurniture.x + 0.35,
-                    z: selectedFurniture.z + 0.35,
-                  })
-                }
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 text-destructive"
-                title="Delete"
-                onClick={() => removeFurniture(selectedFurniture.id)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+        <div className="space-y-3 border-t pt-3">
+          {/* 1. Identity Header */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className={ITEM_TITLE}>{selectedFurniture.name}</span>
+                {(() => {
+                  const lvls = getDistinctLevels(allFloors);
+                  const match = lvls.find((l) => Math.abs(l.y - (selectedFurniture.y ?? 0)) < 0.25);
+                  return (
+                    <span className="shrink-0 rounded bg-[#7ee85a]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#7ee85a]">
+                      {match ? `Level ${match.levelNum}` : `${(selectedFurniture.y ?? 0).toFixed(1)}m`}
+                    </span>
+                  );
+                })()}
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title={selectedFurniture.locked ? "Unlock" : "Lock"}
+                  onClick={() =>
+                    updateFurniture(selectedFurniture.id, { locked: !selectedFurniture.locked })
+                  }
+                >
+                  {selectedFurniture.locked ? (
+                    <Lock className="h-3.5 w-3.5 text-amber-400" />
+                  ) : (
+                    <Unlock className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title="Duplicate"
+                  onClick={() =>
+                    addFurniture({
+                      ...selectedFurniture,
+                      id: `item-${Date.now()}`,
+                      x: selectedFurniture.x + 0.35,
+                      z: selectedFurniture.z + 0.35,
+                    })
+                  }
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 text-destructive"
+                  title="Delete"
+                  onClick={() => removeFurniture(selectedFurniture.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
+
+            <label className="block space-y-1">
+              <span className={`block ${CTRL_LABEL}`}>Name</span>
+              <input
+                type="text"
+                value={selectedFurniture.name}
+                onChange={(e) => updateFurniture(selectedFurniture.id, { name: e.target.value })}
+                className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
+              />
+            </label>
           </div>
 
-          <label className="block space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Name</span>
-            <input
-              type="text"
-              value={selectedFurniture.name}
-              onChange={(e) => updateFurniture(selectedFurniture.id, { name: e.target.value })}
-              className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
-            />
-          </label>
+          {/* 2. Transform (Position, Size, Rotation, Quick Scale, Flip, Height Options) */}
+          <CollapsibleSection title="Transform" storageKey="inspector_transform" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Position</span>
+              <div className="grid grid-cols-3 gap-2">
+                <NumInput
+                  label="X (m)"
+                  value={selectedFurniture.x}
+                  onChange={(v) => updateFurniture(selectedFurniture.id, { x: v })}
+                />
+                <NumInput
+                  label="Y (m)"
+                  value={selectedFurniture.y}
+                  onChange={(v) => updateFurniture(selectedFurniture.id, { y: Math.max(0, v) })}
+                />
+                <NumInput
+                  label="Z (m)"
+                  value={selectedFurniture.z}
+                  onChange={(v) => updateFurniture(selectedFurniture.id, { z: v })}
+                />
+              </div>
+            </div>
 
-          <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Shape</span>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { id: "box", label: "Box" },
-                  { id: "cylinder", label: "Cylinder" },
-                  { id: "l_shape", label: "L-Shape" },
-                  { id: "arch_block", label: "Arch" },
-                  { id: "stairs", label: "Stairs" },
-                  { id: "column", label: "Column" },
-                  { id: "hollow_box", label: "Hollow / Lift" },
-                ] as const
-              ).map((sh) => {
-                const active = (selectedFurniture.shape || "box") === sh.id;
-                return (
-                  <button
-                    key={sh.id}
-                    type="button"
-                    onClick={() => updateFurniture(selectedFurniture.id, { shape: sh.id })}
-                    className={`flex h-7 items-center justify-center rounded border text-[10px] font-medium transition ${
-                      active
-                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                        : "border-white/10 text-muted-foreground hover:bg-secondary"
-                    }`}
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Size</span>
+              <div className="grid grid-cols-3 gap-2">
+                <NumInput
+                  label="Width (m)"
+                  value={selectedFurniture.width_m}
+                  min={0.05}
+                  onChange={(v) => updateFurniture(selectedFurniture.id, { width_m: Math.max(0.05, v) })}
+                />
+                <NumInput
+                  label="Depth (m)"
+                  value={selectedFurniture.depth_m}
+                  min={0.05}
+                  onChange={(v) => updateFurniture(selectedFurniture.id, { depth_m: Math.max(0.05, v) })}
+                />
+                <NumInput
+                  label="Height (m)"
+                  value={selectedFurniture.height_m}
+                  min={0.05}
+                  onChange={(v) => updateFurniture(selectedFurniture.id, { height_m: Math.max(0.05, v) })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <div className="flex items-center justify-between">
+                <span className={SUB_HEADER}>Rotation</span>
+                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <input
+                    type="number"
+                    min={0}
+                    max={360}
+                    step={0.1}
+                    value={Number(selectedFurniture.rotation_y_deg.toFixed(1))}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      updateFurniture(selectedFurniture.id, { rotation_y_deg: Math.max(0, Math.min(360, v)) });
+                    }}
+                    className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                  />
+                  <span>°</span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={0.1}
+                value={selectedFurniture.rotation_y_deg}
+                onChange={(e) => {
+                  updateFurniture(selectedFurniture.id, { rotation_y_deg: Number(e.target.value) });
+                }}
+                className="w-full accent-[#7ee85a]"
+              />
+              <div className="grid grid-cols-4 gap-1">
+                {[-90, -15, 15, 90].map((delta) => (
+                  <Button
+                    key={delta}
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-1 text-[10px]"
+                    onClick={() =>
+                      updateFurniture(selectedFurniture.id, {
+                        rotation_y_deg: snapRotationDeg(
+                          selectedFurniture.rotation_y_deg + delta,
+                          15,
+                          !snapSettings.rotation
+                        ),
+                      })
+                    }
                   >
-                    {sh.label}
-                  </button>
-                );
-              })}
+                    {delta > 0 ? `+${delta}°` : `${delta}°`}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <NumInput
-              label="X (m)"
-              value={selectedFurniture.x}
-              onChange={(v) => updateFurniture(selectedFurniture.id, { x: v })}
-            />
-            <NumInput
-              label="Y (m)"
-              value={selectedFurniture.y}
-              onChange={(v) => updateFurniture(selectedFurniture.id, { y: Math.max(0, v) })}
-            />
-            <NumInput
-              label="Z (m)"
-              value={selectedFurniture.z}
-              onChange={(v) => updateFurniture(selectedFurniture.id, { z: v })}
-            />
-          </div>
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Quick Scale &amp; Flip</span>
+              <div className="grid grid-cols-4 gap-1">
+                {[0.75, 1.15, 1.25, 1.5].map((factor) => (
+                  <Button
+                    key={factor}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-1 text-[10px]"
+                    onClick={() =>
+                      updateFurniture(selectedFurniture.id, {
+                        width_m: Number(Math.max(0.05, selectedFurniture.width_m * factor).toFixed(2)),
+                        depth_m: Number(Math.max(0.05, selectedFurniture.depth_m * factor).toFixed(2)),
+                        height_m: Number(Math.max(0.05, selectedFurniture.height_m * factor).toFixed(2)),
+                      })
+                    }
+                  >
+                    {factor}×
+                  </Button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <Button
+                  size="sm"
+                  variant={selectedFurniture.flip_h ? "secondary" : "outline"}
+                  className="h-7 gap-1 text-[10px]"
+                  onClick={() => flipFurniture(selectedFurniture.id, "h")}
+                >
+                  <FlipHorizontal2 className="h-3 w-3" /> Flip H
+                </Button>
+                <Button
+                  size="sm"
+                  variant={selectedFurniture.flip_v ? "secondary" : "outline"}
+                  className="h-7 gap-1 text-[10px]"
+                  onClick={() => flipFurniture(selectedFurniture.id, "v")}
+                >
+                  <FlipVertical2 className="h-3 w-3" /> Flip V
+                </Button>
+              </div>
+            </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            <NumInput
-              label="Width"
-              value={selectedFurniture.width_m}
-              min={0.05}
-              onChange={(v) => updateFurniture(selectedFurniture.id, { width_m: Math.max(0.05, v) })}
-            />
-            <NumInput
-              label="Depth"
-              value={selectedFurniture.depth_m}
-              min={0.05}
-              onChange={(v) => updateFurniture(selectedFurniture.id, { depth_m: Math.max(0.05, v) })}
-            />
-            <NumInput
-              label="Height"
-              value={selectedFurniture.height_m}
-              min={0.05}
-              onChange={(v) => updateFurniture(selectedFurniture.id, { height_m: Math.max(0.05, v) })}
-            />
-          </div>
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Height Options</span>
+              <div className="grid grid-cols-2 gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-1 text-[10px] text-[#7ee85a] border-[#7ee85a]/40 hover:bg-[#7ee85a]/10"
+                  onClick={() => {
+                    const above = allFloors
+                      .filter((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)
+                      .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
+                    if (!above) return;
+                    updateFurniture(selectedFurniture.id, {
+                      height_m: Number(((above.y ?? 0) - selectedFurniture.y).toFixed(3)),
+                    });
+                  }}
+                  disabled={!allFloors.some((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)}
+                >
+                  Match Floor Height
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-1 text-[10px]"
+                  onClick={() => {
+                    const sameLevelWall = scene.walls.find(
+                      (w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8
+                    );
+                    if (!sameLevelWall) return;
+                    updateFurniture(selectedFurniture.id, {
+                      height_m: Number(sameLevelWall.height_m.toFixed(3)),
+                    });
+                  }}
+                  disabled={
+                    !scene.walls.some((w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8)
+                  }
+                >
+                  Match Wall Height
+                </Button>
+              </div>
+            </div>
+          </CollapsibleSection>
 
-          {selectedFurniture.shape === "stairs" && (() => {
-            const curSteps = Math.max(2, Math.min(60, Math.round(selectedFurniture.stair_steps ?? 10)));
-            const setSteps = (n: number) => {
-              const nextSteps = Math.max(2, Math.min(60, Math.round(n)));
-              if (nextSteps === curSteps) return;
-              const stepH = selectedFurniture.height_m / curSteps;
-              const stepD = selectedFurniture.depth_m / curSteps;
-              const nextH = Number(Math.max(0.1, stepH * nextSteps).toFixed(3));
-              const nextD = Number(Math.max(0.2, stepD * nextSteps).toFixed(3));
-              // Keep the bottom step anchored in world space when growing/shrinking the staircase
-              const rotRad = (selectedFurniture.rotation_y_deg * Math.PI) / 180;
-              const deltaHalfD = (nextD - selectedFurniture.depth_m) / 2;
-              const nextX = Number((selectedFurniture.x + Math.sin(rotRad) * deltaHalfD).toFixed(3));
-              const nextZ = Number((selectedFurniture.z + Math.cos(rotRad) * deltaHalfD).toFixed(3));
-              updateFurniture(selectedFurniture.id, {
-                stair_steps: nextSteps,
-                height_m: nextH,
-                depth_m: nextD,
-                x: nextX,
-                z: nextZ,
-              });
-            };
-            return (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                  <span>Steps</span>
-                  <div className="flex items-center gap-1">
+          {/* 3. Shape & Geometry (Type-specific controls grouped together) */}
+          <CollapsibleSection title="Shape & Geometry" storageKey="inspector_furn_shape" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Shape</span>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "box", label: "Box" },
+                    { id: "cylinder", label: "Cylinder" },
+                    { id: "l_shape", label: "L-Shape" },
+                    { id: "arch_block", label: "Arch" },
+                    { id: "stairs", label: "Stairs" },
+                    { id: "column", label: "Column" },
+                    { id: "hollow_box", label: "Hollow / Lift" },
+                  ] as const
+                ).map((sh) => {
+                  const active = (selectedFurniture.shape || "box") === sh.id;
+                  return (
                     <button
+                      key={sh.id}
                       type="button"
-                      onClick={() => setSteps(curSteps - 1)}
-                      aria-label="Remove step"
-                      className="flex h-5 w-5 items-center justify-center rounded border border-white/15 bg-background text-xs text-foreground hover:border-[#7ee85a] hover:text-[#7ee85a]"
+                      onClick={() => updateFurniture(selectedFurniture.id, { shape: sh.id })}
+                      className={`flex h-7 items-center justify-center rounded border text-[10px] font-medium transition ${
+                        active
+                          ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                          : "border-white/10 text-muted-foreground hover:bg-secondary"
+                      }`}
                     >
-                      −
+                      {sh.label}
                     </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {selectedFurniture.shape === "stairs" && (() => {
+              const curSteps = Math.max(2, Math.min(60, Math.round(selectedFurniture.stair_steps ?? 10)));
+              const setSteps = (n: number) => {
+                const nextSteps = Math.max(2, Math.min(60, Math.round(n)));
+                if (nextSteps === curSteps) return;
+                const stepH = selectedFurniture.height_m / curSteps;
+                const stepD = selectedFurniture.depth_m / curSteps;
+                const nextH = Number(Math.max(0.1, stepH * nextSteps).toFixed(3));
+                const nextD = Number(Math.max(0.2, stepD * nextSteps).toFixed(3));
+                const rotRad = (selectedFurniture.rotation_y_deg * Math.PI) / 180;
+                const deltaHalfD = (nextD - selectedFurniture.depth_m) / 2;
+                const nextX = Number((selectedFurniture.x + Math.sin(rotRad) * deltaHalfD).toFixed(3));
+                const nextZ = Number((selectedFurniture.z + Math.cos(rotRad) * deltaHalfD).toFixed(3));
+                updateFurniture(selectedFurniture.id, {
+                  stair_steps: nextSteps,
+                  height_m: nextH,
+                  depth_m: nextD,
+                  x: nextX,
+                  z: nextZ,
+                });
+              };
+              return (
+                <div className="space-y-3 border-t border-white/10 pt-2">
+                  {/* Steps & Curve */}
+                  <div className="space-y-1.5">
+                    <span className={`block ${SUB_HEADER}`}>Stairs</span>
+                    <div className="flex items-center justify-between">
+                      <span className={CTRL_LABEL}>Steps</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setSteps(curSteps - 1)}
+                          aria-label="Remove step"
+                          className="flex h-5 w-5 items-center justify-center rounded border border-white/15 bg-background text-xs text-foreground hover:border-[#7ee85a] hover:text-[#7ee85a]"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="number"
+                          min={2}
+                          max={60}
+                          step={1}
+                          value={curSteps}
+                          onChange={(e) => {
+                            const parsed = parseInt(e.target.value, 10);
+                            if (Number.isFinite(parsed)) setSteps(parsed);
+                          }}
+                          className="h-5 w-10 rounded border border-white/15 bg-background px-1 text-center text-[11px] text-foreground outline-none focus:border-[#7ee85a]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSteps(curSteps + 1)}
+                          aria-label="Add step"
+                          className="flex h-5 w-5 items-center justify-center rounded border border-white/15 bg-background text-xs text-foreground hover:border-[#7ee85a] hover:text-[#7ee85a]"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
                     <input
-                      type="number"
+                      type="range"
                       min={2}
                       max={60}
                       step={1}
                       value={curSteps}
-                      onChange={(e) => {
-                        const parsed = parseInt(e.target.value, 10);
-                        if (Number.isFinite(parsed)) setSteps(parsed);
-                      }}
-                      className="h-5 w-10 rounded border border-white/15 bg-background px-1 text-center text-[11px] text-foreground outline-none focus:border-[#7ee85a]"
+                      onChange={(e) => setSteps(Number(e.target.value))}
+                      className="w-full accent-[#7ee85a]"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setSteps(curSteps + 1)}
-                      aria-label="Add step"
-                      className="flex h-5 w-5 items-center justify-center rounded border border-white/15 bg-background text-xs text-foreground hover:border-[#7ee85a] hover:text-[#7ee85a]"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <input
-                  type="range"
-                  min={2}
-                  max={60}
-                  step={1}
-                  value={curSteps}
-                  onChange={(e) => setSteps(Number(e.target.value))}
-                  className="w-full accent-[#7ee85a]"
-                />
-                <div className="space-y-1 pt-1">
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                    <span>Curve / Spiral</span>
-                    <span>{Math.round(selectedFurniture.stair_curve_deg ?? 0)}°</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-360}
-                    max={360}
-                    step={1}
-                    value={selectedFurniture.stair_curve_deg ?? 0}
-                    onChange={(e) =>
-                      updateFurniture(selectedFurniture.id, { stair_curve_deg: Number(e.target.value) })
-                    }
-                    className="w-full accent-[#7ee85a]"
-                  />
-                  <div className="grid grid-cols-4 gap-1">
-                    {[
-                      { label: "Flat", deg: 0 },
-                      { label: "90°", deg: 90 },
-                      { label: "180°", deg: 180 },
-                      { label: "360°", deg: 360 },
-                    ].map((opt) => (
-                      <Button
-                        key={opt.deg}
-                        type="button"
-                        size="sm"
-                        variant={(selectedFurniture.stair_curve_deg ?? 0) === opt.deg ? "secondary" : "outline"}
-                        className="h-6 px-1 text-[10px]"
-                        onClick={() => updateFurniture(selectedFurniture.id, { stair_curve_deg: opt.deg })}
-                      >
-                        {opt.label}
-                      </Button>
-                    ))}
-                  </div>
-                  {Math.abs(selectedFurniture.stair_curve_deg ?? 0) >= 1 && (
-                    <label className="block space-y-1 pt-1">
-                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-                        <span>Spiral Radius</span>
-                        <span>{(selectedFurniture.stair_radius_m ?? 0.25).toFixed(2)} m</span>
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center justify-between">
+                        <span className={CTRL_LABEL}>Curve / Spiral</span>
+                        <span className={CTRL_LABEL}>{Math.round(selectedFurniture.stair_curve_deg ?? 0)}°</span>
                       </div>
                       <input
                         type="range"
-                        min={0.05}
-                        max={4.0}
-                        step={0.01}
-                        value={selectedFurniture.stair_radius_m ?? 0.25}
+                        min={-360}
+                        max={360}
+                        step={1}
+                        value={selectedFurniture.stair_curve_deg ?? 0}
                         onChange={(e) =>
-                          updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
+                          updateFurniture(selectedFurniture.id, { stair_curve_deg: Number(e.target.value) })
                         }
                         className="w-full accent-[#7ee85a]"
                       />
-                    </label>
-                  )}
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] text-muted-foreground">Stair Material</span>
-                    <div className="grid grid-cols-3 gap-1">
-                      {(
-                        [
-                          { id: "default", label: "Color" },
-                          { id: "wood", label: "Wood" },
-                          { id: "glass", label: "Glass" },
-                          { id: "brick", label: "Brick" },
-                          { id: "mortar", label: "Mortar" },
-                          { id: "carpet", label: "Carpet" },
-                        ] as const
-                      ).map((opt) => (
-                        <Button
-                          key={opt.id}
-                          type="button"
-                          size="sm"
-                          variant={(selectedFurniture.stair_material || "default") === opt.id ? "default" : "outline"}
-                          className="h-6 px-1 text-[9px]"
-                          onClick={() => updateFurniture(selectedFurniture.id, { stair_material: opt.id })}
-                        >
-                          {opt.label}
-                        </Button>
-                      ))}
-                    </div>
-                    {selectedFurniture.stair_texture_url && (
-                      <div className="space-y-1.5 pt-0.5">
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateFurniture(selectedFurniture.id, {
-                                stair_texture_url: null,
-                                stair_texture_transform: undefined,
-                              })
-                            }
-                            className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
-                          >
-                            Clear Material
-                          </button>
-                        </div>
-                        <TextureTransformControls
-                          label="Stair Top Texture Transform"
-                          value={selectedFurniture.stair_texture_transform}
-                          onChange={(next) =>
-                            updateFurniture(selectedFurniture.id, { stair_texture_transform: next })
-                          }
-                          onReset={() =>
-                            updateFurniture(selectedFurniture.id, { stair_texture_transform: undefined })
-                          }
-                        />
-                      </div>
-                    )}
-                    <div className="space-y-1.5 rounded border border-white/10 bg-black/20 p-1.5 pt-1.5">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="text-muted-foreground">Bottom (Underside)</span>
-                        <input
-                          type="color"
-                          value={selectedFurniture.stair_bottom_color || selectedFurniture.color || "#b8956a"}
-                          onChange={(e) =>
-                            updateFurniture(selectedFurniture.id, { stair_bottom_color: e.target.value })
-                          }
-                          className="h-5 w-8 cursor-pointer rounded border"
-                        />
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-6 flex-1 text-[9px]"
-                          onClick={() =>
-                            openMaterialPicker({ kind: "stairs", id: selectedFurniture.id, side: "bottom" })
-                          }
-                        >
-                          {selectedFurniture.stair_bottom_texture_url
-                            ? "Change Bottom (Materials)"
-                            : "Select Bottom from Materials"}
-                        </Button>
-                        {selectedFurniture.stair_bottom_texture_url && (
+                      <div className="grid grid-cols-4 gap-1">
+                        {[
+                          { label: "Flat", deg: 0 },
+                          { label: "90°", deg: 90 },
+                          { label: "180°", deg: 180 },
+                          { label: "360°", deg: 360 },
+                        ].map((opt) => (
                           <Button
+                            key={opt.deg}
                             type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6 shrink-0 text-destructive"
-                            onClick={() =>
-                              updateFurniture(selectedFurniture.id, {
-                                stair_bottom_texture_url: null,
-                                stair_bottom_texture_transform: undefined,
-                              })
-                            }
+                            size="sm"
+                            variant={(selectedFurniture.stair_curve_deg ?? 0) === opt.deg ? "secondary" : "outline"}
+                            className="h-6 px-1 text-[10px]"
+                            onClick={() => updateFurniture(selectedFurniture.id, { stair_curve_deg: opt.deg })}
                           >
-                            <Trash2 className="h-3 w-3" />
+                            {opt.label}
                           </Button>
-                        )}
+                        ))}
                       </div>
-                      {selectedFurniture.stair_bottom_texture_url && (
-                        <TextureTransformControls
-                          label="Stair Bottom Texture Transform"
-                          value={selectedFurniture.stair_bottom_texture_transform}
-                          onChange={(next) =>
-                            updateFurniture(selectedFurniture.id, { stair_bottom_texture_transform: next })
-                          }
-                          onReset={() =>
-                            updateFurniture(selectedFurniture.id, {
-                              stair_bottom_texture_transform: undefined,
-                            })
-                          }
-                        />
-                      )}
                     </div>
+                    {Math.abs(selectedFurniture.stair_curve_deg ?? 0) >= 1 && (
+                      <label className="block space-y-1 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className={CTRL_LABEL}>Spiral Radius</span>
+                          <span className={CTRL_LABEL}>{(selectedFurniture.stair_radius_m ?? 0.25).toFixed(2)} m</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.05}
+                          max={4.0}
+                          step={0.01}
+                          value={selectedFurniture.stair_radius_m ?? 0.25}
+                          onChange={(e) =>
+                            updateFurniture(selectedFurniture.id, { stair_radius_m: Number(e.target.value) })
+                          }
+                          className="w-full accent-[#7ee85a]"
+                        />
+                      </label>
+                    )}
                   </div>
-                  <div className="space-y-1.5 pt-1">
-                    <span className="text-[10px] text-muted-foreground">Terminal Step Tuning</span>
+
+                  {/* Terminal Step Tuning */}
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
+                    <span className={`block ${SUB_HEADER}`}>Terminal Steps</span>
                     <div className="grid grid-cols-2 gap-1">
                       <Button
                         type="button"
                         size="sm"
                         variant={selectedFurniture.edit_top_step ? "default" : "outline"}
-                        className="h-6 px-1 text-[9px]"
+                        className="h-6 px-1 text-[10px]"
                         onClick={() =>
                           updateFurniture(selectedFurniture.id, {
                             edit_top_step: !selectedFurniture.edit_top_step,
@@ -1211,7 +1276,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         type="button"
                         size="sm"
                         variant={selectedFurniture.edit_bottom_step ? "default" : "outline"}
-                        className="h-6 px-1 text-[9px]"
+                        className="h-6 px-1 text-[10px]"
                         onClick={() =>
                           updateFurniture(selectedFurniture.id, {
                             edit_bottom_step: !selectedFurniture.edit_bottom_step,
@@ -1224,7 +1289,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     {selectedFurniture.edit_top_step && (
                       <div className="space-y-1 rounded border border-[#7ee85a]/30 bg-background/40 p-2">
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Top Extend (Out)</span>
                             <span>{(selectedFurniture.top_step_extend_m ?? 0).toFixed(2)} m</span>
                           </div>
@@ -1244,7 +1309,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           />
                         </label>
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Top Extend (In)</span>
                             <span>{(selectedFurniture.top_step_extend_inner_m ?? 0).toFixed(2)} m</span>
                           </div>
@@ -1264,7 +1329,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           />
                         </label>
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Top Step Width</span>
                             <span>{Math.round((selectedFurniture.top_step_width_scale ?? 1) * 100)}%</span>
                           </div>
@@ -1284,7 +1349,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           />
                         </label>
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Top Step Rotate</span>
                             <span>{Math.round(selectedFurniture.top_step_rotate_deg ?? 0)}°</span>
                           </div>
@@ -1303,7 +1368,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             className="w-full accent-[#7ee85a]"
                           />
                         </label>
-                        <div className="flex items-center justify-between pt-0.5 text-[9px] text-muted-foreground">
+                        <div className={`flex items-center justify-between pt-0.5 ${HINT_TEXT}`}>
                           <span>Drag the 4 green corner spheres in 3D</span>
                           {selectedFurniture.top_step_corners && (
                             <button
@@ -1320,7 +1385,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     {selectedFurniture.edit_bottom_step && (
                       <div className="space-y-1 rounded border border-[#7ee85a]/30 bg-background/40 p-2">
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Bottom Extend (Out)</span>
                             <span>{(selectedFurniture.bottom_step_extend_m ?? 0).toFixed(2)} m</span>
                           </div>
@@ -1337,7 +1402,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           />
                         </label>
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Bottom Extend (In)</span>
                             <span>{(selectedFurniture.bottom_step_extend_inner_m ?? 0).toFixed(2)} m</span>
                           </div>
@@ -1356,7 +1421,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           />
                         </label>
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Bottom Step Width</span>
                             <span>{Math.round((selectedFurniture.bottom_step_width_scale ?? 1) * 100)}%</span>
                           </div>
@@ -1373,7 +1438,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                           />
                         </label>
                         <label className="block space-y-0.5">
-                          <div className="flex justify-between text-[9px] text-muted-foreground">
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
                             <span>Bottom Step Rotate</span>
                             <span>{Math.round(selectedFurniture.bottom_step_rotate_deg ?? 0)}°</span>
                           </div>
@@ -1389,7 +1454,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             className="w-full accent-[#7ee85a]"
                           />
                         </label>
-                        <div className="flex items-center justify-between pt-0.5 text-[9px] text-muted-foreground">
+                        <div className={`flex items-center justify-between pt-0.5 ${HINT_TEXT}`}>
                           <span>Drag the 4 blue corner spheres in 3D</span>
                           {selectedFurniture.bottom_step_corners && (
                             <button
@@ -1404,121 +1469,16 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       </div>
                     )}
                   </div>
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[10px] text-muted-foreground">Handrails</span>
-                    <div className="grid grid-cols-4 gap-1">
-                      {(
-                        [
-                          { id: "none", label: "None" },
-                          { id: "outer", label: "Outer" },
-                          { id: "inner", label: "Inner" },
-                          { id: "both", label: "Both" },
-                        ] as const
-                      ).map((opt) => (
-                        <Button
-                          key={opt.id}
-                          type="button"
-                          size="sm"
-                          variant={(selectedFurniture.stair_rails || "none") === opt.id ? "default" : "outline"}
-                          className="h-6 px-1 text-[9px]"
-                          onClick={() => updateFurniture(selectedFurniture.id, { stair_rails: opt.id })}
-                        >
-                          {opt.label}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                  {(selectedFurniture.stair_rails || "none") !== "none" && (
-                    <div className="space-y-1.5">
-                      {(selectedFurniture.stair_rails === "outer" || selectedFurniture.stair_rails === "both") && (
-                        <div className="space-y-1">
-                          <span className="text-[10px] text-muted-foreground">Outer Rail Material</span>
-                          <div className="grid grid-cols-3 gap-1">
-                            {(
-                              [
-                                { id: "metal", label: "Metal" },
-                                { id: "solid_metal", label: "Solid Metal" },
-                                { id: "wood", label: "Wood" },
-                                { id: "glass", label: "Glass" },
-                                { id: "brick", label: "Brick" },
-                              ] as const
-                            ).map((opt) => (
-                              <Button
-                                key={opt.id}
-                                type="button"
-                                size="sm"
-                                variant={(selectedFurniture.stair_rail_style || "metal") === opt.id ? "default" : "outline"}
-                                className="h-6 px-1 text-[9px]"
-                                onClick={() => updateFurniture(selectedFurniture.id, { stair_rail_style: opt.id })}
-                              >
-                                {opt.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {(selectedFurniture.stair_rails === "inner" || selectedFurniture.stair_rails === "both") && (
-                        <div className="space-y-1">
-                          <span className="text-[10px] text-muted-foreground">Inner Rail Material</span>
-                          <div className="grid grid-cols-3 gap-1">
-                            {(
-                              [
-                                { id: "metal", label: "Metal" },
-                                { id: "solid_metal", label: "Solid Metal" },
-                                { id: "wood", label: "Wood" },
-                                { id: "glass", label: "Glass" },
-                                { id: "brick", label: "Brick" },
-                              ] as const
-                            ).map((opt) => (
-                              <Button
-                                key={opt.id}
-                                type="button"
-                                size="sm"
-                                variant={
-                                  (selectedFurniture.stair_inner_rail_style ||
-                                    selectedFurniture.stair_rail_style ||
-                                    "metal") === opt.id
-                                    ? "default"
-                                    : "outline"
-                                }
-                                className="h-6 px-1 text-[9px]"
-                                onClick={() =>
-                                  updateFurniture(selectedFurniture.id, { stair_inner_rail_style: opt.id })
-                                }
-                              >
-                                {opt.label}
-                              </Button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      <label className="block space-y-0.5">
-                        <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                          <span>Rail Height</span>
-                          <span>{(selectedFurniture.stair_rail_height_m ?? 0.95).toFixed(2)} m</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0.6}
-                          max={1.4}
-                          step={0.01}
-                          value={selectedFurniture.stair_rail_height_m ?? 0.95}
-                          onChange={(e) =>
-                            updateFurniture(selectedFurniture.id, { stair_rail_height_m: Number(e.target.value) })
-                          }
-                          className="w-full accent-[#7ee85a]"
-                        />
-                      </label>
-                    </div>
-                  )}
-                  <div className="space-y-1.5 pt-1.5 border-t border-white/10">
+
+                  {/* Top Landing */}
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-muted-foreground">Top Landing</span>
+                      <span className={SUB_HEADER}>Top Landing</span>
                       <Button
                         type="button"
                         size="sm"
                         variant={selectedFurniture.stair_landing ? "default" : "outline"}
-                        className="h-6 px-2 text-[9px]"
+                        className="h-6 px-2 text-[10px]"
                         onClick={() =>
                           updateFurniture(selectedFurniture.id, {
                             stair_landing: !selectedFurniture.stair_landing,
@@ -1533,11 +1493,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       </Button>
                     </div>
                     {selectedFurniture.stair_landing && (
-                      <div className="space-y-1 rounded border border-white/10 bg-black/20 p-1.5">
+                      <div className="space-y-1 rounded border border-white/10 bg-black/20 p-2">
                         {Math.abs(selectedFurniture.stair_curve_deg ?? 0) >= 1 ? (
                           <>
                             <label className="block space-y-0.5">
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                              <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
                                 <span>Landing Arc</span>
                                 <span>{Math.round(selectedFurniture.stair_landing_arc_deg ?? 90)}°</span>
                               </div>
@@ -1556,7 +1516,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                               />
                             </label>
                             <label className="block space-y-0.5">
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                              <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
                                 <span>Extend Outward</span>
                                 <span>{(selectedFurniture.stair_landing_depth_m ?? 0.25).toFixed(2)} m</span>
                               </div>
@@ -1578,7 +1538,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         ) : (
                           <>
                             <label className="block space-y-0.5">
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                              <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
                                 <span>Landing Depth</span>
                                 <span>{(selectedFurniture.stair_landing_depth_m ?? 1.0).toFixed(2)} m</span>
                               </div>
@@ -1597,7 +1557,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                               />
                             </label>
                             <label className="block space-y-0.5">
-                              <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                              <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
                                 <span>Landing Width</span>
                                 <span>
                                   {(selectedFurniture.stair_landing_width_m ?? selectedFurniture.width_m).toFixed(2)} m
@@ -1622,594 +1582,1014 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       </div>
                     )}
                   </div>
-                </div>
-              </div>
-            );
-          })()}
 
-          {/* Hollow Block / Lift Shaft controls */}
-          {selectedFurniture.shape === "hollow_box" && (
-            <div className="space-y-2 rounded-md border border-white/10 bg-background/50 p-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Hollow Block / Lift Doors
-              </span>
-              <label className="block space-y-0.5">
-                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span>Wall Thickness</span>
-                  <span>{(selectedFurniture.hollow_wall_m ?? 0.12).toFixed(2)} m</span>
+                  {/* Handrails (grouped with stair geometry) */}
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
+                    <span className={`block ${SUB_HEADER}`}>Handrails</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          { id: "none", label: "None" },
+                          { id: "outer", label: "Outer" },
+                          { id: "inner", label: "Inner" },
+                          { id: "both", label: "Both" },
+                        ] as const
+                      ).map((opt) => (
+                        <Button
+                          key={opt.id}
+                          type="button"
+                          size="sm"
+                          variant={(selectedFurniture.stair_rails || "none") === opt.id ? "default" : "outline"}
+                          className="h-6 px-1 text-[10px]"
+                          onClick={() => updateFurniture(selectedFurniture.id, { stair_rails: opt.id })}
+                        >
+                          {opt.label}
+                        </Button>
+                      ))}
+                    </div>
+                    {(selectedFurniture.stair_rails || "none") !== "none" && (
+                      <div className="space-y-1.5 pt-1">
+                        <label className="block space-y-0.5">
+                          <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                            <span>Rail Height</span>
+                            <span>{(selectedFurniture.stair_rail_height_m ?? 0.95).toFixed(2)} m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0.6}
+                            max={1.4}
+                            step={0.01}
+                            value={selectedFurniture.stair_rail_height_m ?? 0.95}
+                            onChange={(e) =>
+                              updateFurniture(selectedFurniture.id, { stair_rail_height_m: Number(e.target.value) })
+                            }
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                        {(selectedFurniture.stair_rails === "outer" || selectedFurniture.stair_rails === "both") && (
+                          <div className="space-y-1">
+                            <span className={`block ${CTRL_LABEL}`}>Outer Rail Style</span>
+                            <div className="grid grid-cols-3 gap-1">
+                              {(
+                                [
+                                  { id: "metal", label: "Metal" },
+                                  { id: "solid_metal", label: "Solid Metal" },
+                                  { id: "wood", label: "Wood" },
+                                  { id: "glass", label: "Glass" },
+                                  { id: "brick", label: "Brick" },
+                                ] as const
+                              ).map((opt) => (
+                                <Button
+                                  key={opt.id}
+                                  type="button"
+                                  size="sm"
+                                  variant={(selectedFurniture.stair_rail_style || "metal") === opt.id ? "default" : "outline"}
+                                  className="h-6 px-1 text-[9px]"
+                                  onClick={() => updateFurniture(selectedFurniture.id, { stair_rail_style: opt.id })}
+                                >
+                                  {opt.label}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {(selectedFurniture.stair_rails === "inner" || selectedFurniture.stair_rails === "both") && (
+                          <div className="space-y-1">
+                            <span className={`block ${CTRL_LABEL}`}>Inner Rail Style</span>
+                            <div className="grid grid-cols-3 gap-1">
+                              {(
+                                [
+                                  { id: "metal", label: "Metal" },
+                                  { id: "solid_metal", label: "Solid Metal" },
+                                  { id: "wood", label: "Wood" },
+                                  { id: "glass", label: "Glass" },
+                                  { id: "brick", label: "Brick" },
+                                ] as const
+                              ).map((opt) => (
+                                <Button
+                                  key={opt.id}
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    (selectedFurniture.stair_inner_rail_style ||
+                                      selectedFurniture.stair_rail_style ||
+                                      "metal") === opt.id
+                                      ? "default"
+                                      : "outline"
+                                  }
+                                  className="h-6 px-1 text-[9px]"
+                                  onClick={() =>
+                                    updateFurniture(selectedFurniture.id, { stair_inner_rail_style: opt.id })
+                                  }
+                                >
+                                  {opt.label}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <input
-                  type="range"
-                  min={0.04}
-                  max={0.4}
-                  step={0.01}
-                  value={selectedFurniture.hollow_wall_m ?? 0.12}
-                  onChange={(e) =>
-                    updateFurniture(selectedFurniture.id, { hollow_wall_m: Number(e.target.value) })
-                  }
-                  className="w-full accent-[#7ee85a]"
-                />
-              </label>
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] text-muted-foreground">Sliding Lift Doors</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={selectedFurniture.lift_has_doors ? "default" : "outline"}
-                  className="h-6 px-2 text-[9px]"
-                  onClick={() =>
-                    updateFurniture(selectedFurniture.id, {
-                      lift_has_doors: !selectedFurniture.lift_has_doors,
-                      lift_door_open: selectedFurniture.lift_door_open ?? 0,
-                    })
-                  }
-                >
-                  {selectedFurniture.lift_has_doors ? "Doors: On" : "Add Doors"}
-                </Button>
-              </div>
-              {selectedFurniture.lift_has_doors && (
+              );
+            })()}
+
+            {/* Hollow Block / Lift Shaft controls */}
+            {selectedFurniture.shape === "hollow_box" && (
+              <div className="space-y-2 border-t border-white/10 pt-2">
+                <span className={`block ${SUB_HEADER}`}>Hollow Block / Lift Doors</span>
                 <label className="block space-y-0.5">
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                    <span>Door Open</span>
-                    <span>{Math.round((selectedFurniture.lift_door_open ?? 0) * 100)}%</span>
+                  <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                    <span>Wall Thickness</span>
+                    <span>{(selectedFurniture.hollow_wall_m ?? 0.12).toFixed(2)} m</span>
                   </div>
                   <input
                     type="range"
-                    min={0}
-                    max={1}
+                    min={0.04}
+                    max={0.4}
                     step={0.01}
-                    value={selectedFurniture.lift_door_open ?? 0}
+                    value={selectedFurniture.hollow_wall_m ?? 0.12}
                     onChange={(e) =>
-                      updateFurniture(selectedFurniture.id, { lift_door_open: Number(e.target.value) })
+                      updateFurniture(selectedFurniture.id, { hollow_wall_m: Number(e.target.value) })
                     }
                     className="w-full accent-[#7ee85a]"
                   />
                 </label>
-              )}
-            </div>
-          )}
-
-          {/* Match Height Options — collapsed by default, available for ALL assets (columns, stairs, etc.) */}
-          <CollapsibleSection title="Height Options" defaultOpen={false}>
-            <div className="grid grid-cols-2 gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 px-1 text-[10px] text-[#7ee85a] border-[#7ee85a]/40 hover:bg-[#7ee85a]/10"
-                onClick={() => {
-                  const above = allFloors
-                    .filter((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)
-                    .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))[0];
-                  if (!above) return;
-                  updateFurniture(selectedFurniture.id, {
-                    height_m: Number(((above.y ?? 0) - selectedFurniture.y).toFixed(3)),
-                  });
-                }}
-                disabled={!allFloors.some((fl) => (fl.y ?? 0) > selectedFurniture.y + 0.15)}
-              >
-                Match Floor Height
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 px-1 text-[10px]"
-                onClick={() => {
-                  const sameLevelWall = scene.walls.find(
-                    (w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8
-                  );
-                  if (!sameLevelWall) return;
-                  updateFurniture(selectedFurniture.id, {
-                    height_m: Number(sameLevelWall.height_m.toFixed(3)),
-                  });
-                }}
-                disabled={
-                  !scene.walls.some((w) => Math.abs((w.y ?? 0) - selectedFurniture.y) < 0.8)
-                }
-              >
-                Match Wall Height
-              </Button>
-            </div>
+                <div className="flex items-center justify-between">
+                  <span className={CTRL_LABEL}>Sliding Lift Doors</span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={selectedFurniture.lift_has_doors ? "default" : "outline"}
+                    className="h-6 px-2 text-[10px]"
+                    onClick={() =>
+                      updateFurniture(selectedFurniture.id, {
+                        lift_has_doors: !selectedFurniture.lift_has_doors,
+                        lift_door_open: selectedFurniture.lift_door_open ?? 0,
+                      })
+                    }
+                  >
+                    {selectedFurniture.lift_has_doors ? "Doors: On" : "Add Doors"}
+                  </Button>
+                </div>
+                {selectedFurniture.lift_has_doors && (
+                  <div className="space-y-1.5">
+                    <label className="block space-y-0.5">
+                      <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                        <span>Door Open</span>
+                        <span>{Math.round((selectedFurniture.lift_door_open ?? 0) * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={selectedFurniture.lift_door_open ?? 0}
+                        onChange={(e) =>
+                          updateFurniture(selectedFurniture.id, { lift_door_open: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between text-[11px]">
+                      <span className={CTRL_LABEL}>Lift Door Color</span>
+                      <input
+                        type="color"
+                        value={selectedFurniture.lift_door_color || "#94a3b8"}
+                        onChange={(e) =>
+                          updateFurniture(selectedFurniture.id, { lift_door_color: e.target.value })
+                        }
+                        className="h-5 w-8 cursor-pointer rounded border"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
           </CollapsibleSection>
 
-          <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Quick Scale</span>
-            <div className="grid grid-cols-4 gap-1">
-              {[0.75, 1.15, 1.25, 1.5].map((factor) => (
-                <Button
-                  key={factor}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-1 text-[10px]"
-                  onClick={() =>
-                    updateFurniture(selectedFurniture.id, {
-                      width_m: Number(Math.max(0.05, selectedFurniture.width_m * factor).toFixed(2)),
-                      depth_m: Number(Math.max(0.05, selectedFurniture.depth_m * factor).toFixed(2)),
-                      height_m: Number(Math.max(0.05, selectedFurniture.height_m * factor).toFixed(2)),
-                    })
-                  }
-                >
-                  {factor}×
-                </Button>
-              ))}
-            </div>
-          </div>
+          {/* 4. Surfaces & Tint (Always at the bottom) */}
+          <CollapsibleSection title="Surfaces & Tint" storageKey="inspector_surfaces" defaultOpen>
+            {selectedFurniture.shape === "stairs" && (
+              <div className="space-y-2">
+                <div className="space-y-1.5">
+                  <span className={`block ${SUB_HEADER}`}>Top (Steps)</span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: "default", label: "Color" },
+                        { id: "wood", label: "Wood" },
+                        { id: "glass", label: "Glass" },
+                        { id: "brick", label: "Brick" },
+                        { id: "mortar", label: "Mortar" },
+                        { id: "carpet", label: "Carpet" },
+                      ] as const
+                    ).map((opt) => (
+                      <Button
+                        key={opt.id}
+                        type="button"
+                        size="sm"
+                        variant={(selectedFurniture.stair_material || "default") === opt.id ? "default" : "outline"}
+                        className="h-6 px-1 text-[9px]"
+                        onClick={() => updateFurniture(selectedFurniture.id, { stair_material: opt.id })}
+                      >
+                        {opt.label}
+                      </Button>
+                    ))}
+                  </div>
+                  {selectedFurniture.stair_texture_url && (
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateFurniture(selectedFurniture.id, {
+                              stair_texture_url: null,
+                              stair_texture_transform: undefined,
+                            })
+                          }
+                          className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                        >
+                          Clear Material
+                        </button>
+                      </div>
+                      <TextureTransformControls
+                        label="Stair Top Texture Transform"
+                        value={selectedFurniture.stair_texture_transform}
+                        onChange={(next) =>
+                          updateFurniture(selectedFurniture.id, { stair_texture_transform: next })
+                        }
+                        onReset={() =>
+                          updateFurniture(selectedFurniture.id, { stair_texture_transform: undefined })
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-              <span>Rotation</span>
-              <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
-                  max={360}
-                  step={0.1}
-                  value={Number(selectedFurniture.rotation_y_deg.toFixed(1))}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (!Number.isFinite(v)) return;
-                    updateFurniture(selectedFurniture.id, { rotation_y_deg: Math.max(0, Math.min(360, v)) });
-                  }}
-                  className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
-                />
-                <span>°</span>
+                <div className="space-y-1.5 border-t border-white/10 pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className={SUB_HEADER}>Bottom (Underside)</span>
+                    <input
+                      type="color"
+                      value={selectedFurniture.stair_bottom_color || selectedFurniture.color || "#b8956a"}
+                      onChange={(e) =>
+                        updateFurniture(selectedFurniture.id, { stair_bottom_color: e.target.value })
+                      }
+                      className="h-5 w-8 cursor-pointer rounded border"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 flex-1 text-[10px]"
+                      onClick={() =>
+                        openMaterialPicker({ kind: "stairs", id: selectedFurniture.id, side: "bottom" })
+                      }
+                    >
+                      {selectedFurniture.stair_bottom_texture_url
+                        ? "Change Bottom (Materials)"
+                        : "Select Bottom from Materials"}
+                    </Button>
+                    {selectedFurniture.stair_bottom_texture_url && (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 shrink-0 text-destructive"
+                        onClick={() =>
+                          updateFurniture(selectedFurniture.id, {
+                            stair_bottom_texture_url: null,
+                            stair_bottom_texture_transform: undefined,
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+                  {selectedFurniture.stair_bottom_texture_url && (
+                    <TextureTransformControls
+                      label="Stair Bottom Texture Transform"
+                      value={selectedFurniture.stair_bottom_texture_transform}
+                      onChange={(next) =>
+                        updateFurniture(selectedFurniture.id, { stair_bottom_texture_transform: next })
+                      }
+                      onReset={() =>
+                        updateFurniture(selectedFurniture.id, {
+                          stair_bottom_texture_transform: undefined,
+                        })
+                      }
+                    />
+                  )}
+                </div>
               </div>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={360}
-              step={0.1}
-              value={selectedFurniture.rotation_y_deg}
-              onChange={(e) => {
-                updateFurniture(selectedFurniture.id, { rotation_y_deg: Number(e.target.value) });
-              }}
-              className="w-full accent-[#7ee85a]"
-            />
-            <div className="grid grid-cols-4 gap-1">
-              {[-90, -15, 15, 90].map((delta) => (
-                <Button
-                  key={delta}
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-1 text-[10px]"
-                  onClick={() =>
-                    updateFurniture(selectedFurniture.id, {
-                      rotation_y_deg: snapRotationDeg(
-                        selectedFurniture.rotation_y_deg + delta,
-                        15,
-                        !snapSettings.rotation
-                      ),
-                    })
-                  }
-                >
-                  {delta > 0 ? `+${delta}°` : `${delta}°`}
-                </Button>
-              ))}
-            </div>
-          </div>
+            )}
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              size="sm"
-              variant={selectedFurniture.flip_h ? "secondary" : "outline"}
-              className="h-8 gap-1 text-[11px]"
-              onClick={() => flipFurniture(selectedFurniture.id, "h")}
+            <label
+              className={`flex items-center justify-between text-[11px] ${
+                selectedFurniture.shape === "stairs" ? "border-t border-white/10 pt-2" : ""
+              }`}
             >
-              <FlipHorizontal2 className="h-3 w-3" /> Flip H
-            </Button>
-            <Button
-              size="sm"
-              variant={selectedFurniture.flip_v ? "secondary" : "outline"}
-              className="h-8 gap-1 text-[11px]"
-              onClick={() => flipFurniture(selectedFurniture.id, "v")}
-            >
-              <FlipVertical2 className="h-3 w-3" /> Flip V
-            </Button>
-          </div>
-
-          <label className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">Tint Color</span>
-            <input
-              type="color"
-              value={selectedFurniture.color}
-              onChange={(e) => updateFurniture(selectedFurniture.id, { color: e.target.value })}
-              className="h-6 w-10 cursor-pointer rounded border"
-            />
-          </label>
+              <span className={CTRL_LABEL}>Tint Color</span>
+              <input
+                type="color"
+                value={selectedFurniture.color}
+                onChange={(e) => updateFurniture(selectedFurniture.id, { color: e.target.value })}
+                className="h-6 w-10 cursor-pointer rounded border"
+              />
+            </label>
+          </CollapsibleSection>
         </div>
       )}
 
       {/* Selected Wall */}
       {selectedWall && wallMetrics && (
-        <div className="space-y-3.5 border-t pt-3">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold">Wall Segment</span>
-            <div className="flex items-center gap-1">
+        <div className="space-y-3 border-t pt-3">
+          {/* 1. Identity Header */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className={ITEM_TITLE}>{selectedWall.name || "Wall Segment"}</span>
+                {(() => {
+                  const lvls = getDistinctLevels(allFloors);
+                  const match = lvls.find((l) => Math.abs(l.y - (selectedWall.y ?? 0)) < 0.25);
+                  return (
+                    <span className="shrink-0 rounded bg-[#7ee85a]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#7ee85a]">
+                      {match ? `Level ${match.levelNum}` : `${(selectedWall.y ?? 0).toFixed(1)}m`}
+                    </span>
+                  );
+                })()}
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title={selectedWall.locked ? "Unlock wall" : "Lock wall"}
+                  onClick={() => updateWall(selectedWall.id, { locked: !selectedWall.locked })}
+                >
+                  {selectedWall.locked ? (
+                    <Lock className="h-3.5 w-3.5 text-amber-400" />
+                  ) : (
+                    <Unlock className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title="Duplicate wall"
+                  onClick={() =>
+                    addWall({
+                      ...selectedWall,
+                      id: `wall-${Date.now()}`,
+                      z1: selectedWall.z1 + 0.6,
+                      z2: selectedWall.z2 + 0.6,
+                      openings: [],
+                    })
+                  }
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 text-destructive"
+                  title="Delete wall"
+                  onClick={() => removeWall(selectedWall.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            <label className="block space-y-1">
+              <span className={`block ${CTRL_LABEL}`}>Name</span>
+              <input
+                type="text"
+                value={selectedWall.name || ""}
+                placeholder="Wall Segment"
+                onChange={(e) => updateWall(selectedWall.id, { name: e.target.value })}
+                className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
+              />
+            </label>
+          </div>
+
+          {/* 2. Transform (Position, Size, Rotation, Snap/Join) */}
+          <CollapsibleSection title="Transform" storageKey="inspector_transform" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Position</span>
+              <div className="grid grid-cols-3 gap-2">
+                <NumInput
+                  label="Center X (m)"
+                  value={wallMetrics.midX}
+                  onChange={(v) =>
+                    updateWallTransform(v, wallMetrics.midZ, wallMetrics.length, wallMetrics.angleDeg)
+                  }
+                />
+                <NumInput
+                  label="Base Y (m)"
+                  value={selectedWall.y ?? 0}
+                  step={0.1}
+                  onChange={(v) => updateWall(selectedWall.id, { y: v })}
+                />
+                <NumInput
+                  label="Center Z (m)"
+                  value={wallMetrics.midZ}
+                  onChange={(v) =>
+                    updateWallTransform(wallMetrics.midX, v, wallMetrics.length, wallMetrics.angleDeg)
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Size</span>
+              <div className="grid grid-cols-3 gap-2">
+                <NumInput
+                  label="Length (m)"
+                  value={wallMetrics.length}
+                  min={0.2}
+                  onChange={(v) =>
+                    updateWallTransform(wallMetrics.midX, wallMetrics.midZ, Math.max(0.2, v), wallMetrics.angleDeg)
+                  }
+                />
+                <NumInput
+                  label="Height (m)"
+                  value={selectedWall.height_m}
+                  min={0.5}
+                  onChange={(v) => updateWall(selectedWall.id, { height_m: Math.max(0.5, v) })}
+                />
+                <NumInput
+                  label="Thick (m)"
+                  value={selectedWall.thickness_m}
+                  step={0.01}
+                  min={0.05}
+                  onChange={(v) => updateWall(selectedWall.id, { thickness_m: Math.max(0.05, v) })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <div className="flex items-center justify-between">
+                <span className={SUB_HEADER}>Rotation</span>
+                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <input
+                    type="number"
+                    min={0}
+                    max={360}
+                    step={0.1}
+                    value={Number(wallMetrics.angleDeg.toFixed(1))}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Math.max(0, Math.min(360, v)));
+                    }}
+                    className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                  />
+                  <span>°</span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={0.1}
+                value={wallMetrics.angleDeg}
+                onChange={(e) => {
+                  updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Number(e.target.value));
+                }}
+                className="w-full accent-[#7ee85a]"
+              />
+              <div className="grid grid-cols-4 gap-1">
+                {[-90, -15, 15, 90].map((delta) => (
+                  <Button
+                    key={delta}
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-1 text-[10px]"
+                    onClick={() =>
+                      updateWallTransform(
+                        wallMetrics.midX,
+                        wallMetrics.midZ,
+                        wallMetrics.length,
+                        snapRotationDeg(wallMetrics.angleDeg + delta, 15, !snapSettings.rotation)
+                      )
+                    }
+                  >
+                    {delta > 0 ? `+${delta}°` : `${delta}°`}
+                  </Button>
+                ))}
+              </div>
               <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                title={selectedWall.locked ? "Unlock wall" : "Lock wall"}
-                onClick={() => updateWall(selectedWall.id, { locked: !selectedWall.locked })}
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                onClick={() => {
+                  const others = scene.walls.filter(
+                    (w) => w.id !== selectedWall.id && Math.abs((w.y ?? 0) - (selectedWall.y ?? 0)) < 0.2
+                  );
+                  if (others.length === 0) return;
+                  const SNAP_R = 0.55;
+                  let nx1 = selectedWall.x1;
+                  let nz1 = selectedWall.z1;
+                  let nx2 = selectedWall.x2;
+                  let nz2 = selectedWall.z2;
+                  let bestD1 = SNAP_R;
+                  let bestD2 = SNAP_R;
+                  let matchedH: number | null = null;
+                  let matchedT: number | null = null;
+                  for (const ow of others) {
+                    for (const [ox, oz] of [
+                      [ow.x1, ow.z1],
+                      [ow.x2, ow.z2],
+                    ]) {
+                      const d1 = Math.hypot(selectedWall.x1 - ox, selectedWall.z1 - oz);
+                      if (d1 < bestD1) {
+                        bestD1 = d1;
+                        nx1 = ox;
+                        nz1 = oz;
+                        matchedH = ow.height_m;
+                        matchedT = ow.thickness_m;
+                      }
+                      const d2 = Math.hypot(selectedWall.x2 - ox, selectedWall.z2 - oz);
+                      if (d2 < bestD2) {
+                        bestD2 = d2;
+                        nx2 = ox;
+                        nz2 = oz;
+                        matchedH = ow.height_m;
+                        matchedT = ow.thickness_m;
+                      }
+                    }
+                  }
+                  const patch: Partial<typeof selectedWall> = { x1: nx1, z1: nz1, x2: nx2, z2: nz2 };
+                  if (matchedH !== null) patch.height_m = matchedH;
+                  if (matchedT !== null) patch.thickness_m = matchedT;
+                  updateWall(selectedWall.id, patch);
+                }}
               >
-                {selectedWall.locked ? (
-                  <Lock className="h-3.5 w-3.5 text-amber-400" />
-                ) : (
-                  <Unlock className="h-3.5 w-3.5" />
-                )}
+                Join Ends &amp; Height to Nearby Walls
               </Button>
+            </div>
+          </CollapsibleSection>
+
+          {/* 3. Shape & Openings */}
+          <CollapsibleSection title="Shape & Openings" storageKey="inspector_wall_shape" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Wall Shape</span>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "straight", label: "Flat" },
+                    { id: "curve", label: "Curve" },
+                    { id: "s_curve", label: "S-Curve" },
+                    { id: "wave", label: "Wave" },
+                    { id: "zigzag", label: "Zigzag" },
+                    { id: "polygon", label: "Polygon" },
+                  ] as const
+                ).map((sh) => {
+                  const active = (selectedWall.shape || "straight") === sh.id;
+                  return (
+                    <button
+                      key={sh.id}
+                      type="button"
+                      onClick={() =>
+                        updateWall(selectedWall.id, {
+                          shape: sh.id,
+                          curve_m:
+                            sh.id === "straight"
+                              ? 0
+                              : selectedWall.curve_m && Math.abs(selectedWall.curve_m) >= 0.05
+                                ? selectedWall.curve_m
+                                : 1.0,
+                          ...(sh.id === "polygon" ? { polygon_sides: selectedWall.polygon_sides ?? 6 } : {}),
+                          ...(sh.id === "wave" || sh.id === "s_curve" || sh.id === "zigzag"
+                            ? {
+                                wave_frequency:
+                                  selectedWall.wave_frequency ?? (sh.id === "wave" ? 2 : sh.id === "zigzag" ? 4 : 1),
+                              }
+                            : {}),
+                        })
+                      }
+                      className={`flex h-7 items-center justify-center rounded border px-1 text-[10px] font-medium transition ${
+                        active
+                          ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                          : "border-white/10 text-muted-foreground hover:bg-secondary"
+                      }`}
+                    >
+                      {sh.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {(selectedWall.shape || "straight") !== "straight" && (
+                <div className="space-y-2 pt-1">
+                  <label className="block space-y-1">
+                    <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                      <span>Curvature / Depth</span>
+                      <div className="flex items-center gap-1.5">
+                        <span>{(selectedWall.curve_m ?? 1.0).toFixed(2)} m</span>
+                        <button
+                          type="button"
+                          onClick={() => updateWall(selectedWall.id, { shape: "straight", curve_m: 0 })}
+                          className="text-[9px] text-[#7ee85a] hover:underline"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={-3}
+                      max={3}
+                      step={0.01}
+                      value={selectedWall.curve_m ?? 1.0}
+                      onChange={(e) => updateWall(selectedWall.id, { curve_m: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                  </label>
+
+                  {selectedWall.shape === "polygon" && (() => {
+                    const sides = Math.max(3, Math.min(12, Math.round(selectedWall.polygon_sides ?? 6)));
+                    const names: Record<number, string> = {
+                      3: "Triangle",
+                      4: "Quad",
+                      5: "Pentagon",
+                      6: "Hexagon",
+                      7: "Heptagon",
+                      8: "Octagon",
+                      9: "Nonagon",
+                      10: "Decagon",
+                      11: "Hendecagon",
+                      12: "Dodecagon",
+                    };
+                    return (
+                      <label className="block space-y-1">
+                        <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                          <span>Polygon Sides</span>
+                          <span>{`${names[sides] || "Polygon"} (${sides})`}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={3}
+                          max={12}
+                          step={1}
+                          value={sides}
+                          onChange={(e) => updateWall(selectedWall.id, { polygon_sides: Number(e.target.value) })}
+                          className="w-full accent-[#7ee85a]"
+                        />
+                      </label>
+                    );
+                  })()}
+
+                  {(selectedWall.shape === "wave" ||
+                    selectedWall.shape === "s_curve" ||
+                    selectedWall.shape === "zigzag") && (
+                    <label className="block space-y-1">
+                      <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                        <span>{selectedWall.shape === "zigzag" ? "Number of Peaks" : "Number of Waves"}</span>
+                        <span>
+                          {Math.max(
+                            1,
+                            Math.min(
+                              12,
+                              Math.round(
+                                selectedWall.wave_frequency ??
+                                  (selectedWall.shape === "wave" ? 2 : selectedWall.shape === "zigzag" ? 4 : 1)
+                              )
+                            )
+                          )}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={12}
+                        step={1}
+                        value={
+                          selectedWall.wave_frequency ??
+                          (selectedWall.shape === "wave" ? 2 : selectedWall.shape === "zigzag" ? 4 : 1)
+                        }
+                        onChange={(e) => updateWall(selectedWall.id, { wave_frequency: Number(e.target.value) })}
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Openings &amp; Extensions</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[10px]"
+                  onClick={() =>
+                    addOpeningToWall(selectedWall.id, {
+                      id: `op-${Date.now()}`,
+                      type: "door",
+                      offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.45),
+                      width_m: 0.9,
+                      height_m: 2.1,
+                      sill_height_m: 0,
+                    })
+                  }
+                >
+                  + Door
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-[10px]"
+                  onClick={() =>
+                    addOpeningToWall(selectedWall.id, {
+                      id: `op-${Date.now()}`,
+                      type: "window",
+                      offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.6),
+                      width_m: 1.2,
+                      height_m: 1.2,
+                      sill_height_m: 0.9,
+                    })
+                  }
+                >
+                  + Window
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                  onClick={() =>
+                    addOpeningToWall(selectedWall.id, {
+                      id: `op-${Date.now()}`,
+                      type: "door",
+                      has_door: false,
+                      offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.6),
+                      width_m: 1.2,
+                      height_m: 2.1,
+                      sill_height_m: 0,
+                      shape: "rect",
+                    })
+                  }
+                >
+                  + Cutout
+                </Button>
+              </div>
               <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                title="Duplicate wall"
+                size="sm"
+                variant="secondary"
+                className="h-7 w-full text-[10px]"
                 onClick={() =>
                   addWall({
-                    ...selectedWall,
                     id: `wall-${Date.now()}`,
-                    z1: selectedWall.z1 + 0.6,
-                    z2: selectedWall.z2 + 0.6,
+                    x1: selectedWall.x2,
+                    z1: selectedWall.z2,
+                    x2: selectedWall.x2,
+                    z2: selectedWall.z2 + 3.0,
+                    height_m: selectedWall.height_m,
+                    thickness_m: selectedWall.thickness_m,
+                    color: selectedWall.color,
                     openings: [],
                   })
                 }
               >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 text-destructive"
-                title="Delete wall"
-                onClick={() => removeWall(selectedWall.id)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
+                + Add Connected Wall
               </Button>
             </div>
-          </div>
 
-          <label className="block space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Name</span>
-            <input
-              type="text"
-              value={selectedWall.name || ""}
-              placeholder="Wall Segment"
-              onChange={(e) => updateWall(selectedWall.id, { name: e.target.value })}
-              className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
-            />
-          </label>
-
-          <div className="space-y-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Wall Shape</span>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { id: "straight", label: "Flat" },
-                  { id: "curve", label: "Curve" },
-                  { id: "s_curve", label: "S-Curve" },
-                  { id: "wave", label: "Wave" },
-                  { id: "zigzag", label: "Zigzag" },
-                  { id: "polygon", label: "Polygon" },
-                ] as const
-              ).map((sh) => {
-                const active = (selectedWall.shape || "straight") === sh.id;
-                return (
-                  <button
-                    key={sh.id}
-                    type="button"
-                    onClick={() =>
-                      updateWall(selectedWall.id, {
-                        shape: sh.id,
-                        curve_m:
-                          sh.id === "straight"
-                            ? 0
-                            : selectedWall.curve_m && Math.abs(selectedWall.curve_m) >= 0.05
-                              ? selectedWall.curve_m
-                              : 1.0,
-                        ...(sh.id === "polygon" ? { polygon_sides: selectedWall.polygon_sides ?? 6 } : {}),
-                        ...(sh.id === "wave" || sh.id === "s_curve" || sh.id === "zigzag"
-                          ? {
-                              wave_frequency:
-                                selectedWall.wave_frequency ?? (sh.id === "wave" ? 2 : sh.id === "zigzag" ? 4 : 1),
-                            }
-                          : {}),
-                      })
-                    }
-                    className={`flex h-7 items-center justify-center rounded border px-1 text-[10px] font-medium transition ${
-                      active
-                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                        : "border-white/10 text-muted-foreground hover:bg-secondary"
-                    }`}
-                  >
-                    {sh.label}
-                  </button>
-                );
-              })}
-            </div>
-            {(selectedWall.shape || "straight") !== "straight" && (
-              <div className="space-y-2">
-                <label className="block space-y-1">
-                  <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-                    <span>Curvature / Depth</span>
-                    <div className="flex items-center gap-1.5">
-                      <span>{(selectedWall.curve_m ?? 1.0).toFixed(2)} m</span>
-                      <button
-                        type="button"
-                        onClick={() => updateWall(selectedWall.id, { shape: "straight", curve_m: 0 })}
-                        className="text-[9px] text-[#7ee85a] hover:underline"
-                      >
-                        Reset
-                      </button>
-                    </div>
-                  </div>
-                  <input
-                    type="range"
-                    min={-3}
-                    max={3}
-                    step={0.01}
-                    value={selectedWall.curve_m ?? 1.0}
-                    onChange={(e) => updateWall(selectedWall.id, { curve_m: Number(e.target.value) })}
-                    className="w-full accent-[#7ee85a]"
-                  />
-                </label>
-
-                {selectedWall.shape === "polygon" && (() => {
-                  const sides = Math.max(3, Math.min(12, Math.round(selectedWall.polygon_sides ?? 6)));
-                  const names: Record<number, string> = {
-                    3: "Triangle",
-                    4: "Quad",
-                    5: "Pentagon",
-                    6: "Hexagon",
-                    7: "Heptagon",
-                    8: "Octagon",
-                    9: "Nonagon",
-                    10: "Decagon",
-                    11: "Hendecagon",
-                    12: "Dodecagon",
-                  };
+            {selectedWall.openings.length > 0 && (
+              <div className="space-y-2 border-t border-white/10 pt-2">
+                <span className={`block ${SUB_HEADER}`}>Openings ({selectedWall.openings.length})</span>
+                {selectedWall.openings.map((op, opIdx) => {
+                  const isCutout = op.type === "door" && op.has_door === false;
+                  const sameTypeBefore = selectedWall.openings
+                    .slice(0, opIdx + 1)
+                    .filter((o) =>
+                      isCutout
+                        ? o.type === "door" && o.has_door === false
+                        : o.type === op.type && (op.type !== "door" || o.has_door !== false)
+                    ).length;
+                  const opLabel = `${isCutout ? "Cutout" : op.type === "door" ? "Door" : "Window"} ${sameTypeBefore}`;
+                  const patchOpening = (patch: Partial<typeof op>) =>
+                    updateWall(selectedWall.id, {
+                      openings: selectedWall.openings.map((o) =>
+                        o.id === op.id ? { ...o, ...patch } : o
+                      ),
+                    });
                   return (
-                    <label className="block space-y-1">
-                      <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-                        <span>Polygon Sides</span>
-                        <span>{`${names[sides] || "Polygon"} (${sides})`}</span>
+                    <div
+                      key={op.id}
+                      className="space-y-2 rounded-md border border-white/10 bg-background/60 p-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-medium text-foreground/90">
+                          {opLabel}
+                        </span>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title={`Delete ${op.type}`}
+                          className="h-6 w-6 text-destructive"
+                          onClick={() =>
+                            updateWall(selectedWall.id, {
+                              openings: selectedWall.openings.filter((o) => o.id !== op.id),
+                            })
+                          }
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
                       </div>
-                      <input
-                        type="range"
-                        min={3}
-                        max={12}
-                        step={1}
-                        value={sides}
-                        onChange={(e) => updateWall(selectedWall.id, { polygon_sides: Number(e.target.value) })}
-                        className="w-full accent-[#7ee85a]"
-                      />
-                    </label>
-                  );
-                })()}
-
-                {(selectedWall.shape === "wave" ||
-                  selectedWall.shape === "s_curve" ||
-                  selectedWall.shape === "zigzag") && (
-                  <label className="block space-y-1">
-                    <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-                      <span>{selectedWall.shape === "zigzag" ? "Number of Peaks" : "Number of Waves"}</span>
-                      <span>
-                        {Math.max(
-                          1,
-                          Math.min(
-                            12,
-                            Math.round(
-                              selectedWall.wave_frequency ??
-                                (selectedWall.shape === "wave" ? 2 : selectedWall.shape === "zigzag" ? 4 : 1)
-                            )
-                          )
-                        )}
-                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <NumInput
+                          label="Pos (m)"
+                          value={op.offset_m}
+                          step={0.01}
+                          onChange={(v) => patchOpening({ offset_m: v })}
+                        />
+                        <NumInput
+                          label="Width"
+                          value={op.width_m}
+                          step={0.01}
+                          min={0.3}
+                          max={wallMetrics.length}
+                          onChange={(v) => {
+                            const w = Math.max(0.2, Math.min(wallMetrics.length, v));
+                            patchOpening({ width_m: w });
+                          }}
+                        />
+                        <NumInput
+                          label="Height"
+                          value={op.height_m}
+                          step={0.01}
+                          min={0.3}
+                          max={selectedWall.height_m}
+                          onChange={(v) =>
+                            patchOpening({
+                              height_m: Math.max(0.3, Math.min(selectedWall.height_m, v)),
+                            })
+                          }
+                        />
+                      </div>
+                      {(op.type === "window" || isCutout) && (
+                        <NumInput
+                          label="Sill Height (m)"
+                          value={op.sill_height_m}
+                          step={0.01}
+                          onChange={(v) => patchOpening({ sill_height_m: v })}
+                        />
+                      )}
+                      {op.type === "window" && (
+                        <div className="space-y-1 pt-0.5">
+                          <span className={`block ${CTRL_LABEL}`}>Window Grille</span>
+                          <div className="grid grid-cols-4 gap-1">
+                            {(
+                              [
+                                { id: "none", label: "None" },
+                                { id: "cross", label: "Cross" },
+                                { id: "grid", label: "Grid" },
+                                { id: "diagonal", label: "Crisscross" },
+                              ] as const
+                            ).map((g) => {
+                              const active = (op.grille || "none") === g.id;
+                              return (
+                                <button
+                                  key={g.id}
+                                  type="button"
+                                  onClick={() => patchOpening({ grille: g.id })}
+                                  className={`flex h-6 items-center justify-center rounded border text-[9px] font-medium transition ${
+                                    active
+                                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                      : "border-white/10 text-muted-foreground hover:bg-secondary"
+                                  }`}
+                                >
+                                  {g.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      <div className="space-y-1 pt-0.5">
+                        <span className={`block ${CTRL_LABEL}`}>Shape</span>
+                        <div className="grid grid-cols-4 gap-1">
+                          {(
+                            [
+                              { id: "rect", label: "Rect" },
+                              { id: "arch", label: "Arch" },
+                              { id: "circle", label: "Circle" },
+                              { id: "diamond", label: "Diamond" },
+                            ] as const
+                          ).map((s) => {
+                            const currentShape = op.shape || (op.arched ? "arch" : "rect");
+                            const active = currentShape === s.id;
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={() =>
+                                  patchOpening({ shape: s.id, arched: s.id === "arch" })
+                                }
+                                className={`flex h-6 items-center justify-center rounded border text-[9px] font-medium transition ${
+                                  active
+                                    ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                    : "border-white/10 text-muted-foreground hover:bg-secondary"
+                                }`}
+                              >
+                                {s.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {op.type === "door" && (
+                        <div className="flex items-center gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchOpening({ has_door: op.has_door === false ? true : false })
+                            }
+                            className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
+                              op.has_door !== false
+                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                : "border-white/10 text-muted-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            {op.has_door !== false ? "Door Panel ✓" : "No Door"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => patchOpening({ flip_swing: !op.flip_swing })}
+                            className="flex h-7 px-2 items-center justify-center rounded border border-white/10 text-[10px] text-muted-foreground transition hover:bg-secondary"
+                            title="Flip hinge side"
+                          >
+                            Flip
+                          </button>
+                        </div>
+                      )}
+                      {op.type === "door" && op.has_door !== false && (
+                        <div className="space-y-1.5 pt-0.5">
+                          <div className="grid grid-cols-2 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => patchOpening({ swing_out: false })}
+                              className={`flex h-6 items-center justify-center rounded border text-[10px] transition ${
+                                !op.swing_out
+                                  ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                  : "border-white/10 text-muted-foreground hover:bg-secondary"
+                              }`}
+                            >
+                              Inward
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => patchOpening({ swing_out: true })}
+                              className={`flex h-6 items-center justify-center rounded border text-[10px] transition ${
+                                op.swing_out
+                                  ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                  : "border-white/10 text-muted-foreground hover:bg-secondary"
+                              }`}
+                            >
+                              Outward
+                            </button>
+                          </div>
+                          <div className={`flex justify-between ${CTRL_LABEL}`}>
+                            <span>Door Open</span>
+                            <span>{Math.round(op.door_open_deg ?? 0)}°</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={120}
+                            value={op.door_open_deg ?? 0}
+                            onChange={(e) => patchOpening({ door_open_deg: Number(e.target.value) })}
+                            className="w-full accent-[#7ee85a]"
+                          />
+                          <label className="flex items-center justify-between text-[10px]">
+                            <span className={CTRL_LABEL}>Door Color</span>
+                            <input
+                              type="color"
+                              value={op.door_color || "#8c6244"}
+                              onChange={(e) => patchOpening({ door_color: e.target.value })}
+                              className="h-5 w-8 cursor-pointer rounded border"
+                            />
+                          </label>
+                        </div>
+                      )}
                     </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={12}
-                      step={1}
-                      value={
-                        selectedWall.wave_frequency ??
-                        (selectedWall.shape === "wave" ? 2 : selectedWall.shape === "zigzag" ? 4 : 1)
-                      }
-                      onChange={(e) => updateWall(selectedWall.id, { wave_frequency: Number(e.target.value) })}
-                      className="w-full accent-[#7ee85a]"
-                    />
-                  </label>
-                )}
+                  );
+                })}
               </div>
             )}
-          </div>
+          </CollapsibleSection>
 
-          <div className="grid grid-cols-3 gap-2">
-            <NumInput
-              label="Center X (m)"
-              value={wallMetrics.midX}
-              onChange={(v) =>
-                updateWallTransform(v, wallMetrics.midZ, wallMetrics.length, wallMetrics.angleDeg)
-              }
-            />
-            <NumInput
-              label="Base Y (m)"
-              value={selectedWall.y ?? 0}
-              step={0.1}
-              onChange={(v) => updateWall(selectedWall.id, { y: v })}
-            />
-            <NumInput
-              label="Center Z (m)"
-              value={wallMetrics.midZ}
-              onChange={(v) =>
-                updateWallTransform(wallMetrics.midX, v, wallMetrics.length, wallMetrics.angleDeg)
-              }
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <NumInput
-              label="Length"
-              value={wallMetrics.length}
-              min={0.2}
-              onChange={(v) =>
-                updateWallTransform(wallMetrics.midX, wallMetrics.midZ, Math.max(0.2, v), wallMetrics.angleDeg)
-              }
-            />
-            <NumInput
-              label="Height"
-              value={selectedWall.height_m}
-              min={0.5}
-              onChange={(v) => updateWall(selectedWall.id, { height_m: Math.max(0.5, v) })}
-            />
-            <NumInput
-              label="Thick"
-              value={selectedWall.thickness_m}
-              step={0.01}
-              min={0.05}
-              onChange={(v) => updateWall(selectedWall.id, { thickness_m: Math.max(0.05, v) })}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-              <span>Rotation</span>
-              <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
-                  max={360}
-                  step={0.1}
-                  value={Number(wallMetrics.angleDeg.toFixed(1))}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (!Number.isFinite(v)) return;
-                    updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Math.max(0, Math.min(360, v)));
-                  }}
-                  className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
-                />
-                <span>°</span>
-              </div>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={360}
-              step={0.1}
-              value={wallMetrics.angleDeg}
-              onChange={(e) => {
-                updateWallTransform(wallMetrics.midX, wallMetrics.midZ, wallMetrics.length, Number(e.target.value));
-              }}
-              className="w-full accent-[#7ee85a]"
-            />
-            <div className="grid grid-cols-4 gap-1">
-              {[-90, -15, 15, 90].map((delta) => (
-                <Button
-                  key={delta}
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-1 text-[10px]"
-                  onClick={() =>
-                    updateWallTransform(
-                      wallMetrics.midX,
-                      wallMetrics.midZ,
-                      wallMetrics.length,
-                      snapRotationDeg(wallMetrics.angleDeg + delta, 15, !snapSettings.rotation)
-                    )
-                  }
-                >
-                  {delta > 0 ? `+${delta}°` : `${delta}°`}
-                </Button>
-              ))}
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
-              onClick={() => {
-                const others = scene.walls.filter(
-                  (w) => w.id !== selectedWall.id && Math.abs((w.y ?? 0) - (selectedWall.y ?? 0)) < 0.2
-                );
-                if (others.length === 0) return;
-                const SNAP_R = 0.55;
-                let nx1 = selectedWall.x1;
-                let nz1 = selectedWall.z1;
-                let nx2 = selectedWall.x2;
-                let nz2 = selectedWall.z2;
-                let bestD1 = SNAP_R;
-                let bestD2 = SNAP_R;
-                let matchedH: number | null = null;
-                let matchedT: number | null = null;
-                for (const ow of others) {
-                  for (const [ox, oz] of [
-                    [ow.x1, ow.z1],
-                    [ow.x2, ow.z2],
-                  ]) {
-                    const d1 = Math.hypot(selectedWall.x1 - ox, selectedWall.z1 - oz);
-                    if (d1 < bestD1) {
-                      bestD1 = d1;
-                      nx1 = ox;
-                      nz1 = oz;
-                      matchedH = ow.height_m;
-                      matchedT = ow.thickness_m;
-                    }
-                    const d2 = Math.hypot(selectedWall.x2 - ox, selectedWall.z2 - oz);
-                    if (d2 < bestD2) {
-                      bestD2 = d2;
-                      nx2 = ox;
-                      nz2 = oz;
-                      matchedH = ow.height_m;
-                      matchedT = ow.thickness_m;
-                    }
-                  }
-                }
-                const patch: Partial<typeof selectedWall> = { x1: nx1, z1: nz1, x2: nx2, z2: nz2 };
-                if (matchedH !== null) patch.height_m = matchedH;
-                if (matchedT !== null) patch.thickness_m = matchedT;
-                updateWall(selectedWall.id, patch);
-              }}
-            >
-              Join Ends & Height to Nearby Walls
-            </Button>
-          </div>
-
-          <label className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">Edge / Trim Color</span>
-            <input
-              type="color"
-              value={selectedWall.color}
-              onChange={(e) => updateWall(selectedWall.id, { color: e.target.value })}
-              className="h-6 w-10 cursor-pointer rounded border"
-            />
-          </label>
-
-          {/* Independent Inside / Outside colors & textures */}
-          <div className="space-y-2 rounded-md border border-white/10 bg-background/50 p-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Wall Surfaces
-            </span>
+          {/* 4. Surfaces & Tint (Always at the bottom) */}
+          <CollapsibleSection title="Surfaces & Tint" storageKey="inspector_surfaces" defaultOpen>
             {(["inner", "outer"] as const).map((side) => {
               const label = side === "inner" ? "Inside" : "Outside";
               const colorKey = side === "inner" ? "inner_color" : "outer_color";
@@ -2217,9 +2597,12 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               const currentColor = selectedWall[colorKey] || selectedWall.color;
               const currentTex = selectedWall[texKey];
               return (
-                <div key={side} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-foreground/85">{label}</span>
+                <div
+                  key={side}
+                  className={`space-y-1.5 ${side === "outer" ? "border-t border-white/10 pt-2" : ""}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={SUB_HEADER}>{label}</span>
                     <input
                       type="color"
                       value={currentColor}
@@ -2299,326 +2682,27 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </div>
               );
             })}
-          </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 text-[11px]"
-              onClick={() =>
-                addOpeningToWall(selectedWall.id, {
-                  id: `op-${Date.now()}`,
-                  type: "door",
-                  offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.45),
-                  width_m: 0.9,
-                  height_m: 2.1,
-                  sill_height_m: 0,
-                })
-              }
-            >
-              + Door
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 text-[11px]"
-              onClick={() =>
-                addOpeningToWall(selectedWall.id, {
-                  id: `op-${Date.now()}`,
-                  type: "window",
-                  offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.6),
-                  width_m: 1.2,
-                  height_m: 1.2,
-                  sill_height_m: 0.9,
-                })
-              }
-            >
-              + Window
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-[#7ee85a]/40 text-[11px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
-              onClick={() =>
-                addOpeningToWall(selectedWall.id, {
-                  id: `op-${Date.now()}`,
-                  type: "door",
-                  has_door: false,
-                  offset_m: Math.max(0.1, wallMetrics.length / 2 - 0.6),
-                  width_m: 1.2,
-                  height_m: 2.1,
-                  sill_height_m: 0,
-                  shape: "rect",
-                })
-              }
-            >
-              + Cutout
-            </Button>
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-8 w-full text-[11px]"
-            onClick={() =>
-              addWall({
-                id: `wall-${Date.now()}`,
-                x1: selectedWall.x2,
-                z1: selectedWall.z2,
-                x2: selectedWall.x2,
-                z2: selectedWall.z2 + 3.0,
-                height_m: selectedWall.height_m,
-                thickness_m: selectedWall.thickness_m,
-                color: selectedWall.color,
-                openings: [],
-              })
-            }
-          >
-            + Add Connected Wall
-          </Button>
-
-          {selectedWall.openings.length > 0 && (
-            <div className="space-y-2">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Openings
-              </span>
-              {selectedWall.openings.map((op, opIdx) => {
-                const isCutout = op.type === "door" && op.has_door === false;
-                const sameTypeBefore = selectedWall.openings
-                  .slice(0, opIdx + 1)
-                  .filter((o) =>
-                    isCutout
-                      ? o.type === "door" && o.has_door === false
-                      : o.type === op.type && (op.type !== "door" || o.has_door !== false)
-                  ).length;
-                const opLabel = `${isCutout ? "Cutout" : op.type === "door" ? "Door" : "Window"} ${sameTypeBefore}`;
-                const patchOpening = (patch: Partial<typeof op>) =>
-                  updateWall(selectedWall.id, {
-                    openings: selectedWall.openings.map((o) =>
-                      o.id === op.id ? { ...o, ...patch } : o
-                    ),
-                  });
-                const maxOffset = Math.max(0, wallMetrics.length - op.width_m);
-                return (
-                  <div
-                    key={op.id}
-                    className="space-y-2 rounded-md border border-white/10 bg-background/60 p-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-medium text-foreground/90">
-                        {opLabel}
-                      </span>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title={`Delete ${op.type}`}
-                        className="h-6 w-6 text-destructive"
-                        onClick={() =>
-                          updateWall(selectedWall.id, {
-                            openings: selectedWall.openings.filter((o) => o.id !== op.id),
-                          })
-                        }
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      <NumInput
-                        label="Pos (m)"
-                        value={op.offset_m}
-                        step={0.01}
-                        onChange={(v) => patchOpening({ offset_m: v })}
-                      />
-                      <NumInput
-                        label="Width"
-                        value={op.width_m}
-                        step={0.01}
-                        min={0.3}
-                        max={wallMetrics.length}
-                        onChange={(v) => {
-                          const w = Math.max(0.2, Math.min(wallMetrics.length, v));
-                          patchOpening({ width_m: w });
-                        }}
-                      />
-                      <NumInput
-                        label="Height"
-                        value={op.height_m}
-                        step={0.01}
-                        min={0.3}
-                        max={selectedWall.height_m}
-                        onChange={(v) =>
-                          patchOpening({
-                            height_m: Math.max(0.3, Math.min(selectedWall.height_m, v)),
-                          })
-                        }
-                      />
-                    </div>
-                    {(op.type === "window" || isCutout) && (
-                      <NumInput
-                        label="Sill Height (m)"
-                        value={op.sill_height_m}
-                        step={0.01}
-                        onChange={(v) => patchOpening({ sill_height_m: v })}
-                      />
-                    )}
-                    {op.type === "window" && (
-                      <>
-                        <div className="space-y-1 pt-0.5">
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                            Window Grille
-                          </span>
-                          <div className="grid grid-cols-4 gap-1">
-                            {(
-                              [
-                                { id: "none", label: "None" },
-                                { id: "cross", label: "Cross" },
-                                { id: "grid", label: "Grid" },
-                                { id: "diagonal", label: "Crisscross" },
-                              ] as const
-                            ).map((g) => {
-                              const active = (op.grille || "none") === g.id;
-                              return (
-                                <button
-                                  key={g.id}
-                                  type="button"
-                                  onClick={() => patchOpening({ grille: g.id })}
-                                  className={`flex h-6 items-center justify-center rounded border text-[9px] font-medium transition ${
-                                    active
-                                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                                      : "border-white/10 text-muted-foreground hover:bg-secondary"
-                                  }`}
-                                >
-                                  {g.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </>
-                    )}
-                    {/* Opening Shape selector (doors & windows) */}
-                    <div className="space-y-1 pt-0.5">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                        Shape
-                      </span>
-                      <div className="grid grid-cols-4 gap-1">
-                        {(
-                          [
-                            { id: "rect", label: "Rect" },
-                            { id: "arch", label: "Arch" },
-                            { id: "circle", label: "Circle" },
-                            { id: "diamond", label: "Diamond" },
-                          ] as const
-                        ).map((s) => {
-                          const currentShape = op.shape || (op.arched ? "arch" : "rect");
-                          const active = currentShape === s.id;
-                          return (
-                            <button
-                              key={s.id}
-                              type="button"
-                              onClick={() =>
-                                patchOpening({ shape: s.id, arched: s.id === "arch" })
-                              }
-                              className={`flex h-6 items-center justify-center rounded border text-[9px] font-medium transition ${
-                                active
-                                  ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                                  : "border-white/10 text-muted-foreground hover:bg-secondary"
-                              }`}
-                            >
-                              {s.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    {op.type === "door" && (
-                      <div className="flex items-center gap-1.5 pt-0.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            patchOpening({ has_door: op.has_door === false ? true : false })
-                          }
-                          className={`flex h-7 flex-1 items-center justify-center rounded border text-[10px] font-medium transition ${
-                            op.has_door !== false
-                              ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                              : "border-white/10 text-muted-foreground hover:bg-secondary"
-                          }`}
-                        >
-                          {op.has_door !== false ? "Door Panel ✓" : "No Door"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => patchOpening({ flip_swing: !op.flip_swing })}
-                          className="flex h-7 px-2 items-center justify-center rounded border border-white/10 text-[10px] text-muted-foreground transition hover:bg-secondary"
-                          title="Flip hinge side"
-                        >
-                          Flip
-                        </button>
-                      </div>
-                    )}
-                    {op.type === "door" && op.has_door !== false && (
-                      <div className="space-y-1.5 pt-0.5">
-                        <div className="grid grid-cols-2 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => patchOpening({ swing_out: false })}
-                            className={`flex h-6 items-center justify-center rounded border text-[10px] transition ${
-                              !op.swing_out
-                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                                : "border-white/10 text-muted-foreground hover:bg-secondary"
-                            }`}
-                          >
-                            Inward
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => patchOpening({ swing_out: true })}
-                            className={`flex h-6 items-center justify-center rounded border text-[10px] transition ${
-                              op.swing_out
-                                ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                                : "border-white/10 text-muted-foreground hover:bg-secondary"
-                            }`}
-                          >
-                            Outward
-                          </button>
-                        </div>
-                        <div className="flex justify-between text-[10px] text-muted-foreground">
-                          <span>Door Open</span>
-                          <span>{Math.round(op.door_open_deg ?? 0)}°</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={120}
-                          value={op.door_open_deg ?? 0}
-                          onChange={(e) => patchOpening({ door_open_deg: Number(e.target.value) })}
-                          className="w-full accent-[#7ee85a]"
-                        />
-                        <label className="flex items-center justify-between text-[10px]">
-                          <span className="text-muted-foreground">Door Color</span>
-                          <input
-                            type="color"
-                            value={op.door_color || "#8c6244"}
-                            onChange={(e) => patchOpening({ door_color: e.target.value })}
-                            className="h-5 w-8 cursor-pointer rounded border"
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+            <label className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
+              <span className={CTRL_LABEL}>Edge / Trim Tint</span>
+              <input
+                type="color"
+                value={selectedWall.color}
+                onChange={(e) => updateWall(selectedWall.id, { color: e.target.value })}
+                className="h-6 w-10 cursor-pointer rounded border"
+              />
+            </label>
+          </CollapsibleSection>
         </div>
       )}
 
       {/* Selected Divider */}
       {selectedDivider && (
-        <div className="space-y-3.5 border-t pt-3">
+        <div className="space-y-3 border-t pt-3">
+          {/* 1. Identity Header */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate font-semibold">{selectedDivider.label}</span>
+              <span className={ITEM_TITLE}>{selectedDivider.label}</span>
               {(() => {
                 const lvls = getDistinctLevels(allFloors);
                 const match = lvls.find((l) => Math.abs(l.y - (selectedDivider.y ?? 0)) < 0.25);
@@ -2654,362 +2738,384 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            <NumInput
-              label="X (m)"
-              value={selectedDivider.x}
-              onChange={(v) => updateDivider(selectedDivider.id, { x: v })}
-            />
-            <NumInput
-              label="Y (m)"
-              value={selectedDivider.y ?? 0}
-              onChange={(v) => updateDivider(selectedDivider.id, { y: v })}
-            />
-            <NumInput
-              label="Z (m)"
-              value={selectedDivider.z}
-              onChange={(v) => updateDivider(selectedDivider.id, { z: v })}
-            />
-          </div>
-          <div className="space-y-1.5 rounded border border-white/10 bg-background/40 p-2">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Material</span>
-            <div className="grid grid-cols-3 gap-1">
-              {(
-                [
-                  { id: "default", label: "Default" },
-                  { id: "metal", label: "Metal" },
-                  { id: "solid_metal", label: "Solid Metal" },
-                  { id: "wood", label: "Wood" },
-                  { id: "glass", label: "Glass" },
-                  { id: "brick", label: "Brick" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    const presetColors: Record<string, string> = {
-                      default: selectedDivider.color || "#e2e8f0",
-                      metal: "#334155",
-                      solid_metal: "#475569",
-                      wood: "#9a6b3e",
-                      glass: "#bae6fd",
-                      brick: "#9f3a2c",
-                    };
-                    updateDivider(selectedDivider.id, {
-                      material_style: opt.id,
-                      color: presetColors[opt.id] || selectedDivider.color,
-                      opacity: opt.id === "glass" ? 0.35 : 1,
-                    });
-                  }}
-                  className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
-                    (selectedDivider.material_style || "default") === opt.id
-                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                      : "border-white/10 text-muted-foreground hover:bg-secondary"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+
+          {/* 2. Transform (Position, Size, Rotation) */}
+          <CollapsibleSection title="Transform" storageKey="inspector_transform" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Position</span>
+              <div className="grid grid-cols-3 gap-1.5">
+                <NumInput
+                  label="X (m)"
+                  value={selectedDivider.x}
+                  onChange={(v) => updateDivider(selectedDivider.id, { x: v })}
+                />
+                <NumInput
+                  label="Y (m)"
+                  value={selectedDivider.y ?? 0}
+                  onChange={(v) => updateDivider(selectedDivider.id, { y: v })}
+                />
+                <NumInput
+                  label="Z (m)"
+                  value={selectedDivider.z}
+                  onChange={(v) => updateDivider(selectedDivider.id, { z: v })}
+                />
+              </div>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 w-full text-[10px]"
-              onClick={() => openMaterialPicker({ kind: "divider", id: selectedDivider.id })}
-            >
-              {selectedDivider.texture_url ? "Change Texture from Materials" : "Choose from Materials"}
-            </Button>
-            {selectedDivider.texture_url && (
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-end">
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Size</span>
+              <div className="grid grid-cols-3 gap-2">
+                <NumInput
+                  label="Width (m)"
+                  value={selectedDivider.width_m}
+                  min={0.2}
+                  onChange={(v) => updateDivider(selectedDivider.id, { width_m: Math.max(0.2, v) })}
+                />
+                <NumInput
+                  label="Height (m)"
+                  value={selectedDivider.height_m}
+                  min={0.3}
+                  onChange={(v) => updateDivider(selectedDivider.id, { height_m: Math.max(0.3, v) })}
+                />
+                <NumInput
+                  label="Thick (m)"
+                  value={selectedDivider.thickness_m}
+                  step={0.01}
+                  min={0.02}
+                  onChange={(v) => updateDivider(selectedDivider.id, { thickness_m: Math.max(0.02, v) })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <div className="flex items-center justify-between">
+                <span className={SUB_HEADER}>Rotation</span>
+                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <input
+                    type="number"
+                    min={0}
+                    max={360}
+                    step={0.1}
+                    value={Number(selectedDivider.rotation_y_deg.toFixed(1))}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      updateDivider(selectedDivider.id, { rotation_y_deg: Math.max(0, Math.min(360, v)) });
+                    }}
+                    className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                  />
+                  <span>°</span>
+                </div>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={0.1}
+                value={selectedDivider.rotation_y_deg}
+                onChange={(e) => {
+                  updateDivider(selectedDivider.id, { rotation_y_deg: Number(e.target.value) });
+                }}
+                className="w-full accent-[#7ee85a]"
+              />
+              <div className="grid grid-cols-4 gap-1">
+                {[-15, -1, 1, 15].map((delta) => (
+                  <Button
+                    key={delta}
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-1 text-[10px]"
+                    onClick={() =>
+                      updateDivider(selectedDivider.id, {
+                        rotation_y_deg: Math.max(0, Math.min(360, Number((selectedDivider.rotation_y_deg + delta).toFixed(1)))),
+                      })
+                    }
+                  >
+                    {delta > 0 ? `+${delta}°` : `${delta}°`}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </CollapsibleSection>
+
+          {/* 3. Curve & Alignment */}
+          <CollapsibleSection title="Curve & Alignment" storageKey="inspector_divider_shape" defaultOpen>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className={SUB_HEADER}>Curve / Cylinder</span>
+                <span className={CTRL_LABEL}>{Math.round(selectedDivider.curve_deg ?? 0)}°</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                step={1}
+                value={selectedDivider.curve_deg ?? 0}
+                onChange={(e) =>
+                  updateDivider(selectedDivider.id, {
+                    curve_deg: Number(e.target.value),
+                    curve_start_deg: undefined,
+                    curve_end_deg: undefined,
+                  })
+                }
+                className="w-full accent-[#7ee85a]"
+              />
+              <div className="grid grid-cols-4 gap-1">
+                {[
+                  { label: "Flat", deg: 0 },
+                  { label: "90°", deg: 90 },
+                  { label: "180° Semi", deg: 180 },
+                  { label: "360°", deg: 360 },
+                ].map((opt) => (
                   <button
+                    key={opt.deg}
                     type="button"
                     onClick={() =>
                       updateDivider(selectedDivider.id, {
-                        texture_url: null,
-                        texture_transform: undefined,
+                        curve_deg: opt.deg,
+                        curve_start_deg: undefined,
+                        curve_end_deg: undefined,
                       })
                     }
-                    className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                    className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
+                      Math.round(selectedDivider.curve_deg ?? 0) === opt.deg
+                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                        : "border-white/10 text-muted-foreground hover:bg-secondary"
+                    }`}
                   >
-                    Clear Texture
+                    {opt.label}
                   </button>
+                ))}
+              </div>
+              {(selectedDivider.curve_deg ?? 0) >= 1 && (
+                <div className="space-y-1.5 pt-1">
+                  <label className="block space-y-0.5">
+                    <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                      <span>Radius X</span>
+                      <span>{(selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={5}
+                      step={0.01}
+                      value={selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
+                      onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_m: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                  </label>
+                  <label className="block space-y-0.5">
+                    <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                      <span>Radius Z</span>
+                      <span>
+                        {(selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={5}
+                      step={0.01}
+                      value={selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
+                      onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_z_m: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                  </label>
                 </div>
-                <TextureTransformControls
-                  label="Surface Texture Transform"
-                  value={selectedDivider.texture_transform}
-                  onChange={(next) =>
-                    updateDivider(selectedDivider.id, { texture_transform: next })
-                  }
-                  onReset={() =>
-                    updateDivider(selectedDivider.id, { texture_transform: undefined })
-                  }
-                />
-              </div>
-            )}
-          </div>
-          <div className="space-y-1.5 rounded border border-white/10 bg-background/40 p-2">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
-              <span>Curve / Cylinder</span>
-              <span>{Math.round(selectedDivider.curve_deg ?? 0)}°</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={360}
-              step={1}
-              value={selectedDivider.curve_deg ?? 0}
-              onChange={(e) =>
-                updateDivider(selectedDivider.id, {
-                  curve_deg: Number(e.target.value),
-                  curve_start_deg: undefined,
-                  curve_end_deg: undefined,
-                })
-              }
-              className="w-full accent-[#7ee85a]"
-            />
-            <div className="grid grid-cols-4 gap-1">
-              {[
-                { label: "Flat", deg: 0 },
-                { label: "90°", deg: 90 },
-                { label: "180° Semi", deg: 180 },
-                { label: "360°", deg: 360 },
-              ].map((opt) => (
-                <button
-                  key={opt.deg}
-                  type="button"
-                  onClick={() =>
-                    updateDivider(selectedDivider.id, {
-                      curve_deg: opt.deg,
-                      curve_start_deg: undefined,
-                      curve_end_deg: undefined,
-                    })
-                  }
-                  className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
-                    Math.round(selectedDivider.curve_deg ?? 0) === opt.deg
-                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                      : "border-white/10 text-muted-foreground hover:bg-secondary"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            {(selectedDivider.curve_deg ?? 0) >= 1 && (
-              <div className="space-y-1.5 pt-1">
-                <label className="block space-y-0.5">
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                    <span>Radius X</span>
-                    <span>{(selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.25}
-                    max={5}
-                    step={0.01}
-                    value={selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
-                    onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_m: Number(e.target.value) })}
-                    className="w-full accent-[#7ee85a]"
-                  />
-                </label>
-                <label className="block space-y-0.5">
-                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                    <span>Radius Z</span>
-                    <span>
-                      {(selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2).toFixed(2)} m
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0.25}
-                    max={5}
-                    step={0.01}
-                    value={selectedDivider.curve_radius_z_m ?? selectedDivider.curve_radius_m ?? selectedDivider.width_m / 2}
-                    onChange={(e) => updateDivider(selectedDivider.id, { curve_radius_z_m: Number(e.target.value) })}
-                    className="w-full accent-[#7ee85a]"
-                  />
-                </label>
-              </div>
-            )}
-            {(() => {
-              const dividerGroups = (scene.groups || []).filter((g) => g.memberIds.includes(selectedDivider.id));
-              const sharedMemberIds = new Set(dividerGroups.flatMap((g) => g.memberIds));
-              const groupedStairs = scene.furniture.filter(
-                (f) => f.shape === "stairs" && sharedMemberIds.has(f.id)
-              );
-              return (
-                <div className="pt-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
-                    disabled={groupedStairs.length === 0}
-                    title={
-                      groupedStairs.length === 0
-                        ? "Add this divider and a staircase to the same Group first"
-                        : "Match position, height, and curve to the grouped staircase"
-                    }
-                    onClick={() => {
-                      const target = groupedStairs[0];
-                      if (!target) return;
-                      const isSpiral = Math.abs(target.stair_curve_deg ?? 0) >= 1;
-                      if (isSpiral) {
-                        const innerR = Math.max(0.05, target.stair_radius_m ?? 0.25);
-                        const treadLen = Math.max(0.5, target.width_m * 0.75);
-                        const outerR = innerR + treadLen + selectedDivider.thickness_m / 2;
-                        const railStyle = target.stair_rail_style || "metal";
-                        const railH = Math.max(0.6, Math.min(1.4, target.stair_rail_height_m ?? 0.95));
-                        const endDeg =
-                          (target.rotation_y_deg ?? 0) +
-                          (target.stair_start_deg ?? 0) +
-                          (target.stair_curve_deg ?? 0) +
-                          (target.top_step_rotate_deg ?? 0);
-                        updateDivider(selectedDivider.id, {
-                          x: target.x,
-                          y: target.y + target.height_m,
-                          z: target.z,
-                          height_m: railH,
-                          curve_deg: Math.min(360, Math.max(180, selectedDivider.curve_deg ?? 270)),
-                          curve_radius_m: Number(outerR.toFixed(2)),
-                          curve_radius_z_m: Number(outerR.toFixed(2)),
-                          rotation_y_deg: Math.round(endDeg + 180),
-                          material_style: railStyle,
-                          opacity: railStyle === "glass" ? 0.35 : 1,
-                        });
-                      } else {
-                        const railStyle = target.stair_rail_style || "metal";
-                        const railH = Math.max(0.6, Math.min(1.4, target.stair_rail_height_m ?? 0.95));
-                        updateDivider(selectedDivider.id, {
-                          x: target.x,
-                          y: target.y + target.height_m,
-                          z: target.z,
-                          height_m: railH,
-                          width_m: target.depth_m,
-                          rotation_y_deg: target.rotation_y_deg,
-                          material_style: railStyle,
-                          opacity: railStyle === "glass" ? 0.35 : 1,
-                        });
+              )}
+              {(() => {
+                const dividerGroups = (scene.groups || []).filter((g) => g.memberIds.includes(selectedDivider.id));
+                const sharedMemberIds = new Set(dividerGroups.flatMap((g) => g.memberIds));
+                const groupedStairs = scene.furniture.filter(
+                  (f) => f.shape === "stairs" && sharedMemberIds.has(f.id)
+                );
+                return (
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                      disabled={groupedStairs.length === 0}
+                      title={
+                        groupedStairs.length === 0
+                          ? "Add this divider and a staircase to the same Group first"
+                          : "Match position, height, and curve to the grouped staircase"
                       }
+                      onClick={() => {
+                        const target = groupedStairs[0];
+                        if (!target) return;
+                        const isSpiral = Math.abs(target.stair_curve_deg ?? 0) >= 1;
+                        if (isSpiral) {
+                          const innerR = Math.max(0.05, target.stair_radius_m ?? 0.25);
+                          const treadLen = Math.max(0.5, target.width_m * 0.75);
+                          const outerR = innerR + treadLen + selectedDivider.thickness_m / 2;
+                          const railStyle = target.stair_rail_style || "metal";
+                          const railH = Math.max(0.6, Math.min(1.4, target.stair_rail_height_m ?? 0.95));
+                          const endDeg =
+                            (target.rotation_y_deg ?? 0) +
+                            (target.stair_start_deg ?? 0) +
+                            (target.stair_curve_deg ?? 0) +
+                            (target.top_step_rotate_deg ?? 0);
+                          updateDivider(selectedDivider.id, {
+                            x: target.x,
+                            y: target.y + target.height_m,
+                            z: target.z,
+                            height_m: railH,
+                            curve_deg: Math.min(360, Math.max(180, selectedDivider.curve_deg ?? 270)),
+                            curve_radius_m: Number(outerR.toFixed(2)),
+                            curve_radius_z_m: Number(outerR.toFixed(2)),
+                            rotation_y_deg: Math.round(endDeg + 180),
+                            material_style: railStyle,
+                            opacity: railStyle === "glass" ? 0.35 : 1,
+                          });
+                        } else {
+                          const railStyle = target.stair_rail_style || "metal";
+                          const railH = Math.max(0.6, Math.min(1.4, target.stair_rail_height_m ?? 0.95));
+                          updateDivider(selectedDivider.id, {
+                            x: target.x,
+                            y: target.y + target.height_m,
+                            z: target.z,
+                            height_m: railH,
+                            width_m: target.depth_m,
+                            rotation_y_deg: target.rotation_y_deg,
+                            material_style: railStyle,
+                            opacity: railStyle === "glass" ? 0.35 : 1,
+                          });
+                        }
+                      }}
+                    >
+                      {groupedStairs.length === 0 ? "Match Stairs (group first)" : "Match Stairs"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-7 w-full text-[10px]"
+                      onClick={() =>
+                        addDivider({
+                          ...selectedDivider,
+                          id: `div-${Date.now()}`,
+                          x: selectedDivider.x + 0.8,
+                          z: selectedDivider.z + 0.4,
+                        })
+                      }
+                    >
+                      + Add Another Divider
+                    </Button>
+                  </div>
+                );
+              })()}
+            </div>
+          </CollapsibleSection>
+
+          {/* 4. Surfaces & Tint (Always at the bottom) */}
+          <CollapsibleSection title="Surfaces & Tint" storageKey="inspector_surfaces" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Material</span>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "default", label: "Default" },
+                    { id: "metal", label: "Metal" },
+                    { id: "solid_metal", label: "Solid Metal" },
+                    { id: "wood", label: "Wood" },
+                    { id: "glass", label: "Glass" },
+                    { id: "brick", label: "Brick" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      const presetColors: Record<string, string> = {
+                        default: selectedDivider.color || "#e2e8f0",
+                        metal: "#334155",
+                        solid_metal: "#475569",
+                        wood: "#9a6b3e",
+                        glass: "#bae6fd",
+                        brick: "#9f3a2c",
+                      };
+                      updateDivider(selectedDivider.id, {
+                        material_style: opt.id,
+                        color: presetColors[opt.id] || selectedDivider.color,
+                        opacity: opt.id === "glass" ? 0.35 : 1,
+                      });
                     }}
+                    className={`rounded border px-1 py-0.5 text-[9px] font-medium transition ${
+                      (selectedDivider.material_style || "default") === opt.id
+                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                        : "border-white/10 text-muted-foreground hover:bg-secondary"
+                    }`}
                   >
-                    {groupedStairs.length === 0 ? "Match Stairs (group first)" : "Match Stairs"}
-                  </Button>
-                </div>
-              );
-            })()}
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            <NumInput
-              label="Width"
-              value={selectedDivider.width_m}
-              min={0.2}
-              onChange={(v) => updateDivider(selectedDivider.id, { width_m: Math.max(0.2, v) })}
-            />
-            <NumInput
-              label="Height"
-              value={selectedDivider.height_m}
-              min={0.3}
-              onChange={(v) => updateDivider(selectedDivider.id, { height_m: Math.max(0.3, v) })}
-            />
-            <NumInput
-              label="Thick"
-              value={selectedDivider.thickness_m}
-              step={0.01}
-              min={0.02}
-              onChange={(v) => updateDivider(selectedDivider.id, { thickness_m: Math.max(0.02, v) })}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] uppercase text-muted-foreground">
-              <span>Rotation</span>
-              <div className="flex items-center gap-1">
-                <input
-                  type="number"
-                  min={0}
-                  max={360}
-                  step={0.1}
-                  value={Number(selectedDivider.rotation_y_deg.toFixed(1))}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    if (!Number.isFinite(v)) return;
-                    updateDivider(selectedDivider.id, { rotation_y_deg: Math.max(0, Math.min(360, v)) });
-                  }}
-                  className="h-5 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
-                />
-                <span>°</span>
+                    {opt.label}
+                  </button>
+                ))}
               </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 w-full text-[10px]"
+                onClick={() => openMaterialPicker({ kind: "divider", id: selectedDivider.id })}
+              >
+                {selectedDivider.texture_url ? "Change Texture from Materials" : "Choose from Materials"}
+              </Button>
+              {selectedDivider.texture_url && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateDivider(selectedDivider.id, {
+                          texture_url: null,
+                          texture_transform: undefined,
+                        })
+                      }
+                      className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                    >
+                      Clear Texture
+                    </button>
+                  </div>
+                  <TextureTransformControls
+                    label="Surface Texture Transform"
+                    value={selectedDivider.texture_transform}
+                    onChange={(next) =>
+                      updateDivider(selectedDivider.id, { texture_transform: next })
+                    }
+                    onReset={() =>
+                      updateDivider(selectedDivider.id, { texture_transform: undefined })
+                    }
+                  />
+                </div>
+              )}
             </div>
-            <input
-              type="range"
-              min={0}
-              max={360}
-              step={0.1}
-              value={selectedDivider.rotation_y_deg}
-              onChange={(e) => {
-                updateDivider(selectedDivider.id, { rotation_y_deg: Number(e.target.value) });
-              }}
-              className="w-full accent-[#7ee85a]"
-            />
-            <div className="grid grid-cols-4 gap-1">
-              {[-15, -1, 1, 15].map((delta) => (
-                <Button
-                  key={delta}
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-1 text-[10px]"
-                  onClick={() =>
-                    updateDivider(selectedDivider.id, {
-                      rotation_y_deg: Math.max(0, Math.min(360, Number((selectedDivider.rotation_y_deg + delta).toFixed(1)))),
-                    })
-                  }
-                >
-                  {delta > 0 ? `+${delta}°` : `${delta}°`}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <label className="block space-y-1">
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              <span>Opacity</span>
-              <span>{Math.round(selectedDivider.opacity * 100)}%</span>
-            </div>
-            <input
-              type="range"
-              min={0.1}
-              max={1}
-              step={0.01}
-              value={selectedDivider.opacity}
-              onChange={(e) => updateDivider(selectedDivider.id, { opacity: Number(e.target.value) })}
-              className="w-full accent-[#7ee85a]"
-            />
-          </label>
-          <label className="flex items-center justify-between text-[11px]">
-            <span className="text-muted-foreground">Color</span>
-            <input
-              type="color"
-              value={selectedDivider.color}
-              onChange={(e) => updateDivider(selectedDivider.id, { color: e.target.value })}
-              className="h-6 w-10 cursor-pointer rounded border"
-            />
-          </label>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-8 w-full text-[11px]"
-            onClick={() =>
-              addDivider({
-                ...selectedDivider,
-                id: `div-${Date.now()}`,
-                x: selectedDivider.x + 0.8,
-                z: selectedDivider.z + 0.4,
-              })
-            }
-          >
-            + Add Another Divider
-          </Button>
+
+            <label className="block space-y-1 border-t border-white/10 pt-2">
+              <div className={`flex justify-between ${CTRL_LABEL}`}>
+                <span>Opacity</span>
+                <span>{Math.round(selectedDivider.opacity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.01}
+                value={selectedDivider.opacity}
+                onChange={(e) => updateDivider(selectedDivider.id, { opacity: Number(e.target.value) })}
+                className="w-full accent-[#7ee85a]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
+              <span className={CTRL_LABEL}>Tint Color</span>
+              <input
+                type="color"
+                value={selectedDivider.color}
+                onChange={(e) => updateDivider(selectedDivider.id, { color: e.target.value })}
+                className="h-6 w-10 cursor-pointer rounded border"
+              />
+            </label>
+          </CollapsibleSection>
         </div>
       )}
 
@@ -3020,281 +3126,146 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         </p>
       )}
 
-      {/* Live Flooring controls — ONLY shown when a floor layer is selected; always re-expands on re-select */}
+      {/* Live Flooring controls — ONLY shown when a floor layer is selected */}
       {selectedFloor && (
-        <CollapsibleSection
-          key={selectedFloor.id}
-          persist={false}
-          title={`Floor · ${
-            !selectedFloor.name || /^level\s+\d+$/i.test(selectedFloor.name.trim())
-              ? `Floor ${Math.max(1, allFloors.findIndex((f) => f.id === selectedFloor.id) + 1)}`
-              : selectedFloor.name
-          }`}
-          defaultOpen
-          headerAction={
-            <div className="flex items-center gap-1">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                title={activeFloor.locked ? "Unlock floor" : "Lock floor"}
-                onClick={() => updateActiveFloor({ locked: !activeFloor.locked })}
-              >
-                {activeFloor.locked ? (
-                  <Lock className="h-3.5 w-3.5 text-amber-400" />
-                ) : (
-                  <Unlock className="h-3.5 w-3.5" />
-                )}
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 text-destructive"
-                title="Delete this floor"
-                onClick={() => removeFloorById(activeFloor.id)}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          }
-        >
-          <label className="block space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Name</span>
-            <input
-              type="text"
-              value={activeFloor.name}
-              onChange={(e) => updateActiveFloor({ name: e.target.value })}
-              className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
-            />
-          </label>
-          <div className="grid grid-cols-3 gap-1">
-            {PATTERNS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => updateActiveFloor({ pattern: p.id })}
-                className={`rounded border px-1.5 py-1 text-[10px] ${
-                  activeFloor.pattern === p.id
-                    ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001]"
-                    : "border-white/10 hover:bg-secondary"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-          {/* Floor Shape: All Corners, Per-Corner Radius, and Per-Edge Curve (matches curved walls) */}
-          {(() => {
-            const maxR = Number((Math.min(activeFloor.width_m ?? 8, activeFloor.depth_m ?? 8) / 2).toFixed(2));
-            const baseR = Math.min(maxR, Math.max(0, activeFloor.corner_radius_m ?? 0));
-            const radii: [number, number, number, number] = activeFloor.corner_radii_m
-              ? [
-                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[0] ?? 0)),
-                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[1] ?? 0)),
-                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[2] ?? 0)),
-                  Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[3] ?? 0)),
-                ]
-              : [baseR, baseR, baseR, baseR];
-            const edges: [number, number, number, number] = activeFloor.edge_curves_m
-              ? [
-                  activeFloor.edge_curves_m[0] ?? 0,
-                  activeFloor.edge_curves_m[1] ?? 0,
-                  activeFloor.edge_curves_m[2] ?? 0,
-                  activeFloor.edge_curves_m[3] ?? 0,
-                ]
-              : [0, 0, 0, 0];
-            const hasAnyCurve = radii.some((v) => v > 0) || edges.some((v) => Math.abs(v) > 0.005);
-
-            return (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-                  <span className="uppercase tracking-wider">Corner Curve (All)</span>
-                  <div className="flex items-center gap-1.5">
-                    <span>{baseR.toFixed(2)} m</span>
-                    {hasAnyCurve && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateActiveFloor({
-                            corner_radius_m: 0,
-                            corner_radii_m: [0, 0, 0, 0],
-                            edge_curves_m: [0, 0, 0, 0],
-                          })
-                        }
-                        className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
-                      >
-                        Reset
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={maxR}
-                  step={0.01}
-                  value={baseR}
-                  onChange={(e) => {
-                    const next = Number(e.target.value);
-                    updateActiveFloor({
-                      corner_radius_m: next,
-                      corner_radii_m: [next, next, next, next],
-                    });
-                  }}
-                  className="w-full accent-[#7ee85a]"
-                />
-
-                <CollapsibleSection title="Per-Corner Radius" defaultOpen={false}>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["Top Left", "Top Right", "Bottom Right", "Bottom Left"] as const).map((label, idx) => (
-                      <label key={label} className="block space-y-0.5">
-                        <div className="flex items-center justify-between text-[9px] text-muted-foreground">
-                          <span>{label}</span>
-                          <span>{radii[idx].toFixed(2)}m</span>
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={maxR}
-                          step={0.01}
-                          value={radii[idx]}
-                          onChange={(e) => {
-                            const next: [number, number, number, number] = [...radii] as [number, number, number, number];
-                            next[idx] = Number(e.target.value);
-                            updateActiveFloor({ corner_radii_m: next });
-                          }}
-                          className="w-full accent-[#7ee85a]"
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </CollapsibleSection>
-
-                <CollapsibleSection title="Edge Curves (Match Wall)" defaultOpen={false}>
-                  <div className="space-y-1.5">
-                    {(["Back Edge (-Z)", "Right Edge (+X)", "Front Edge (+Z)", "Left Edge (-X)"] as const).map(
-                      (label, idx) => (
-                        <label key={label} className="block space-y-0.5">
-                          <div className="flex items-center justify-between text-[9px] text-muted-foreground">
-                            <span>{label}</span>
-                            <span>{edges[idx].toFixed(2)}m</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={-3}
-                            max={3}
-                            step={0.01}
-                            value={edges[idx]}
-                            onChange={(e) => {
-                              const next: [number, number, number, number] = [...edges] as [
-                                number,
-                                number,
-                                number,
-                                number,
-                              ];
-                              next[idx] = Number(e.target.value);
-                              updateActiveFloor({ edge_curves_m: next });
-                            }}
-                            className="w-full accent-[#7ee85a]"
-                          />
-                        </label>
-                      )
-                    )}
-                  </div>
-                </CollapsibleSection>
+        <div key={selectedFloor.id} className="space-y-3 border-t pt-3">
+          {/* 1. Identity Header */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className={ITEM_TITLE}>
+                  {!selectedFloor.name || /^level\s+\d+$/i.test(selectedFloor.name.trim())
+                    ? `Floor ${Math.max(1, allFloors.findIndex((f) => f.id === selectedFloor.id) + 1)}`
+                    : selectedFloor.name}
+                </span>
+                {(() => {
+                  const lvls = getDistinctLevels(allFloors);
+                  const match = lvls.find((l) => l.floors.some((f) => f.id === selectedFloor.id));
+                  return match ? (
+                    <span className="shrink-0 rounded bg-[#7ee85a]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#7ee85a]">
+                      {`Level ${match.levelNum}`}
+                    </span>
+                  ) : null;
+                })()}
               </div>
-            );
-          })()}
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7"
+                  title={activeFloor.locked ? "Unlock floor" : "Lock floor"}
+                  onClick={() => updateActiveFloor({ locked: !activeFloor.locked })}
+                >
+                  {activeFloor.locked ? (
+                    <Lock className="h-3.5 w-3.5 text-amber-400" />
+                  ) : (
+                    <Unlock className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 text-destructive"
+                  title="Delete this floor"
+                  onClick={() => removeFloorById(activeFloor.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
 
-          {/* Floor Position */}
-          <div className="space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Floor Position
-              </span>
-              <span className="text-[9px] text-muted-foreground">Right-click drag in 3D</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <NumInput
-                label="X (m)"
-                value={activeFloor.x ?? 0}
-                step={0.1}
-                onChange={(v) => updateActiveFloor({ x: v })}
+            <label className="block space-y-1">
+              <span className={`block ${CTRL_LABEL}`}>Name</span>
+              <input
+                type="text"
+                value={activeFloor.name}
+                onChange={(e) => updateActiveFloor({ name: e.target.value })}
+                className="h-8 w-full rounded border border-white/15 bg-background px-2 text-xs outline-none focus:border-[#7ee85a]"
               />
-              <NumInput
-                label="Z (m)"
-                value={activeFloor.z ?? 0}
-                step={0.1}
-                onChange={(v) => updateActiveFloor({ z: v })}
-              />
-            </div>
+            </label>
           </div>
 
-          {/* Floor Width [link icon] Floor Length + Thickness + Height */}
-          <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Floor Size
-            </span>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
-              <NumInput
-                label="Width (m)"
-                value={activeFloor.width_m ?? 8}
-                step={0.1}
-                min={0.5}
-                onChange={(v) => {
-                  const nextW = Math.max(0.5, v);
-                  const curW = activeFloor.width_m ?? 8;
-                  const curD = activeFloor.depth_m ?? 8;
-                  if (linkFloor && curW > 0) {
-                    const ratio = curD / curW;
-                    updateActiveFloor({
-                      width_m: nextW,
-                      depth_m: Math.max(0.5, Number((nextW * ratio).toFixed(2))),
-                    });
-                  } else {
-                    updateActiveFloor({ width_m: nextW });
-                  }
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setLinkFloor((v) => !v)}
-                aria-label={linkFloor ? "Unlink floor proportions" : "Link floor proportions"}
-                title={linkFloor ? "Unlink floor proportions" : "Link floor proportions"}
-                className={`mb-0.5 flex h-8 w-8 items-center justify-center rounded border transition ${
-                  linkFloor
-                    ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                    : "border-white/15 text-muted-foreground hover:bg-secondary"
-                }`}
-              >
-                {linkFloor ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
-              </button>
-              <NumInput
-                label="Length (m)"
-                value={activeFloor.depth_m ?? 8}
-                step={0.1}
-                min={0.5}
-                onChange={(v) => {
-                  const nextD = Math.max(0.5, v);
-                  const curW = activeFloor.width_m ?? 8;
-                  const curD = activeFloor.depth_m ?? 8;
-                  if (linkFloor && curD > 0) {
-                    const ratio = curW / curD;
-                    updateActiveFloor({
-                      depth_m: nextD,
-                      width_m: Math.max(0.5, Number((nextD * ratio).toFixed(2))),
-                    });
-                  } else {
-                    updateActiveFloor({ depth_m: nextD });
-                  }
-                }}
-              />
-            </div>
-            <div className="space-y-1 border-t border-white/10 pt-2">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                Floor Level
-              </span>
+          {/* 2. Transform (Position, Size, Level Y, Rotation, Snap/Upper Level) */}
+          <CollapsibleSection title="Transform" storageKey="inspector_transform" defaultOpen>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className={SUB_HEADER}>Position</span>
+                <span className={HINT_TEXT}>Right-click drag in 3D</span>
+              </div>
               <div className="grid grid-cols-2 gap-2">
+                <NumInput
+                  label="X (m)"
+                  value={activeFloor.x ?? 0}
+                  step={0.1}
+                  onChange={(v) => updateActiveFloor({ x: v })}
+                />
+                <NumInput
+                  label="Z (m)"
+                  value={activeFloor.z ?? 0}
+                  step={0.1}
+                  onChange={(v) => updateActiveFloor({ z: v })}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <span className={`block ${SUB_HEADER}`}>Size</span>
+              <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
+                <NumInput
+                  label="Width (m)"
+                  value={activeFloor.width_m ?? 8}
+                  step={0.1}
+                  min={0.5}
+                  onChange={(v) => {
+                    const nextW = Math.max(0.5, v);
+                    const curW = activeFloor.width_m ?? 8;
+                    const curD = activeFloor.depth_m ?? 8;
+                    if (linkFloor && curW > 0) {
+                      const ratio = curD / curW;
+                      updateActiveFloor({
+                        width_m: nextW,
+                        depth_m: Math.max(0.5, Number((nextW * ratio).toFixed(2))),
+                      });
+                    } else {
+                      updateActiveFloor({ width_m: nextW });
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setLinkFloor((v) => !v)}
+                  aria-label={linkFloor ? "Unlink floor proportions" : "Link floor proportions"}
+                  title={linkFloor ? "Unlink floor proportions" : "Link floor proportions"}
+                  className={`mb-0.5 flex h-8 w-8 items-center justify-center rounded border transition ${
+                    linkFloor
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                      : "border-white/15 text-muted-foreground hover:bg-secondary"
+                  }`}
+                >
+                  {linkFloor ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
+                </button>
+                <NumInput
+                  label="Length (m)"
+                  value={activeFloor.depth_m ?? 8}
+                  step={0.1}
+                  min={0.5}
+                  onChange={(v) => {
+                    const nextD = Math.max(0.5, v);
+                    const curW = activeFloor.width_m ?? 8;
+                    const curD = activeFloor.depth_m ?? 8;
+                    if (linkFloor && curD > 0) {
+                      const ratio = curW / curD;
+                      updateActiveFloor({
+                        depth_m: nextD,
+                        width_m: Math.max(0.5, Number((nextD * ratio).toFixed(2))),
+                      });
+                    } else {
+                      updateActiveFloor({ depth_m: nextD });
+                    }
+                  }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-1">
                 <NumInput
                   label="Thickness (m)"
                   value={activeFloor.thickness_m ?? 0.04}
@@ -3311,531 +3282,516 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 />
               </div>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 w-full border-[#7ee85a]/40 text-[11px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
-              onClick={() => {
-                const nextY = Number(((activeFloor.y ?? 0) + 2.7).toFixed(2));
-                const usedNames = new Set(allFloors.map((f) => (f.name || "").trim().toLowerCase()));
-                let lvlNum = 2;
-                while (usedNames.has(`level ${lvlNum}`)) lvlNum++;
-                addExtraFloor({
-                  ...activeFloor,
-                  id: `floor-lvl-${Date.now()}`,
-                  name: `Floor ${allFloors.length + 1}`,
-                  y: nextY,
-                  hidden: false,
-                  cutouts: [],
-                });
-              }}
-            >
-              + Upper Level Above (+2.7 m)
-            </Button>
-          </div>
-          <CollapsibleSection
-            title="Floor Cutouts"
-            defaultOpen
-            badge={
-              <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
-                {(activeFloor.cutouts || []).length}
-              </span>
-            }
-            headerAction={
-              <button
-                type="button"
-                onClick={() => {
-                  const existing = activeFloor.cutouts || [];
-                  updateActiveFloor({
-                    cutouts: [
-                      ...existing,
-                      {
-                        id: `cut-${Date.now()}`,
-                        x: 0,
-                        z: 0,
-                        width_m: 1.2,
-                        depth_m: 2.8,
-                        shape: "rect",
-                      },
-                    ],
-                  });
-                }}
-                className="rounded border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:bg-[#7ee85a]/20"
-              >
-                + Cutout
-              </button>
-            }
-          >
-            <div className="grid grid-cols-2 gap-1.5 pb-1">
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
+              <div className="flex items-center justify-between">
+                <span className={SUB_HEADER}>Rotation</span>
+                <span className={CTRL_LABEL}>{activeFloor.rotation_deg}°</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={360}
+                value={activeFloor.rotation_deg}
+                onChange={(e) => updateActiveFloor({ rotation_deg: Number(e.target.value) })}
+                className="w-full accent-[#7ee85a]"
+              />
+              <div className="grid grid-cols-4 gap-1">
+                {[0, 45, 90, 180].map((deg) => (
+                  <Button
+                    key={deg}
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-1 text-[10px]"
+                    onClick={() => updateActiveFloor({ rotation_deg: deg })}
+                  >
+                    {deg}°
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t border-white/10 pt-2">
               <Button
-                type="button"
                 size="sm"
-                variant="outline"
-                className="h-7 text-[10px]"
+                variant="secondary"
+                className="h-7 w-full text-[10px]"
                 onClick={() => {
-                  const existing = activeFloor.cutouts || [];
-                  updateActiveFloor({
-                    cutouts: [
-                      ...existing,
-                      { id: `cut-${Date.now()}`, x: 0, z: 0, width_m: 1.2, depth_m: 2.8, shape: "rect" },
-                    ],
-                  });
+                  if (scene.walls.length > 0) {
+                    let minX = Infinity;
+                    let maxX = -Infinity;
+                    let minZ = Infinity;
+                    let maxZ = -Infinity;
+                    for (const w of scene.walls) {
+                      const ht = w.thickness_m / 2;
+                      minX = Math.min(minX, w.x1 - ht, w.x2 - ht);
+                      maxX = Math.max(maxX, w.x1 + ht, w.x2 + ht);
+                      minZ = Math.min(minZ, w.z1 - ht, w.z2 - ht);
+                      maxZ = Math.max(maxZ, w.z1 + ht, w.z2 + ht);
+                    }
+                    const wallW = maxX - minX;
+                    const wallD = maxZ - minZ;
+                    updateActiveFloor({
+                      x: Number(((minX + maxX) / 2).toFixed(3)),
+                      z: Number(((minZ + maxZ) / 2).toFixed(3)),
+                      width_m: wallW > 0.5 ? Number(wallW.toFixed(3)) : activeFloor.width_m,
+                      depth_m: wallD > 0.5 ? Number(wallD.toFixed(3)) : activeFloor.depth_m,
+                    });
+                  } else {
+                    updateActiveFloor({
+                      x: Math.round((activeFloor.x ?? 0) / 0.5) * 0.5,
+                      z: Math.round((activeFloor.z ?? 0) / 0.5) * 0.5,
+                    });
+                  }
                 }}
               >
-                + Square Gap
+                Snap Floor to Walls
               </Button>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-7 border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                className="h-7 w-full border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
                 onClick={() => {
-                  const existing = activeFloor.cutouts || [];
-                  updateActiveFloor({
-                    cutouts: [
-                      ...existing,
-                      { id: `cut-${Date.now()}`, x: 0, z: 0, width_m: 2.0, depth_m: 2.0, shape: "circle" },
-                    ],
+                  const nextY = Number(((activeFloor.y ?? 0) + 2.7).toFixed(2));
+                  addExtraFloor({
+                    ...activeFloor,
+                    id: `floor-lvl-${Date.now()}`,
+                    name: `Floor ${allFloors.length + 1}`,
+                    y: nextY,
+                    hidden: false,
+                    cutouts: [],
                   });
                 }}
               >
-                + Circle Gap
+                + Upper Level Above (+2.7 m)
               </Button>
             </div>
-            {(activeFloor.cutouts || []).map((cut, idx) => (
-              <div key={cut.id} className="space-y-1.5 rounded border border-white/10 bg-background/50 p-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-medium text-foreground/80">Gap {idx + 1}</span>
-                  <div className="ml-auto flex items-center gap-1">
-                    {(["rect", "circle"] as const).map((sh) => {
-                      const activeShape = (cut.shape || "rect") === sh;
-                      return (
+          </CollapsibleSection>
+
+          {/* 3. Shape, Cutouts & Pattern */}
+          <CollapsibleSection title="Shape, Cutouts & Pattern" storageKey="inspector_floor_shape" defaultOpen>
+            <div className="space-y-1.5">
+              <span className={`block ${SUB_HEADER}`}>Pattern</span>
+              <div className="grid grid-cols-3 gap-1">
+                {PATTERNS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => updateActiveFloor({ pattern: p.id })}
+                    className={`rounded border px-1.5 py-1 text-[10px] ${
+                      activeFloor.pattern === p.id
+                        ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001]"
+                        : "border-white/10 hover:bg-secondary"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(() => {
+              const maxR = Number((Math.min(activeFloor.width_m ?? 8, activeFloor.depth_m ?? 8) / 2).toFixed(2));
+              const baseR = Math.min(maxR, Math.max(0, activeFloor.corner_radius_m ?? 0));
+              const radii: [number, number, number, number] = activeFloor.corner_radii_m
+                ? [
+                    Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[0] ?? 0)),
+                    Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[1] ?? 0)),
+                    Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[2] ?? 0)),
+                    Math.min(maxR, Math.max(0, activeFloor.corner_radii_m[3] ?? 0)),
+                  ]
+                : [baseR, baseR, baseR, baseR];
+              const edges: [number, number, number, number] = activeFloor.edge_curves_m
+                ? [
+                    activeFloor.edge_curves_m[0] ?? 0,
+                    activeFloor.edge_curves_m[1] ?? 0,
+                    activeFloor.edge_curves_m[2] ?? 0,
+                    activeFloor.edge_curves_m[3] ?? 0,
+                  ]
+                : [0, 0, 0, 0];
+              const hasAnyCurve = radii.some((v) => v > 0) || edges.some((v) => Math.abs(v) > 0.005);
+
+              return (
+                <div className="space-y-1.5 border-t border-white/10 pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className={SUB_HEADER}>Corner Curve (All)</span>
+                    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                      <span>{baseR.toFixed(2)} m</span>
+                      {hasAnyCurve && (
                         <button
-                          key={sh}
                           type="button"
                           onClick={() =>
                             updateActiveFloor({
-                              cutouts: (activeFloor.cutouts || []).map((c) =>
-                                c.id === cut.id ? { ...c, shape: sh } : c
-                              ),
+                              corner_radius_m: 0,
+                              corner_radii_m: [0, 0, 0, 0],
+                              edge_curves_m: [0, 0, 0, 0],
                             })
                           }
-                          className={`rounded border px-1.5 py-0.5 text-[9px] font-medium transition ${
-                            activeShape
-                              ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                              : "border-white/10 text-muted-foreground hover:bg-secondary"
-                          }`}
+                          className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
                         >
-                          {sh === "rect" ? "Square" : "Circle"}
+                          Reset
                         </button>
-                      );
-                    })}
+                      )}
+                    </div>
                   </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={maxR}
+                    step={0.01}
+                    value={baseR}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      updateActiveFloor({
+                        corner_radius_m: next,
+                        corner_radii_m: [next, next, next, next],
+                      });
+                    }}
+                    className="w-full accent-[#7ee85a]"
+                  />
+
+                  <CollapsibleSection title="Per-Corner Radius" defaultOpen={false}>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["Top Left", "Top Right", "Bottom Right", "Bottom Left"] as const).map((label, idx) => (
+                        <label key={label} className="block space-y-0.5">
+                          <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                            <span>{label}</span>
+                            <span>{radii[idx].toFixed(2)}m</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={maxR}
+                            step={0.01}
+                            value={radii[idx]}
+                            onChange={(e) => {
+                              const next: [number, number, number, number] = [...radii] as [number, number, number, number];
+                              next[idx] = Number(e.target.value);
+                              updateActiveFloor({ corner_radii_m: next });
+                            }}
+                            className="w-full accent-[#7ee85a]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </CollapsibleSection>
+
+                  <CollapsibleSection title="Edge Curves (Match Wall)" defaultOpen={false}>
+                    <div className="space-y-1.5">
+                      {(["Back Edge (-Z)", "Right Edge (+X)", "Front Edge (+Z)", "Left Edge (-X)"] as const).map(
+                        (label, idx) => (
+                          <label key={label} className="block space-y-0.5">
+                            <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                              <span>{label}</span>
+                              <span>{edges[idx].toFixed(2)}m</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-3}
+                              max={3}
+                              step={0.01}
+                              value={edges[idx]}
+                              onChange={(e) => {
+                                const next: [number, number, number, number] = [...edges] as [
+                                  number,
+                                  number,
+                                  number,
+                                  number,
+                                ];
+                                next[idx] = Number(e.target.value);
+                                updateActiveFloor({ edge_curves_m: next });
+                              }}
+                              className="w-full accent-[#7ee85a]"
+                            />
+                          </label>
+                        )
+                      )}
+                    </div>
+                  </CollapsibleSection>
+                </div>
+              );
+            })()}
+
+            <div className="border-t border-white/10 pt-2">
+              <CollapsibleSection
+                title="Floor Cutouts"
+                defaultOpen
+                badge={
+                  <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                    {(activeFloor.cutouts || []).length}
+                  </span>
+                }
+                headerAction={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const existing = activeFloor.cutouts || [];
+                      updateActiveFloor({
+                        cutouts: [
+                          ...existing,
+                          {
+                            id: `cut-${Date.now()}`,
+                            x: 0,
+                            z: 0,
+                            width_m: 1.2,
+                            depth_m: 2.8,
+                            shape: "rect",
+                          },
+                        ],
+                      });
+                    }}
+                    className="rounded border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#7ee85a] hover:bg-[#7ee85a]/20"
+                  >
+                    + Cutout
+                  </button>
+                }
+              >
+                <div className="grid grid-cols-2 gap-1.5 pb-1">
                   <Button
                     type="button"
-                    size="icon"
-                    variant="ghost"
-                    title="Delete cutout"
-                    className="h-5 w-5 text-destructive"
-                    onClick={() =>
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[10px]"
+                    onClick={() => {
+                      const existing = activeFloor.cutouts || [];
                       updateActiveFloor({
-                        cutouts: (activeFloor.cutouts || []).filter((c) => c.id !== cut.id),
-                      })
-                    }
+                        cutouts: [
+                          ...existing,
+                          { id: `cut-${Date.now()}`, x: 0, z: 0, width_m: 1.2, depth_m: 2.8, shape: "rect" },
+                        ],
+                      });
+                    }}
                   >
-                    <Trash2 className="h-3 w-3" />
+                    + Square Gap
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 border-[#7ee85a]/40 text-[10px] text-[#7ee85a] hover:bg-[#7ee85a]/10"
+                    onClick={() => {
+                      const existing = activeFloor.cutouts || [];
+                      updateActiveFloor({
+                        cutouts: [
+                          ...existing,
+                          { id: `cut-${Date.now()}`, x: 0, z: 0, width_m: 2.0, depth_m: 2.0, shape: "circle" },
+                        ],
+                      });
+                    }}
+                  >
+                    + Circle Gap
                   </Button>
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="h-6 w-full border-sky-400/40 text-[9px] text-sky-300 hover:bg-sky-400/10"
-                  onClick={() => {
-                    const cx = (activeFloor.x ?? 0) + cut.x;
-                    const cy = activeFloor.y ?? 0;
-                    const cz = (activeFloor.z ?? 0) + cut.z;
-                    // Find nearest staircase whose top reaches this floor (or closest overall)
-                    const nearbyStair = [...scene.furniture]
-                      .filter((f) => f.shape === "stairs")
-                      .sort((a, b) => {
-                        const da = Math.hypot(a.x - cx, a.z - cz) + Math.abs(a.y + a.height_m - cy) * 2;
-                        const db = Math.hypot(b.x - cx, b.z - cz) + Math.abs(b.y + b.height_m - cy) * 2;
-                        return da - db;
-                      })[0];
-                    const matchedStyle = nearbyStair?.stair_rail_style || "metal";
-                    const matchedH = nearbyStair
-                      ? Math.max(0.6, Math.min(1.4, nearbyStair.stair_rail_height_m ?? 0.95))
-                      : 0.95;
-                    // Orient the 90° opening toward the top of the staircase so you walk straight off onto the floor
-                    const openRot =
-                      nearbyStair && Math.abs(nearbyStair.stair_curve_deg ?? 0) >= 1
-                        ? Math.round(
-                            (nearbyStair.rotation_y_deg ?? 0) +
-                              (nearbyStair.stair_start_deg ?? 0) +
-                              (nearbyStair.stair_curve_deg ?? 0) +
-                              (nearbyStair.top_step_rotate_deg ?? 0) +
-                              180
-                          )
-                        : nearbyStair?.rotation_y_deg ?? 0;
-                    addDivider({
-                      id: `div-ring-${Date.now()}`,
-                      label: `Cutout Ring ${idx + 1}`,
-                      x: cx,
-                      y: cy,
-                      z: cz,
-                      width_m: cut.width_m,
-                      height_m: matchedH,
-                      thickness_m: matchedStyle === "glass" ? 0.03 : matchedStyle === "metal" ? 0.04 : 0.08,
-                      rotation_y_deg: openRot,
-                      color: matchedStyle === "glass" ? "#bae6fd" : matchedStyle === "wood" ? "#9a6b3e" : "#334155",
-                      opacity: matchedStyle === "glass" ? 0.35 : 1,
-                      material_style: matchedStyle,
-                      curve_deg: 270,
-                      curve_radius_m: Number((cut.width_m / 2).toFixed(2)),
-                      curve_radius_z_m: Number((cut.depth_m / 2).toFixed(2)),
-                    });
+                {(activeFloor.cutouts || []).map((cut, idx) => (
+                  <div key={cut.id} className="space-y-1.5 rounded border border-white/10 bg-background/50 p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-medium text-foreground/80">Gap {idx + 1}</span>
+                      <div className="ml-auto flex items-center gap-1">
+                        {(["rect", "circle"] as const).map((sh) => {
+                          const activeShape = (cut.shape || "rect") === sh;
+                          return (
+                            <button
+                              key={sh}
+                              type="button"
+                              onClick={() =>
+                                updateActiveFloor({
+                                  cutouts: (activeFloor.cutouts || []).map((c) =>
+                                    c.id === cut.id ? { ...c, shape: sh } : c
+                                  ),
+                                })
+                              }
+                              className={`rounded border px-1.5 py-0.5 text-[9px] font-medium transition ${
+                                activeShape
+                                  ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                                  : "border-white/10 text-muted-foreground hover:bg-secondary"
+                              }`}
+                            >
+                              {sh === "rect" ? "Square" : "Circle"}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        title="Delete cutout"
+                        className="h-5 w-5 text-destructive"
+                        onClick={() =>
+                          updateActiveFloor({
+                            cutouts: (activeFloor.cutouts || []).filter((c) => c.id !== cut.id),
+                          })
+                        }
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-6 w-full border-sky-400/40 text-[9px] text-sky-300 hover:bg-sky-400/10"
+                      onClick={() => {
+                        const cx = (activeFloor.x ?? 0) + cut.x;
+                        const cy = activeFloor.y ?? 0;
+                        const cz = (activeFloor.z ?? 0) + cut.z;
+                        const nearbyStair = [...scene.furniture]
+                          .filter((f) => f.shape === "stairs")
+                          .sort((a, b) => {
+                            const da = Math.hypot(a.x - cx, a.z - cz) + Math.abs(a.y + a.height_m - cy) * 2;
+                            const db = Math.hypot(b.x - cx, b.z - cz) + Math.abs(b.y + b.height_m - cy) * 2;
+                            return da - db;
+                          })[0];
+                        const matchedStyle = nearbyStair?.stair_rail_style || "metal";
+                        const matchedH = nearbyStair
+                          ? Math.max(0.6, Math.min(1.4, nearbyStair.stair_rail_height_m ?? 0.95))
+                          : 0.95;
+                        const openRot =
+                          nearbyStair && Math.abs(nearbyStair.stair_curve_deg ?? 0) >= 1
+                            ? Math.round(
+                                (nearbyStair.rotation_y_deg ?? 0) +
+                                  (nearbyStair.stair_start_deg ?? 0) +
+                                  (nearbyStair.stair_curve_deg ?? 0) +
+                                  (nearbyStair.top_step_rotate_deg ?? 0) +
+                                  180
+                              )
+                            : nearbyStair?.rotation_y_deg ?? 0;
+                        addDivider({
+                          id: `div-ring-${Date.now()}`,
+                          label: `Cutout Ring ${idx + 1}`,
+                          x: cx,
+                          y: cy,
+                          z: cz,
+                          width_m: cut.width_m,
+                          height_m: matchedH,
+                          thickness_m: matchedStyle === "glass" ? 0.03 : matchedStyle === "metal" ? 0.04 : 0.08,
+                          rotation_y_deg: openRot,
+                          color: matchedStyle === "glass" ? "#bae6fd" : matchedStyle === "wood" ? "#9a6b3e" : "#334155",
+                          opacity: matchedStyle === "glass" ? 0.35 : 1,
+                          material_style: matchedStyle,
+                          curve_deg: 270,
+                          curve_radius_m: Number((cut.width_m / 2).toFixed(2)),
+                          curve_radius_z_m: Number((cut.depth_m / 2).toFixed(2)),
+                        });
+                      }}
+                    >
+                      + Open Cylinder Around Cutout
+                    </Button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <NumInput
+                        label="X"
+                        value={cut.x}
+                        step={0.1}
+                        onChange={(v) =>
+                          updateActiveFloor({
+                            cutouts: (activeFloor.cutouts || []).map((c) =>
+                              c.id === cut.id ? { ...c, x: v } : c
+                            ),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="Z"
+                        value={cut.z}
+                        step={0.1}
+                        onChange={(v) =>
+                          updateActiveFloor({
+                            cutouts: (activeFloor.cutouts || []).map((c) =>
+                              c.id === cut.id ? { ...c, z: v } : c
+                            ),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="Width"
+                        value={cut.width_m}
+                        step={0.1}
+                        min={0.2}
+                        onChange={(v) =>
+                          updateActiveFloor({
+                            cutouts: (activeFloor.cutouts || []).map((c) =>
+                              c.id === cut.id ? { ...c, width_m: Math.max(0.2, v) } : c
+                            ),
+                          })
+                        }
+                      />
+                      <NumInput
+                        label="Depth"
+                        value={cut.depth_m}
+                        step={0.1}
+                        min={0.2}
+                        onChange={(v) =>
+                          updateActiveFloor({
+                            cutouts: (activeFloor.cutouts || []).map((c) =>
+                              c.id === cut.id ? { ...c, depth_m: Math.max(0.2, v) } : c
+                            ),
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+              </CollapsibleSection>
+            </div>
+
+            <CollapsibleSection title="Plank Size (Patterns)" defaultOpen={false}>
+              <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
+                <NumInput
+                  label="Width (m)"
+                  value={activeFloor.plank_width_m}
+                  step={0.02}
+                  min={0.05}
+                  onChange={(v) => {
+                    const nextW = Math.max(0.05, v);
+                    if (linkPlanks && activeFloor.plank_width_m > 0) {
+                      const ratio = activeFloor.plank_length_m / activeFloor.plank_width_m;
+                      updateActiveFloor({
+                        plank_width_m: nextW,
+                        plank_length_m: Math.max(0.1, Number((nextW * ratio).toFixed(3))),
+                      });
+                    } else {
+                      updateActiveFloor({ plank_width_m: nextW });
+                    }
                   }}
-                >
-                  + Open Cylinder Around Cutout
-                </Button>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <NumInput
-                    label="X"
-                    value={cut.x}
-                    step={0.1}
-                    onChange={(v) =>
-                      updateActiveFloor({
-                        cutouts: (activeFloor.cutouts || []).map((c) =>
-                          c.id === cut.id ? { ...c, x: v } : c
-                        ),
-                      })
-                    }
-                  />
-                  <NumInput
-                    label="Z"
-                    value={cut.z}
-                    step={0.1}
-                    onChange={(v) =>
-                      updateActiveFloor({
-                        cutouts: (activeFloor.cutouts || []).map((c) =>
-                          c.id === cut.id ? { ...c, z: v } : c
-                        ),
-                      })
-                    }
-                  />
-                  <NumInput
-                    label="Width"
-                    value={cut.width_m}
-                    step={0.1}
-                    min={0.2}
-                    onChange={(v) =>
-                      updateActiveFloor({
-                        cutouts: (activeFloor.cutouts || []).map((c) =>
-                          c.id === cut.id ? { ...c, width_m: Math.max(0.2, v) } : c
-                        ),
-                      })
-                    }
-                  />
-                  <NumInput
-                    label="Depth"
-                    value={cut.depth_m}
-                    step={0.1}
-                    min={0.2}
-                    onChange={(v) =>
-                      updateActiveFloor({
-                        cutouts: (activeFloor.cutouts || []).map((c) =>
-                          c.id === cut.id ? { ...c, depth_m: Math.max(0.2, v) } : c
-                        ),
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            ))}
-          </CollapsibleSection>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-7 w-full text-[11px]"
-            onClick={() => {
-              if (scene.walls.length > 0) {
-                let minX = Infinity;
-                let maxX = -Infinity;
-                let minZ = Infinity;
-                let maxZ = -Infinity;
-                for (const w of scene.walls) {
-                  const ht = w.thickness_m / 2;
-                  minX = Math.min(minX, w.x1 - ht, w.x2 - ht);
-                  maxX = Math.max(maxX, w.x1 + ht, w.x2 + ht);
-                  minZ = Math.min(minZ, w.z1 - ht, w.z2 - ht);
-                  maxZ = Math.max(maxZ, w.z1 + ht, w.z2 + ht);
-                }
-                const wallW = maxX - minX;
-                const wallD = maxZ - minZ;
-                updateActiveFloor({
-                  x: Number(((minX + maxX) / 2).toFixed(3)),
-                  z: Number(((minZ + maxZ) / 2).toFixed(3)),
-                  width_m: wallW > 0.5 ? Number(wallW.toFixed(3)) : activeFloor.width_m,
-                  depth_m: wallD > 0.5 ? Number(wallD.toFixed(3)) : activeFloor.depth_m,
-                });
-              } else {
-                updateActiveFloor({
-                  x: Math.round((activeFloor.x ?? 0) / 0.5) * 0.5,
-                  z: Math.round((activeFloor.z ?? 0) / 0.5) * 0.5,
-                });
-              }
-            }}
-          >
-            Snap Floor to Walls
-          </Button>
-          <label className="block space-y-1">
-            <div className="flex justify-between text-[10px] text-muted-foreground">
-              <span>Rotation</span>
-              <span>{activeFloor.rotation_deg}°</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={360}
-              value={activeFloor.rotation_deg}
-              onChange={(e) => updateActiveFloor({ rotation_deg: Number(e.target.value) })}
-              className="w-full accent-[#7ee85a]"
-            />
-          </label>
-          <div className="grid grid-cols-4 gap-1">
-            {[0, 45, 90, 180].map((deg) => (
-              <Button
-                key={deg}
-                size="sm"
-                variant="outline"
-                className="h-6 px-1 text-[10px]"
-                onClick={() => updateActiveFloor({ rotation_deg: deg })}
-              >
-                {deg}°
-              </Button>
-            ))}
-          </div>
-          <CollapsibleSection title="Plank Size (Patterns)" defaultOpen={false}>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-1.5">
-              <NumInput
-                label="Width (m)"
-                value={activeFloor.plank_width_m}
-                step={0.02}
-                min={0.05}
-                onChange={(v) => {
-                  const nextW = Math.max(0.05, v);
-                  if (linkPlanks && activeFloor.plank_width_m > 0) {
-                    const ratio = activeFloor.plank_length_m / activeFloor.plank_width_m;
-                    updateActiveFloor({
-                      plank_width_m: nextW,
-                      plank_length_m: Math.max(0.1, Number((nextW * ratio).toFixed(3))),
-                    });
-                  } else {
-                    updateActiveFloor({ plank_width_m: nextW });
-                  }
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setLinkPlanks((v) => !v)}
-                aria-label={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
-                title={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
-                className={`mb-0.5 flex h-8 w-8 items-center justify-center rounded border transition ${
-                  linkPlanks
-                    ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
-                    : "border-white/15 text-muted-foreground hover:bg-secondary"
-                }`}
-              >
-                {linkPlanks ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
-              </button>
-              <NumInput
-                label="Length (m)"
-                value={activeFloor.plank_length_m}
-                step={0.01}
-                min={0.1}
-                onChange={(v) => {
-                  const nextL = Math.max(0.1, v);
-                  if (linkPlanks && activeFloor.plank_length_m > 0) {
-                    const ratio = activeFloor.plank_width_m / activeFloor.plank_length_m;
-                    updateActiveFloor({
-                      plank_length_m: nextL,
-                      plank_width_m: Math.max(0.05, Number((nextL * ratio).toFixed(3))),
-                    });
-                  } else {
-                    updateActiveFloor({ plank_length_m: nextL });
-                  }
-                }}
-              />
-            </div>
-          </CollapsibleSection>
-
-          {/* Wood tone presets */}
-          <div className="space-y-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Wood Tones
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { label: "Default (Original)", color: "#ffffff", isDefault: true },
-                { label: "Oxi White", color: "#e8e2d8" },
-                { label: "Natural Oak", color: "#c9a87d" },
-                { label: "Honey", color: "#d49a52" },
-                { label: "Walnut", color: "#8c6244" },
-                { label: "Smoked", color: "#6e655d" },
-                { label: "Ebony", color: "#3d3835" },
-              ].map((tone) => (
+                />
                 <button
-                  key={tone.label}
                   type="button"
-                  title={tone.label}
-                  onClick={() => updateActiveFloor({ base_color: tone.color })}
-                  className={`relative h-6 w-6 rounded-full border transition ${
-                    activeFloor.base_color.toLowerCase() === tone.color
-                      ? "scale-110 border-[#7ee85a] ring-1 ring-[#7ee85a]"
-                      : "border-white/25"
+                  onClick={() => setLinkPlanks((v) => !v)}
+                  aria-label={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
+                  title={linkPlanks ? "Unlink plank proportions" : "Link plank proportions"}
+                  className={`mb-0.5 flex h-8 w-8 items-center justify-center rounded border transition ${
+                    linkPlanks
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                      : "border-white/15 text-muted-foreground hover:bg-secondary"
                   }`}
-                  style={{ backgroundColor: tone.color }}
                 >
-                  {tone.isDefault && (
-                    <span className="sr-only">Default</span>
-                  )}
+                  {linkPlanks ? <Link2 className="h-3.5 w-3.5" /> : <Unlink2 className="h-3.5 w-3.5" />}
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Active texture preview label above upload control */}
-          {activeFloor.albedo_url && (
-            <div className="flex items-center gap-2 rounded border border-white/10 bg-background/60 px-2 py-1.5 text-[11px]">
-              <img
-                src={activeFloor.albedo_url}
-                alt={activeFloor.name}
-                className="h-6 w-6 shrink-0 rounded border border-white/20 object-cover"
-              />
-              <span className="min-w-0 flex-1 truncate text-foreground/90">
-                {activeFloor.name}
-              </span>
-            </div>
-          )}
-
-          {/* Custom texture upload -> saves persistently to Supabase Storage & Materials library */}
-          <div className="flex items-center gap-1.5">
-            <label className="flex h-8 flex-1 cursor-pointer items-center justify-center rounded border border-dashed border-white/20 px-2 text-[11px] text-white/80 hover:bg-secondary">
-              Upload Custom Texture Image
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  const localUrl = URL.createObjectURL(f);
-                  updateActiveFloor({ albedo_url: localUrl, name: f.name, base_color: "#ffffff" });
-
-                  if (!supabase || !user) {
-                    setTexStatus("Previewing locally (sign in to save permanently).");
-                    return;
-                  }
-                  setTexStatus("Uploading to Materials library...");
-                  try {
-                    const safeName = f.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-                    const storagePath = `${user.id}/materials/${Date.now()}_${safeName}`;
-                    const { error: upErr } = await supabase.storage
-                      .from("room-media")
-                      .upload(storagePath, f, { upsert: true, contentType: f.type });
-                    if (upErr) throw upErr;
-
-                    const { data: signed, error: signErr } = await supabase.storage
-                      .from("room-media")
-                      .createSignedUrl(storagePath, 60 * 60 * 24 * 365);
-                    if (signErr || !signed?.signedUrl) {
-                      throw signErr || new Error("Could not create a persistent signed URL for this texture.");
+                <NumInput
+                  label="Length (m)"
+                  value={activeFloor.plank_length_m}
+                  step={0.01}
+                  min={0.1}
+                  onChange={(v) => {
+                    const nextL = Math.max(0.1, v);
+                    if (linkPlanks && activeFloor.plank_length_m > 0) {
+                      const ratio = activeFloor.plank_width_m / activeFloor.plank_length_m;
+                      updateActiveFloor({
+                        plank_length_m: nextL,
+                        plank_width_m: Math.max(0.05, Number((nextL * ratio).toFixed(3))),
+                      });
+                    } else {
+                      updateActiveFloor({ plank_length_m: nextL });
                     }
-                    const persistentUrl = signed.signedUrl;
+                  }}
+                />
+              </div>
+            </CollapsibleSection>
+          </CollapsibleSection>
 
-                    const { error: matErr } = await supabase.from("flooring_materials").insert({
-                      user_id: user.id,
-                      name: f.name.replace(/\.[^.]+$/, ""),
-                      pattern: activeFloor.pattern || "straight",
-                      base_color: "#ffffff",
-                      grout_color: activeFloor.grout_color || "#5b554c",
-                      plank_width_m: activeFloor.plank_width_m || 0.18,
-                      plank_length_m: activeFloor.plank_length_m || 1.2,
-                      albedo_url: persistentUrl,
-                    });
-                    if (matErr) throw matErr;
-
-                    updateActiveFloor({ albedo_url: persistentUrl, name: f.name, base_color: "#ffffff" });
-                    bumpLibraryRevision();
-                    setTexStatus("Saved to Materials library ✓");
-                  } catch (err) {
-                    setTexStatus(
-                      err instanceof Error ? `Upload failed: ${err.message}` : "Could not save texture."
-                    );
-                  }
-                }}
-              />
-            </label>
-            {activeFloor.albedo_url && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                title="Remove custom texture"
-                onClick={() => {
-                  const curBase = activeFloor.base_color?.toLowerCase();
-                  updateActiveFloor({
-                    albedo_url: null,
-                    normal_url: null,
-                    roughness_url: null,
-                    base_color: !curBase || curBase === "#ffffff" ? "#b8956a" : activeFloor.base_color,
-                  });
-                  setTexStatus("Custom texture removed.");
-                }}
-                className="h-8 shrink-0 px-2 text-[10px] text-destructive hover:border-destructive/50 hover:text-destructive"
-              >
-                Clear
-              </Button>
-            )}
-          </div>
-          {texStatus && (
-            <p
-              className={`text-[10px] ${
-                texStatus.toLowerCase().includes("fail") || texStatus.toLowerCase().includes("could not")
-                  ? "text-amber-300"
-                  : "text-[#7ee85a]"
-              }`}
-            >
-              {texStatus}
-            </p>
-          )}
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <label className="flex items-center justify-between">
-              <span className="text-muted-foreground">Base</span>
-              <input
-                type="color"
-                value={activeFloor.base_color}
-                onChange={(e) => updateActiveFloor({ base_color: e.target.value })}
-                className="h-6 w-8 cursor-pointer rounded border"
-              />
-            </label>
-            <label className="flex items-center justify-between">
-              <span className="text-muted-foreground">Grout</span>
-              <input
-                type="color"
-                value={activeFloor.grout_color}
-                onChange={(e) => updateActiveFloor({ grout_color: e.target.value })}
-                className="h-6 w-8 cursor-pointer rounded border"
-              />
-            </label>
-          </div>
-          {/* Floor Surfaces — matches Wall Surfaces dual-side layout, opens Materials Picker instead of direct upload */}
-          <div className="space-y-2 rounded-md border border-white/10 bg-background/50 p-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Floor Surfaces
-            </span>
+          {/* 4. Surfaces & Tint (Always at the bottom) */}
+          <CollapsibleSection title="Surfaces & Tint" storageKey="inspector_surfaces" defaultOpen>
             {(["top", "bottom"] as const).map((side) => {
               const label = side === "top" ? "Top (Walkable Floor)" : "Bottom (Underside / Ceiling)";
               const colorKey = side === "top" ? "base_color" : "bottom_color";
@@ -3849,9 +3805,12 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               const currentTex = activeFloor[texKey];
               const currentTransform = activeFloor[transformKey];
               return (
-                <div key={side} className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-foreground/85">{label}</span>
+                <div
+                  key={side}
+                  className={`space-y-1.5 ${side === "bottom" ? "border-t border-white/10 pt-2" : ""}`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={SUB_HEADER}>{label}</span>
                     <input
                       type="color"
                       value={currentColor}
@@ -3902,11 +3861,67 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </div>
               );
             })}
-            <p className="text-[9px] text-muted-foreground">
+
+            <p className={HINT_TEXT}>
               To upload a new texture image, use <strong>Upload Asset</strong> in the Textures &amp; Materials panel.
             </p>
-          </div>
-        </CollapsibleSection>
+
+            {/* Wood tone presets & Tint colors at the bottom */}
+            <div className="space-y-2 border-t border-white/10 pt-2">
+              <div className="space-y-1">
+                <span className={`block ${SUB_HEADER}`}>Wood Tones</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "Default (Original)", color: "#ffffff", isDefault: true },
+                    { label: "Oxi White", color: "#e8e2d8" },
+                    { label: "Natural Oak", color: "#c9a87d" },
+                    { label: "Honey", color: "#d49a52" },
+                    { label: "Walnut", color: "#8c6244" },
+                    { label: "Smoked", color: "#6e655d" },
+                    { label: "Ebony", color: "#3d3835" },
+                  ].map((tone) => (
+                    <button
+                      key={tone.label}
+                      type="button"
+                      title={tone.label}
+                      onClick={() => updateActiveFloor({ base_color: tone.color })}
+                      className={`relative h-6 w-6 rounded-full border transition ${
+                        activeFloor.base_color.toLowerCase() === tone.color
+                          ? "scale-110 border-[#7ee85a] ring-1 ring-[#7ee85a]"
+                          : "border-white/25"
+                      }`}
+                      style={{ backgroundColor: tone.color }}
+                    >
+                      {tone.isDefault && (
+                        <span className="sr-only">Default</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11px]">
+                <label className="flex items-center justify-between">
+                  <span className={CTRL_LABEL}>Base Tint</span>
+                  <input
+                    type="color"
+                    value={activeFloor.base_color}
+                    onChange={(e) => updateActiveFloor({ base_color: e.target.value })}
+                    className="h-6 w-8 cursor-pointer rounded border"
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span className={CTRL_LABEL}>Grout Tint</span>
+                  <input
+                    type="color"
+                    value={activeFloor.grout_color}
+                    onChange={(e) => updateActiveFloor({ grout_color: e.target.value })}
+                    className="h-6 w-8 cursor-pointer rounded border"
+                  />
+                </label>
+              </div>
+            </div>
+          </CollapsibleSection>
+        </div>
       )}
       {matPickerTarget && (
         <div

@@ -140,6 +140,8 @@ export interface FurnitureItem {
   /** Optional sliding lift door opening (0 = closed, 1 = fully open). */
   lift_door_open?: number;
   lift_has_doors?: boolean;
+  /** Optional custom color for the sliding lift doors on hollow_box. */
+  lift_door_color?: string;
   stair_landing?: boolean;
   stair_landing_depth_m?: number;
   stair_landing_width_m?: number;

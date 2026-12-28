@@ -411,7 +411,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 ]}
               />
               <meshStandardMaterial
-                color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                color={outOfBounds ? "#ef4444" : item.color}
                 roughness={0.55}
                 metalness={0.05}
               />
@@ -421,7 +421,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               <mesh position={[0, item.height_m / 2, -item.depth_m * 0.25]} castShadow receiveShadow>
                 <boxGeometry args={[item.width_m, item.height_m, item.depth_m * 0.5]} />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.55}
                   metalness={0.05}
                 />
@@ -433,7 +433,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               >
                 <boxGeometry args={[item.width_m * 0.5, item.height_m, item.depth_m * 0.5]} />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.55}
                   metalness={0.05}
                 />
@@ -444,7 +444,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               <mesh position={[0, (item.height_m * 0.65) / 2, 0]} castShadow receiveShadow>
                 <boxGeometry args={[item.width_m, item.height_m * 0.65, item.depth_m]} />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.55}
                   metalness={0.05}
                   side={THREE.DoubleSide}
@@ -459,7 +459,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               >
                 <cylinderGeometry args={[item.width_m / 2, item.width_m / 2, item.depth_m, 24, 1, false, 0, Math.PI]} />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.55}
                   metalness={0.05}
                   side={THREE.DoubleSide}
@@ -472,7 +472,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const steps = Math.max(2, Math.min(60, Math.round(item.stair_steps ?? 10)));
                 const curveDeg = item.stair_curve_deg ?? 0;
                 const stepH = item.height_m / steps;
-                const color = outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color;
+                const color = outOfBounds ? "#ef4444" : item.color;
                 const stairMat = item.stair_material || "default";
                 const treadColor = outOfBounds
                   ? "#ef4444"
@@ -1223,7 +1223,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
                 <boxGeometry args={[item.width_m, 0.12, item.depth_m]} />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.5}
                   metalness={0.05}
                 />
@@ -1238,7 +1238,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   ]}
                 />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.5}
                   metalness={0.05}
                 />
@@ -1246,7 +1246,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               <mesh position={[0, item.height_m - 0.06, 0]} castShadow receiveShadow>
                 <boxGeometry args={[item.width_m, 0.12, item.depth_m]} />
                 <meshStandardMaterial
-                  color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                  color={outOfBounds ? "#ef4444" : item.color}
                   roughness={0.5}
                   metalness={0.05}
                 />
@@ -1262,7 +1262,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
               const innerW = Math.max(0.2, w - wt * 2);
               const panelW = innerW / 2;
               const slideOffset = doorOpen * (panelW * 0.92);
-              const boxCol = outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color;
+              const boxCol = outOfBounds ? "#ef4444" : item.color;
+              const liftDoorCol = item.lift_door_color || "#94a3b8";
               return (
                 <group>
                   {/* Back wall (-Z) */}
@@ -1295,11 +1296,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     <>
                       <mesh position={[-panelW / 2 - slideOffset, h / 2, d / 2 - wt / 2]} castShadow receiveShadow>
                         <boxGeometry args={[panelW - 0.005, h - wt, Math.max(0.025, wt * 0.5)]} />
-                        <meshStandardMaterial color="#94a3b8" roughness={0.28} metalness={0.82} />
+                        <meshStandardMaterial color={liftDoorCol} roughness={0.28} metalness={0.82} />
                       </mesh>
                       <mesh position={[panelW / 2 + slideOffset, h / 2, d / 2 - wt / 2]} castShadow receiveShadow>
                         <boxGeometry args={[panelW - 0.005, h - wt, Math.max(0.025, wt * 0.5)]} />
-                        <meshStandardMaterial color="#94a3b8" roughness={0.28} metalness={0.82} />
+                        <meshStandardMaterial color={liftDoorCol} roughness={0.28} metalness={0.82} />
                       </mesh>
                     </>
                   )}
@@ -1310,7 +1311,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
             <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
               <boxGeometry args={[item.width_m, item.height_m, item.depth_m]} />
               <meshStandardMaterial
-                color={outOfBounds ? "#ef4444" : isSelected ? "#d97706" : item.color}
+                color={outOfBounds ? "#ef4444" : item.color}
                 roughness={0.55}
                 metalness={0.05}
                 side={THREE.DoubleSide}
