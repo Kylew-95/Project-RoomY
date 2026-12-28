@@ -467,6 +467,25 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   return new THREE.TubeGeometry(curve, Math.max(24, pts.length * 4), 0.025, 8, false);
                 };
 
+                const makeSlopedRibbonGeo = (bottomPts: THREE.Vector3[], topPts: THREE.Vector3[]) => {
+                  if (bottomPts.length < 2 || topPts.length !== bottomPts.length) return null;
+                  const positions: number[] = [];
+                  for (let i = 0; i < bottomPts.length - 1; i++) {
+                    const b1 = bottomPts[i];
+                    const b2 = bottomPts[i + 1];
+                    const t1 = topPts[i];
+                    const t2 = topPts[i + 1];
+                    // Triangle 1
+                    positions.push(b1.x, b1.y, b1.z, b2.x, b2.y, b2.z, t2.x, t2.y, t2.z);
+                    // Triangle 2
+                    positions.push(b1.x, b1.y, b1.z, t2.x, t2.y, t2.z, t1.x, t1.y, t1.z);
+                  }
+                  const geo = new THREE.BufferGeometry();
+                  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+                  geo.computeVertexNormals();
+                  return geo;
+                };
+
                 if (Math.abs(curveDeg) < 1) {
                   const stepD = item.depth_m / steps;
                   const sideRails =
@@ -576,89 +595,92 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                               <meshStandardMaterial color={treadColor} roughness={treadRough} metalness={treadMetal} />
                             )}
                           </mesh>
-                          {spiralRails.map((sr, rIdx) => (
-                            <mesh key={rIdx} position={[sr.r, railH / 2, 0]} castShadow>
-                              <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
-                              <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
-                            </mesh>
-                          ))}
+                          {spiralRails
+                            .filter((sr) => !sr.props.isGlass && !sr.props.isBrick)
+                            .map((sr, rIdx) => (
+                              <mesh key={rIdx} position={[sr.r, railH / 2, 0]} castShadow>
+                                <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
+                                <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
+                              </mesh>
+                            ))}
                         </group>
                       );
                     })}
                     {spiralRails.map((sr, rIdx) => {
-                      const pts = Array.from({ length: steps }).map((_, idx) => {
+                      const topPts = Array.from({ length: steps }).map((_, idx) => {
                         const t = steps > 1 ? idx / (steps - 1) : 0;
                         const angle = startRad + t * totalRad;
                         const y = stepH * (idx + 1) - stepH / 2 + railH;
                         // Matches group rotation=[0, angle, 0] local point [sr.r, 0, 0]
                         return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
                       });
-                      const tube = makeRailTube(pts);
-                      return tube ? (
+                      const tube = makeRailTube(topPts);
+                      if (!tube) return null;
+                      if (sr.props.isGlass) {
+                        return (
+                          <mesh key={`srail-${rIdx}`} geometry={tube}>
+                            <meshPhysicalMaterial
+                              color="#e0f2fe"
+                              transparent
+                              opacity={0.7}
+                              roughness={0.08}
+                              metalness={0.15}
+                            />
+                          </mesh>
+                        );
+                      }
+                      return (
                         <mesh key={`srail-${rIdx}`} geometry={tube} castShadow>
                           <meshStandardMaterial color={sr.props.color} roughness={sr.props.roughness} metalness={sr.props.metalness} />
                         </mesh>
-                      ) : null;
+                      );
                     })}
                     {spiralRails
                       .filter((sr) => sr.props.isGlass)
-                      .map((sr, rIdx) => (
-                        <group key={`sglass-${rIdx}`}>
-                          {Array.from({ length: steps - 1 }).map((_, idx) => {
-                            const t1 = idx / (steps - 1);
-                            const t2 = (idx + 1) / (steps - 1);
-                            const a1 = startRad + t1 * totalRad;
-                            const a2 = startRad + t2 * totalRad;
-                            const midA = (a1 + a2) / 2;
-                            const y1 = stepH * (idx + 1) - stepH / 2;
-                            const segLen = Math.max(0.08, Math.abs(a2 - a1) * sr.r * 1.05);
-                            return (
-                              <mesh
-                                key={idx}
-                                position={[Math.cos(midA) * sr.r, y1 + railH / 2, -Math.sin(midA) * sr.r]}
-                                rotation={[0, midA + Math.PI / 2, 0]}
-                              >
-                                <boxGeometry args={[segLen, Math.max(0.2, railH - 0.08), 0.02]} />
-                                <meshPhysicalMaterial
-                                  color="#bae6fd"
-                                  transparent
-                                  opacity={0.35}
-                                  roughness={0.12}
-                                  metalness={0.05}
-                                  side={THREE.DoubleSide}
-                                />
-                              </mesh>
-                            );
-                          })}
-                        </group>
-                      ))}
+                      .map((sr, rIdx) => {
+                        const bottomPts = Array.from({ length: steps }).map((_, idx) => {
+                          const t = steps > 1 ? idx / (steps - 1) : 0;
+                          const angle = startRad + t * totalRad;
+                          const y = stepH * (idx + 1) - stepH / 2;
+                          return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
+                        });
+                        const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
+                        const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
+                        return ribbon ? (
+                          <mesh key={`sglass-${rIdx}`} geometry={ribbon}>
+                            <meshPhysicalMaterial
+                              color="#bae6fd"
+                              transparent
+                              opacity={0.34}
+                              roughness={0.1}
+                              metalness={0.08}
+                              side={THREE.DoubleSide}
+                            />
+                          </mesh>
+                        ) : null;
+                      })}
                     {spiralRails
                       .filter((sr) => sr.props.isBrick)
-                      .map((sr, rIdx) => (
-                        <group key={`sbrick-${rIdx}`}>
-                          {Array.from({ length: steps - 1 }).map((_, idx) => {
-                            const t1 = idx / (steps - 1);
-                            const t2 = (idx + 1) / (steps - 1);
-                            const a1 = startRad + t1 * totalRad;
-                            const a2 = startRad + t2 * totalRad;
-                            const midA = (a1 + a2) / 2;
-                            const y1 = stepH * (idx + 1) - stepH / 2;
-                            const segLen = Math.max(0.08, Math.abs(a2 - a1) * sr.r * 1.08);
-                            return (
-                              <mesh
-                                key={idx}
-                                position={[Math.cos(midA) * sr.r, y1 + railH / 2, -Math.sin(midA) * sr.r]}
-                                rotation={[0, midA + Math.PI / 2, 0]}
-                                castShadow
-                                receiveShadow
-                              >
-                                <boxGeometry args={[segLen, railH, 0.11]} />
-                                <meshStandardMaterial color={sr.props.color} roughness={0.92} metalness={0.02} />
-                              </mesh>
-                            );
-                          })}
-                        </group>
-                      ))}
+                      .map((sr, rIdx) => {
+                        const bottomPts = Array.from({ length: steps }).map((_, idx) => {
+                          const t = steps > 1 ? idx / (steps - 1) : 0;
+                          const angle = startRad + t * totalRad;
+                          const y = stepH * (idx + 1) - stepH / 2;
+                          return new THREE.Vector3(Math.cos(angle) * sr.r, y, -Math.sin(angle) * sr.r);
+                        });
+                        const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
+                        const ribbon = makeSlopedRibbonGeo(bottomPts, topPts);
+                        return ribbon ? (
+                          <mesh key={`sbrick-${rIdx}`} geometry={ribbon} castShadow receiveShadow>
+                            <meshStandardMaterial
+                              color={sr.props.color}
+                              roughness={0.92}
+                              metalness={0.02}
+                              side={THREE.DoubleSide}
+                            />
+                          </mesh>
+                        ) : null;
+                      })}
                   </group>
                 );
               })()}
