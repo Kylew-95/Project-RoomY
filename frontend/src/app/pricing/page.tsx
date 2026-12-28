@@ -7,134 +7,20 @@ import { Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import {
+  AUDIENCE_TABS,
+  PLANS_BY_TAB,
+  TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP,
+  TEAM_PLUS_PLATFORM_FEE_LABEL,
+  TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP,
+  computePlanTotals,
+  type AudienceTab,
+  type BillingCycle,
+} from "@/lib/plans";
 import { startCheckout } from "@/lib/stripe";
 import { useAuth } from "@/components/layout/AuthProvider";
 
-type AudienceTab = "my_plan" | "team" | "business";
-type BillingCycle = "monthly" | "annual";
-
-interface TierDef {
-  id: "free" | "pro" | "studio" | "business";
-  name: string;
-  monthlyGbp: number;
-  annualMonthlyGbp: number;
-  description: string;
-  highlighted?: boolean;
-  cta?: string;
-  features: string[];
-}
-
-const AUDIENCE_TABS: { id: AudienceTab; label: string; subtitle: string }[] = [
-  { id: "my_plan", label: "My Plan", subtitle: "Personal projects & solo designers" },
-  { id: "team", label: "Team Plan", subtitle: "Small studios collaborating on client rooms" },
-  { id: "business", label: "Business Plan", subtitle: "Agencies, showrooms & custom volume" },
-];
-
-const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
-  my_plan: [
-    {
-      id: "free",
-      name: "Starter",
-      monthlyGbp: 0,
-      annualMonthlyGbp: 0,
-      description: "Explore the blank-canvas 3D studio and parametric walls.",
-      features: [
-        "Unlimited blank-canvas 2D & 3D editing",
-        "3 direct .glb uploads / month",
-        "0 AI 3D conversions (manual only)",
-        "Live PBR flooring & .glb export",
-      ],
-    },
-    {
-      id: "pro",
-      name: "Pro",
-      monthlyGbp: 19,
-      annualMonthlyGbp: 14,
-      description: "For homeowners and solo renovators planning full rooms.",
-      highlighted: true,
-      features: [
-        "Everything in Starter",
-        "15 AI 3D credits / month",
-        "10 direct .glb uploads / month",
-        "URL-to-furniture, floorplan & Exact Fit locks",
-        "Saved material library (carpet, wood, tile)",
-        "HD AI renders via Replicate",
-      ],
-    },
-    {
-      id: "studio",
-      name: "Studio",
-      monthlyGbp: 49,
-      annualMonthlyGbp: 37,
-      description: "For interior designers handling multiple client spaces.",
-      features: [
-        "Everything in Pro",
-        "50 AI 3D credits / month",
-        "50 direct .glb uploads / month",
-        "Walkthrough video-to-3D & priority queues",
-        "4K AI renders & custom textures",
-        "Saved group assemblies (coming soon)",
-      ],
-    },
-  ],
-  team: [
-    {
-      id: "team" as "studio",
-      name: "RoomY Team Studio",
-      monthlyGbp: 49,
-      annualMonthlyGbp: 37,
-      description: "Core collaborative workspace for freelance duos & boutique design teams.",
-      highlighted: false,
-      features: [
-        "Everything in solo Studio",
-        "Shared team workspace & collaborative projects",
-        "50 AI 3D credits / seat / month",
-        "50 direct .glb uploads / seat / month",
-        "Basic team roles (Owner / Member)",
-        "Standard read-only share links",
-        "Centralized team billing",
-      ],
-    },
-    {
-      id: "team_plus" as "business",
-      name: "RoomY Team Plus",
-      monthlyGbp: 54,
-      annualMonthlyGbp: 41,
-      description: "£54/seat/mo + £299/mo team platform fee for full libraries, roles, BYOK AI & priority queue.",
-      highlighted: true,
-      cta: "Choose Team Plus",
-      features: [
-        "Everything in RoomY Team Studio",
-        "+100 pooled bonus AI 3D credits / month (capped)",
-        "Bring your own AI API keys (Claude, OpenAI, Gemini)",
-        "Shared team asset & material library",
-        "Granular role permissions (Admin / Designer / Viewer)",
-        "Branded client moodboards & 360° share links",
-        "Version history & reusable room templates",
-        "Priority conversion queue & team onboarding",
-      ],
-    },
-  ],
-  business: [
-    {
-      id: "business",
-      name: "Business",
-      monthlyGbp: 0,
-      annualMonthlyGbp: 0,
-      description: "Full commercial setup for interior agencies & furniture showrooms.",
-      highlighted: true,
-      cta: "Contact Sales Team",
-      features: [
-        "Everything in Team Studio",
-        "Multi-seat collaboration & shared library (planned)",
-        "API access for catalog-to-3D pipelines (planned)",
-        "360° panorama & walkthrough exports (planned)",
-        "Branded client presentation profiles (planned)",
-        "Priority support & training sessions",
-      ],
-    },
-  ],
-};
+const TIERS_BY_TAB = PLANS_BY_TAB;
 
 const COMPARISON_ROWS: { feature: string; starter: string; pro: string; studio: string; business: string }[] = [
   { feature: "2D / 3D Parametric Studio", starter: "Included", pro: "Included", studio: "Included", business: "Included" },
@@ -267,9 +153,10 @@ export default function PricingPage() {
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
               <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
               <span className="font-semibold text-white">
-                +£{cycle === "annual" ? 224 : 299}/mo flat for Team Plus
+                +£{cycle === "annual" ? TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP : TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP}/mo flat for Team Plus
               </span>
             </div>
+            <p className="mt-1 text-[10px] text-white/45">{TEAM_PLUS_PLATFORM_FEE_LABEL}</p>
           </div>
         )}
 
@@ -332,26 +219,19 @@ export default function PricingPage() {
       >
         {activeTiers.map((tier) => {
           const live = cycle === "monthly" ? livePrices[tier.id] : undefined;
-          const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
-          const isTeamStudio = (tier.id as string) === "team";
-          const isTeamPlus = (tier.id as string) === "team_plus";
-          const plusFee = cycle === "annual" ? 224 : 299;
-          const seatMult = isTeamStudio || isTeamPlus ? teamSeats : 1;
-          const extraAnnual = isTeamPlus ? 224 * 12 : 0;
-          const extraSavingsAnnual = isTeamPlus ? (299 - 224) * 12 : 0;
-          const annualTotal = tier.annualMonthlyGbp * 12 * seatMult + extraAnnual;
-          const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12 * seatMult + extraSavingsAnnual;
+          const { seatMonthly, platformFeeMonthly, monthlyTotal, annualTotal, annualSavings } =
+            computePlanTotals(tier, cycle, teamSeats);
+          const isTeamStudio = tier.id === "team";
+          const isTeamPlus = tier.id === "team_plus";
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
-          const displayPrice = isTeamStudio
-            ? `£${priceNum * teamSeats}`
-            : isTeamPlus
-              ? `£${priceNum * teamSeats + plusFee}`
-              : live?.price_formatted || `£${priceNum}`;
+          const displayPrice = isTeamStudio || isTeamPlus
+            ? `£${monthlyTotal.toLocaleString("en-GB")}`
+            : live?.price_formatted || `£${seatMonthly}`;
           const displayPeriod = isTeamStudio
-            ? `/mo total (£${priceNum}/seat × ${teamSeats})`
+            ? `/mo total (£${seatMonthly}/seat × ${teamSeats})`
             : isTeamPlus
-              ? `/mo total (£${priceNum}/seat × ${teamSeats} + £${plusFee} platform fee)`
+              ? `/mo total (£${seatMonthly}/seat × ${teamSeats} + £${platformFeeMonthly} platform fee)`
               : live?.interval
                 ? `/${live.interval}`
                 : "/month";

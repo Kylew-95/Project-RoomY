@@ -6,131 +6,17 @@ import { ArrowLeft, Check, CreditCard, Info, X } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api } from "@/lib/api";
+import {
+  AUDIENCE_TABS,
+  PLANS_BY_TAB,
+  TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP,
+  TEAM_PLUS_PLATFORM_FEE_LABEL,
+  TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP,
+  computePlanTotals,
+  type AudienceTab,
+  type BillingCycle,
+} from "@/lib/plans";
 import { openBillingPortal, startCheckout } from "@/lib/stripe";
-
-type AudienceTab = "my_plan" | "team" | "business";
-type BillingCycle = "monthly" | "annual";
-
-interface PlanCardDef {
-  id: "free" | "pro" | "studio" | "business";
-  name: string;
-  monthlyGbp: number;
-  annualMonthlyGbp: number;
-  desc: string;
-  highlighted?: boolean;
-  cta?: string;
-  features: string[];
-}
-
-const AUDIENCE_TABS: { id: AudienceTab; label: string }[] = [
-  { id: "my_plan", label: "My Plan" },
-  { id: "team", label: "Team Plan" },
-  { id: "business", label: "Business Plan" },
-];
-
-const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
-  my_plan: [
-    {
-      id: "free",
-      name: "Starter",
-      monthlyGbp: 0,
-      annualMonthlyGbp: 0,
-      desc: "Blank-canvas 2D & 3D studio & core snapping.",
-      features: [
-        "Blank-canvas 2D & 3D editing",
-        "3 direct .glb uploads / month",
-        "0 AI 3D conversions",
-        "Live PBR flooring & .glb export",
-      ],
-    },
-    {
-      id: "pro",
-      name: "Pro",
-      monthlyGbp: 19,
-      annualMonthlyGbp: 14,
-      desc: "Full renovation toolkit & vision pipelines.",
-      highlighted: true,
-      features: [
-        "Everything in Starter",
-        "15 AI 3D credits / month",
-        "10 direct .glb uploads / month",
-        "URL-to-furniture, floorplan & Exact Fit locks",
-        "Saved material library & HD AI renders",
-      ],
-    },
-    {
-      id: "studio",
-      name: "Studio",
-      monthlyGbp: 49,
-      annualMonthlyGbp: 37,
-      desc: "For designers managing multiple rooms.",
-      features: [
-        "Everything in Pro",
-        "50 AI 3D credits / month",
-        "50 direct .glb uploads / month",
-        "Walkthrough video-to-3D & priority queues",
-        "4K AI renders & custom textures",
-      ],
-    },
-  ],
-  team: [
-    {
-      id: "team" as "studio",
-      name: "RoomY Team Studio",
-      monthlyGbp: 49,
-      annualMonthlyGbp: 37,
-      desc: "Core collaborative workspace for freelance duos & boutique design teams.",
-      highlighted: false,
-      features: [
-        "Everything in solo Studio",
-        "Shared team workspace & collaborative projects",
-        "50 AI 3D credits / seat / month",
-        "50 direct .glb uploads / seat / month",
-        "Basic team roles (Owner / Member)",
-        "Standard read-only share links",
-        "Centralized team billing",
-      ],
-    },
-    {
-      id: "team_plus" as "business",
-      name: "RoomY Team Plus",
-      monthlyGbp: 54,
-      annualMonthlyGbp: 41,
-      desc: "£54/seat/mo + £299/mo team platform fee for full libraries, roles, BYOK AI & priority queue.",
-      highlighted: true,
-      cta: "Choose Team Plus",
-      features: [
-        "Everything in RoomY Team Studio",
-        "+100 pooled bonus AI 3D credits / month (capped)",
-        "Bring your own AI API keys (Claude, OpenAI, Gemini)",
-        "Shared team asset & material library",
-        "Granular role permissions (Admin / Designer / Viewer)",
-        "Branded client moodboards & 360° share links",
-        "Version history & reusable room templates",
-        "Priority conversion queue & team onboarding",
-      ],
-    },
-  ],
-  business: [
-    {
-      id: "business",
-      name: "Business",
-      monthlyGbp: 0,
-      annualMonthlyGbp: 0,
-      desc: "Full commercial setup for interior agencies & furniture showrooms.",
-      highlighted: true,
-      cta: "Contact Sales Team",
-      features: [
-        "Everything in Team Studio",
-        "Multi-seat collaboration & shared library (planned)",
-        "API access for catalog-to-3D pipelines (planned)",
-        "360° panorama & walkthrough exports (planned)",
-        "Branded client presentation profiles (planned)",
-        "Priority support & training sessions",
-      ],
-    },
-  ],
-};
 
 export default function BillingPage() {
   const { user, loading } = useAuth();
@@ -472,9 +358,10 @@ export default function BillingPage() {
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
               <span>Team Studio: £{cycle === "annual" ? 37 : 49}/seat · Team Plus: £{cycle === "annual" ? 41 : 54}/seat</span>
               <span className="font-semibold text-white">
-                +£{cycle === "annual" ? 224 : 299}/mo flat for Team Plus
+                +£{cycle === "annual" ? TEAM_PLUS_PLATFORM_FEE_ANNUAL_MONTHLY_GBP : TEAM_PLUS_PLATFORM_FEE_MONTHLY_GBP}/mo flat for Team Plus
               </span>
             </div>
+            <p className="mt-1 text-[10px] text-white/45">{TEAM_PLUS_PLATFORM_FEE_LABEL}</p>
           </div>
         )}
 
@@ -491,13 +378,24 @@ export default function BillingPage() {
             const isCurrent = audience === "my_plan" && (user?.plan || "free") === plan.id;
             const isCustom = plan.id === "business";
             const live = cycle === "monthly" && !isCustom ? livePrices[plan.id] : undefined;
-            const priceNum = cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp;
-            const annualTotal = plan.annualMonthlyGbp * 12;
-            const annualSavings = (plan.monthlyGbp - plan.annualMonthlyGbp) * 12;
+            const { isTeam, seatMonthly, platformFeeMonthly, monthlyTotal, annualTotal, annualSavings } =
+              computePlanTotals(plan, cycle, teamSeats);
             const displayName = live?.name || plan.name;
-            const displayDesc = live?.description || plan.desc;
-            const displayPrice = isCustom ? "Custom" : live?.price_formatted || `£${priceNum}`;
-            const displayPeriod = isCustom ? "" : live?.interval ? `/${live.interval}` : "/month";
+            const displayDesc = live?.description || plan.description;
+            const displayPrice = isCustom
+              ? "Custom"
+              : isTeam
+                ? `£${monthlyTotal.toLocaleString("en-GB")}`
+                : live?.price_formatted || `£${seatMonthly}`;
+            const displayPeriod = isCustom
+              ? ""
+              : plan.id === "team"
+                ? `/ mo total (£${seatMonthly}/seat × ${teamSeats})`
+                : plan.id === "team_plus"
+                  ? `/ mo total (£${seatMonthly}/seat × ${teamSeats} + £${platformFeeMonthly})`
+                  : live?.interval
+                    ? `/${live.interval}`
+                    : "/month";
             return (
               <div
                 key={`${audience}-${plan.id}-${plan.name}`}
@@ -522,40 +420,17 @@ export default function BillingPage() {
                 <p className="mt-1 text-xs text-white/55">{displayDesc}</p>
                 <div className="mt-5">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-bold">
-                      {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
-                        ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
-                        : !isCustom && audience === "team" && plan.name === "RoomY Team Plus"
-                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats + (cycle === "annual" ? 224 : 299)}`
-                          : displayPrice}
-                    </span>
+                    <span className="text-3xl font-bold">{displayPrice}</span>
                     {displayPeriod && (
-                      <span className="text-xs text-white/45">
-                        {plan.name === "RoomY Team Studio"
-                          ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats})`
-                          : plan.name === "RoomY Team Plus"
-                            ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats} + £${cycle === "annual" ? 224 : 299})`
-                            : displayPeriod}
-                      </span>
+                      <span className="text-xs text-white/45">{displayPeriod}</span>
                     )}
                   </div>
-                  {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (() => {
-                    const seatMult =
-                      audience === "team" &&
-                      (plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus")
-                        ? teamSeats
-                        : 1;
-                    const extraAnnual =
-                      audience === "team" && plan.name === "RoomY Team Plus" ? 224 * 12 : 0;
-                    const extraSavingsAnnual =
-                      audience === "team" && plan.name === "RoomY Team Plus" ? (299 - 224) * 12 : 0;
-                    return (
-                      <p className="mt-1 text-[11px] text-[#7ee85a]">
-                        £{annualTotal * seatMult + extraAnnual}/year · Save £
-                        {annualSavings * seatMult + extraSavingsAnnual}/yr vs monthly
-                      </p>
-                    );
-                  })()}
+                  {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (
+                    <p className="mt-1 text-[11px] text-[#7ee85a]">
+                      £{annualTotal.toLocaleString("en-GB")}/year · Save £
+                      {annualSavings.toLocaleString("en-GB")}/yr vs monthly
+                    </p>
+                  )}
                 </div>
                 <ul className="mt-6 flex-1 space-y-2.5 text-xs text-white/80">
                   {plan.features.map((f) => (
