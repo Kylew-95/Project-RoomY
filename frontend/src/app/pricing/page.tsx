@@ -10,52 +10,145 @@ import { api } from "@/lib/api";
 import { startCheckout } from "@/lib/stripe";
 import { useAuth } from "@/components/layout/AuthProvider";
 
-const TIERS = [
-  {
-    id: "free" as const,
-    name: "Starter",
-    price: "£0",
-    period: "/month",
-    description: "Explore the blank-canvas 3D studio and parametric walls.",
-    features: [
-      "Unlimited blank-canvas editing",
-      "3 direct .glb uploads / month",
-      "0 AI 3D conversions (manual only)",
-      "Live PBR flooring & .glb export",
-    ],
-  },
-  {
-    id: "pro" as const,
-    name: "Pro",
-    price: "£19",
-    period: "/month",
-    description: "For homeowners and renovators planning full rooms.",
-    highlighted: true,
-    features: [
-      "Everything in Starter",
-      "15 AI 3D credits / month",
-      "10 direct .glb uploads / month",
-      "URL-to-furniture, floorplan & Exact Fit locks",
-    ],
-  },
-  {
-    id: "studio" as const,
-    name: "Studio",
-    price: "£49",
-    period: "/month",
-    description: "For interior designers handling multiple client spaces.",
-    features: [
-      "Everything in Pro",
-      "50 AI 3D credits / month",
-      "50 direct .glb uploads / month",
-      "Walkthrough video-to-3D & priority queues",
-    ],
-  },
+type AudienceTab = "my_plan" | "team" | "business";
+type BillingCycle = "monthly" | "annual";
+
+interface TierDef {
+  id: "free" | "pro" | "studio" | "business";
+  name: string;
+  monthlyGbp: number;
+  annualMonthlyGbp: number;
+  description: string;
+  highlighted?: boolean;
+  cta?: string;
+  features: string[];
+}
+
+const AUDIENCE_TABS: { id: AudienceTab; label: string; subtitle: string }[] = [
+  { id: "my_plan", label: "My Plan", subtitle: "Personal projects & solo designers" },
+  { id: "team", label: "Team Plan", subtitle: "Small studios collaborating on client rooms" },
+  { id: "business", label: "Business Plan", subtitle: "Agencies, showrooms & custom volume" },
+];
+
+const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
+  my_plan: [
+    {
+      id: "free",
+      name: "Starter",
+      monthlyGbp: 0,
+      annualMonthlyGbp: 0,
+      description: "Explore the blank-canvas 3D studio and parametric walls.",
+      features: [
+        "Unlimited blank-canvas 2D & 3D editing",
+        "3 direct .glb uploads / month",
+        "0 AI 3D conversions (manual only)",
+        "Live PBR flooring & .glb export",
+      ],
+    },
+    {
+      id: "pro",
+      name: "Pro",
+      monthlyGbp: 19,
+      annualMonthlyGbp: 14,
+      description: "For homeowners and solo renovators planning full rooms.",
+      highlighted: true,
+      features: [
+        "Everything in Starter",
+        "15 AI 3D credits / month",
+        "10 direct .glb uploads / month",
+        "URL-to-furniture, floorplan & Exact Fit locks",
+        "Saved material library (carpet, wood, tile)",
+        "HD AI renders via Replicate",
+      ],
+    },
+    {
+      id: "studio",
+      name: "Studio",
+      monthlyGbp: 49,
+      annualMonthlyGbp: 37,
+      description: "For interior designers handling multiple client spaces.",
+      features: [
+        "Everything in Pro",
+        "50 AI 3D credits / month",
+        "50 direct .glb uploads / month",
+        "Walkthrough video-to-3D & priority queues",
+        "4K AI renders & custom textures",
+        "Saved group assemblies (coming soon)",
+      ],
+    },
+  ],
+  team: [
+    {
+      id: "studio",
+      name: "Team Studio",
+      monthlyGbp: 49,
+      annualMonthlyGbp: 37,
+      description: "Per-seat pricing for freelance duos & boutique design teams.",
+      highlighted: true,
+      features: [
+        "50 AI 3D credits / seat / month",
+        "50 direct .glb uploads / seat / month",
+        "Shared project workspace (planned)",
+        "4K AI renders & custom material library",
+        "Priority conversion queue",
+      ],
+    },
+    {
+      id: "business",
+      name: "Team Plus",
+      monthlyGbp: 99,
+      annualMonthlyGbp: 74,
+      description: "Expanded quotas and team asset sharing for growing studios.",
+      cta: "Contact / Waitlist",
+      features: [
+        "Everything in Team Studio",
+        "150 AI 3D credits / month",
+        "200 direct .glb uploads / month",
+        "Shared branded moodboards (planned)",
+        "Dedicated onboarding session",
+      ],
+    },
+  ],
+  business: [
+    {
+      id: "business",
+      name: "Business",
+      monthlyGbp: 99,
+      annualMonthlyGbp: 74,
+      description: "Full commercial setup for interior agencies & furniture showrooms.",
+      highlighted: true,
+      cta: "Contact Sales",
+      features: [
+        "Everything in Team Studio",
+        "Multi-seat collaboration & shared library (planned)",
+        "API access for catalog-to-3D pipelines (planned)",
+        "360° panorama & walkthrough exports (planned)",
+        "Branded client presentation profiles (planned)",
+        "Priority support & training sessions",
+      ],
+    },
+  ],
+};
+
+const COMPARISON_ROWS: { feature: string; starter: string; pro: string; studio: string; business: string }[] = [
+  { feature: "2D / 3D Parametric Studio", starter: "Included", pro: "Included", studio: "Included", business: "Included" },
+  { feature: "AI 3D Credits / mo", starter: "0", pro: "15", studio: "50", business: "150+" },
+  { feature: "Direct .glb Uploads / mo", starter: "3", pro: "10", studio: "50", business: "200+" },
+  { feature: "AI Renders (Replicate)", starter: "—", pro: "HD", studio: "4K", business: "Unlimited 4K" },
+  { feature: "Plan Upload → 3D (Gemini)", starter: "—", pro: "Included", studio: "Included", business: "Included" },
+  { feature: "Custom Materials & Textures", starter: "Basic", pro: "Library", studio: "Unlimited", business: "Shared Library" },
+  { feature: "URL → 3D Product Conversion", starter: "—", pro: "Included", studio: "Priority", business: "Priority + API" },
+  { feature: "Live Collaboration", starter: "—", pro: "—", studio: "Planned", business: "Included (Planned)" },
+  { feature: "360° Panorama / Walkthrough", starter: "—", pro: "—", studio: "Planned", business: "Included (Planned)" },
+  { feature: "Branded Profile & Moodboards", starter: "—", pro: "—", studio: "Planned", business: "Included (Planned)" },
+  { feature: "Training Sessions", starter: "—", pro: "—", studio: "—", business: "Included" },
 ];
 
 export default function PricingPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const [audience, setAudience] = useState<AudienceTab>("my_plan");
+  const [cycle, setCycle] = useState<BillingCycle>("annual");
   const [notice, setNotice] = useState<string | null>(null);
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [livePrices, setLivePrices] = useState<
@@ -86,8 +179,12 @@ export default function PricingPage() {
       });
   }, []);
 
-  const handleSelectPlan = async (plan: "pro" | "studio") => {
+  const handleSelectPlan = async (plan: "pro" | "studio" | "business") => {
     setNotice(null);
+    if (plan === "business") {
+      setNotice("Business & Team Plus plans are coming soon — email us or join the waitlist for custom seats and volume.");
+      return;
+    }
     if (!user) {
       router.push(`/auth/login?next=/billing&plan=${plan}`);
       return;
@@ -109,14 +206,73 @@ export default function PricingPage() {
     }
   };
 
+  const activeTiers = TIERS_BY_TAB[audience];
+  const activeAudience = AUDIENCE_TABS.find((t) => t.id === audience)!;
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-2xl text-center">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Simple, transparent plans</h1>
-        <p className="mt-3 text-muted-foreground">
-          Stripe billing is intentionally deferred and will be activated at a later date. All studio features
-          can be built and tested locally right now.
-        </p>
+        <p className="mt-3 text-muted-foreground">{activeAudience.subtitle}</p>
+
+        {/* Audience tabs: My Plan / Team Plan / Business Plan */}
+        <div className="mt-6 inline-flex items-center gap-1 rounded-full border border-white/15 bg-card p-1">
+          {AUDIENCE_TABS.map((tab) => {
+            const active = audience === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setAudience(tab.id)}
+                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                  active ? "bg-[#7ee85a] text-[#050505]" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Monthly / Annual billing cycle toggle */}
+        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
+          <button
+            type="button"
+            onClick={() => setCycle("monthly")}
+            className={`font-medium transition ${
+              cycle === "monthly" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={cycle === "annual"}
+            onClick={() => setCycle(cycle === "annual" ? "monthly" : "annual")}
+            className={`relative h-6 w-11 rounded-full transition ${
+              cycle === "annual" ? "bg-[#7ee85a]" : "bg-white/20"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-[#050505] transition ${
+                cycle === "annual" ? "left-5" : "left-0.5"
+              }`}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCycle("annual")}
+            className={`flex items-center gap-1.5 font-medium transition ${
+              cycle === "annual" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span>Annual</span>
+            <span className="rounded-full bg-[#7ee85a]/15 px-2 py-0.5 text-[11px] font-semibold text-[#7ee85a]">
+              Save ~25%
+            </span>
+          </button>
+        </div>
       </div>
 
       {notice && (
@@ -126,68 +282,110 @@ export default function PricingPage() {
         </div>
       )}
 
-      <div className="mt-10 grid gap-6 md:grid-cols-3">
-        {TIERS.map((tier) => {
-          const live = livePrices[tier.id];
+      <div
+        className={`mt-10 grid gap-6 ${
+          activeTiers.length === 1
+            ? "mx-auto max-w-md"
+            : activeTiers.length === 2
+              ? "mx-auto max-w-3xl md:grid-cols-2"
+              : "md:grid-cols-3"
+        }`}
+      >
+        {activeTiers.map((tier) => {
+          const live = cycle === "monthly" ? livePrices[tier.id] : undefined;
+          const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
+          const annualTotal = tier.annualMonthlyGbp * 12;
+          const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12;
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
-          const displayPrice = live?.price_formatted || tier.price;
-          const displayPeriod = live?.interval ? `/${live.interval}` : tier.period;
+          const displayPrice = live?.price_formatted || `£${priceNum}`;
+          const displayPeriod = live?.interval ? `/${live.interval}` : "/month";
           return (
-          <Card
-            key={tier.id}
-            className={tier.highlighted ? "flex flex-col border-accent shadow-md" : "flex flex-col"}
-          >
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>{displayName}</span>
-                {tier.highlighted && (
-                  <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-medium text-accent">
-                    Popular
-                  </span>
+            <Card
+              key={`${audience}-${tier.id}-${tier.name}`}
+              className={tier.highlighted ? "flex flex-col border-[#7ee85a] shadow-md" : "flex flex-col"}
+            >
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  <span>{displayName}</span>
+                  {tier.highlighted && (
+                    <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-xs font-medium text-[#7ee85a]">
+                      Popular
+                    </span>
+                  )}
+                </CardTitle>
+                <CardDescription>{displayDesc}</CardDescription>
+                <div className="pt-3">
+                  <span className="text-4xl font-bold">{displayPrice}</span>
+                  <span className="text-sm text-muted-foreground">{displayPeriod}</span>
+                  {cycle === "annual" && tier.monthlyGbp > 0 && (
+                    <p className="mt-1 text-xs text-[#7ee85a]">
+                      £{annualTotal}/year · Save £{annualSavings}/yr vs monthly
+                    </p>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent className="flex-1">
+                <ul className="space-y-2.5 text-sm">
+                  {tier.features.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7ee85a]" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+              <CardFooter>
+                {tier.id === "free" ? (
+                  <Button variant="outline" className="w-full" asChild>
+                    <Link href={user ? "/dashboard" : "/auth/signup"}>
+                      {user ? "Go to Dashboard" : "Get started free"}
+                    </Link>
+                  </Button>
+                ) : user && (user.plan || "free") === tier.id && audience === "my_plan" ? (
+                  <Button variant="outline" className="w-full" disabled>
+                    Current Plan
+                  </Button>
+                ) : (
+                  <Button
+                    className="w-full"
+                    variant={tier.highlighted ? "accent" : "default"}
+                    disabled={loadingPlan === tier.id}
+                    onClick={() => tier.id !== "free" && handleSelectPlan(tier.id)}
+                  >
+                    {loadingPlan === tier.id ? "Redirecting to Stripe..." : tier.cta || `Choose ${tier.name}`}
+                  </Button>
                 )}
-              </CardTitle>
-              <CardDescription>{displayDesc}</CardDescription>
-              <div className="pt-3">
-                <span className="text-4xl font-bold">{displayPrice}</span>
-                <span className="text-sm text-muted-foreground">{displayPeriod}</span>
-              </div>
-            </CardHeader>
-            <CardContent className="flex-1">
-              <ul className="space-y-2.5 text-sm">
-                {tier.features.map((feat) => (
-                  <li key={feat} className="flex items-start gap-2">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-            <CardFooter>
-              {tier.id === "free" ? (
-                <Button variant="outline" className="w-full" asChild>
-                  <Link href={user ? "/dashboard" : "/auth/signup"}>
-                    {user ? "Go to Dashboard" : "Get started free"}
-                  </Link>
-                </Button>
-              ) : user && (user.plan || "free") === tier.id ? (
-                <Button variant="outline" className="w-full" disabled>
-                  Current Plan
-                </Button>
-              ) : (
-                <Button
-                  className="w-full"
-                  variant={tier.highlighted ? "accent" : "default"}
-                  disabled={loadingPlan === tier.id}
-                  onClick={() => handleSelectPlan(tier.id)}
-                >
-                  {loadingPlan === tier.id ? "Redirecting to Stripe..." : `Choose ${tier.name}`}
-                </Button>
-              )}
-            </CardFooter>
-          </Card>
+              </CardFooter>
+            </Card>
           );
         })}
+      </div>
+
+      {/* Feature comparison table */}
+      <div className="mt-16 overflow-x-auto rounded-xl border border-white/10 bg-card/50">
+        <table className="w-full min-w-[640px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-muted-foreground">
+              <th className="px-4 py-3 font-medium">Tools & Features</th>
+              <th className="px-4 py-3 font-medium">Starter</th>
+              <th className="px-4 py-3 font-medium text-[#7ee85a]">Pro</th>
+              <th className="px-4 py-3 font-medium">Studio / Team</th>
+              <th className="px-4 py-3 font-medium">Business</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {COMPARISON_ROWS.map((row) => (
+              <tr key={row.feature}>
+                <td className="px-4 py-2.5 font-medium">{row.feature}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{row.starter}</td>
+                <td className="px-4 py-2.5 font-medium text-foreground">{row.pro}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{row.studio}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{row.business}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

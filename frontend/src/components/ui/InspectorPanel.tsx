@@ -118,6 +118,28 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const moveGroupY = useSceneStore((s) => s.moveGroupY);
   const duplicateGroup = useSceneStore((s) => s.duplicateGroup);
   const [expandedGroupId, setExpandedGroupId] = React.useState<string | null>(null);
+  const [savedMaterials, setSavedMaterials] = React.useState<
+    { id: string; name: string; base_color?: string | null; albedo_url?: string | null }[]
+  >([]);
+
+  React.useEffect(() => {
+    if (!supabase || !user) {
+      setSavedMaterials([]);
+      return;
+    }
+    let cancelled = false;
+    void supabase
+      .from("flooring_materials")
+      .select("id, name, base_color, albedo_url")
+      .order("created_at", { ascending: false })
+      .limit(20)
+      .then(({ data }) => {
+        if (!cancelled && data) setSavedMaterials(data);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const allFloors = React.useMemo(() => {
     const list = [];
@@ -1069,16 +1091,58 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         </Button>
                       ))}
                     </div>
-                    <div className="flex items-center justify-between gap-1 pt-0.5 text-[9px] text-muted-foreground">
-                      <span>Apply saved materials (carpet, wood, tile) from your Materials panel.</span>
-                      {selectedFurniture.stair_texture_url && (
-                        <button
-                          type="button"
-                          onClick={() => updateFurniture(selectedFurniture.id, { stair_texture_url: null })}
-                          className="h-6 shrink-0 rounded border border-white/15 px-2 text-[9px] text-muted-foreground hover:text-foreground"
-                        >
-                          Clear
-                        </button>
+                    <div className="space-y-1 pt-1">
+                      <div className="flex items-center justify-between text-[9px] text-muted-foreground">
+                        <span>Saved Materials</span>
+                        {selectedFurniture.stair_texture_url && (
+                          <button
+                            type="button"
+                            onClick={() => updateFurniture(selectedFurniture.id, { stair_texture_url: null })}
+                            className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
+                      {savedMaterials.length === 0 ? (
+                        <p className="text-[9px] text-muted-foreground">
+                          No saved materials yet — add carpet/wood/tile in the Materials panel.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {savedMaterials.map((mat) => {
+                            const activeMat =
+                              Boolean(mat.albedo_url) && selectedFurniture.stair_texture_url === mat.albedo_url;
+                            return (
+                              <button
+                                key={mat.id}
+                                type="button"
+                                onClick={() =>
+                                  updateFurniture(selectedFurniture.id, {
+                                    stair_texture_url: mat.albedo_url ?? null,
+                                    stair_material: "default",
+                                    color: mat.albedo_url ? "#ffffff" : mat.base_color || "#b8956a",
+                                  })
+                                }
+                                className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[9px] transition ${
+                                  activeMat
+                                    ? "border-[#7ee85a] bg-[#7ee85a]/15 text-[#7ee85a]"
+                                    : "border-white/10 bg-background/60 text-foreground hover:border-[#7ee85a]/60"
+                                }`}
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 rounded-sm border border-white/25"
+                                  style={{
+                                    backgroundColor: mat.base_color || "#b8956a",
+                                    backgroundImage: mat.albedo_url ? `url(${mat.albedo_url})` : undefined,
+                                    backgroundSize: "cover",
+                                  }}
+                                />
+                                <span className="max-w-[90px] truncate">{mat.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       )}
                     </div>
                   </div>
