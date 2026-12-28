@@ -2,11 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CreditCard, Info } from "lucide-react";
+import { ArrowLeft, CreditCard } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { supabase } from "@/lib/supabase";
-import { openBillingPortal } from "@/lib/stripe";
 import { TwoFactorCard } from "@/components/layout/TwoFactorCard";
 
 export default function ProfilePage() {
@@ -15,7 +14,6 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState("");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [billingMsg, setBillingMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -52,16 +50,6 @@ export default function ProfilePage() {
       setErrorMsg(err instanceof Error ? err.message : "Failed to save profile.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleOpenPortal = async () => {
-    setBillingMsg(null);
-    try {
-      const res = await openBillingPortal();
-      if (!res.redirected) setBillingMsg(res.message);
-    } catch (err) {
-      setBillingMsg(err instanceof Error ? err.message : "Unable to open billing portal.");
     }
   };
 
@@ -186,12 +174,6 @@ export default function ProfilePage() {
             Current plan: <span className="font-medium capitalize text-white">{user?.plan || "free"}</span>{" "}
             · Status: <span className="capitalize text-white/80">{user?.subscription_status || "inactive"}</span>
           </p>
-          {billingMsg && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{billingMsg}</span>
-            </div>
-          )}
           <div className="flex flex-wrap gap-3">
             <Link
               href="/billing"
@@ -199,13 +181,12 @@ export default function ProfilePage() {
             >
               Manage Plan
             </Link>
-            <button
-              type="button"
-              onClick={handleOpenPortal}
+            <Link
+              href="/billing/manage"
               className="inline-flex h-9 items-center rounded-md border border-white/15 px-4 text-xs font-medium text-white hover:bg-white/10"
             >
-              Stripe Portal
-            </button>
+              Billing Portal
+            </Link>
           </div>
         </div>
 
