@@ -792,12 +792,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   const totalA = angle + rotExtra;
                   const treadThick = Math.max(0.05, stepH * 0.65);
                   // Inner bottom starts at top of step 1; outer bottom starts at floor (y=0).
-                  // Top step rail terminates at bottom edge (underside) of top step when no landing,
-                  // or flush at item.height_m when landing is enabled so it flows cleanly into the landing rail.
+                  // Top step rail terminates cleanly at the bottom edge (underside) of the top step.
                   const topSurfaceY = isTop
-                    ? item.stair_landing
-                      ? item.height_m
-                      : item.height_m - treadThick
+                    ? item.height_m - treadThick
                     : stepH * (idx + 1) - stepH / 2 + treadThick / 2;
                   const y =
                     isBottom && isOuter
@@ -813,7 +810,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   let localX = baseR;
                   let localZ = 0;
                   if (customCorners && customCorners.length === 4) {
-                    const c = isOuter ? (isTop ? customCorners[2] : customCorners[1]) : (isTop ? customCorners[3] : customCorners[0]);
+                    // defaultCorners: 0=[inner,-Z], 1=[outer,-Z], 2=[outer,+Z], 3=[inner,+Z]
+                    // For totalRad >= 0, forward edge is -Z (0 inner, 1 outer) and back edge is +Z (3 inner, 2 outer)
+                    const topIdx = totalRad >= 0 ? (isOuter ? 1 : 0) : isOuter ? 2 : 3;
+                    const botIdx = totalRad >= 0 ? (isOuter ? 2 : 3) : isOuter ? 1 : 0;
+                    const c = isTop ? customCorners[topIdx] : customCorners[botIdx];
                     localX = c[0];
                     localZ = c[1];
                   } else if (isTop) {
@@ -964,7 +965,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                     ? effW / 2
                                     : -effW / 2
                                   : 0;
-                              const postBaseY = isBottom && sr.isOuter ? -y : treadThickness / 2;
+                              const postBaseY = isBottom && sr.isOuter
+                                ? -y
+                                : isTop
+                                  ? -treadThickness / 2
+                                  : treadThickness / 2;
                               return (
                                 <mesh
                                   key={rIdx}
