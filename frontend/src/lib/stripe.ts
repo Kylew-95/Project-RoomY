@@ -1,9 +1,9 @@
 import { api } from "./api";
 
 /**
- * Stripe client helpers (deferred for later activation).
- * Calls the backend /api/billing endpoints, which gracefully return `not_configured`
- * until STRIPE_ENABLED=true and keys are added to backend/.env.
+ * Stripe client helpers.
+ * Calls the backend /api/billing endpoints (returns `not_configured`
+ * gracefully when STRIPE_ENABLED=false or keys are missing in backend/.env).
  */
 export async function startCheckout(plan: "pro" | "studio" | "topup"): Promise<{
   redirected: boolean;
