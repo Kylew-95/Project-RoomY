@@ -84,28 +84,31 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
       monthlyGbp: 59,
       annualMonthlyGbp: 44,
       description: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
-      highlighted: true,
+      highlighted: false,
       features: [
         "Everything in solo Studio",
         "Multi-seat collaboration & shared projects",
         "50 AI 3D credits / seat / month",
         "50 direct .glb uploads / seat / month",
-        "Priority conversion queue",
+        "Centralized team billing",
       ],
     },
     {
       id: "team_plus" as "business",
       name: "RoomY Team Plus",
-      monthlyGbp: 79,
-      annualMonthlyGbp: 59,
-      description: "Per-seat expanded quotas and team asset sharing for growing studios.",
+      monthlyGbp: 59,
+      annualMonthlyGbp: 44,
+      description: "Same per-seat rate + £50/mo team platform fee for shared libraries, roles & priority AI.",
+      highlighted: true,
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
-        "150 AI 3D credits / seat / month",
-        "200 direct .glb uploads / seat / month",
-        "Shared branded moodboards (planned)",
-        "Dedicated onboarding session",
+        "+100 pooled bonus AI 3D credits / month (capped)",
+        "Shared team asset & material library",
+        "Role permissions (Admin / Designer / Viewer)",
+        "Branded client moodboards & 360° share links",
+        "Version history & reusable room templates",
+        "Priority conversion queue & team onboarding",
       ],
     },
   ],
@@ -242,11 +245,11 @@ export default function PricingPage() {
           })}
         </div>
 
-        {/* Team Seats Slider (visible on Team Plan tab) */}
+        {/* Team Seats Slider — sits OUTSIDE above both cards so users see it controls both */}
         {audience === "team" && (
-          <div className="mx-auto mt-5 max-w-sm rounded-xl border border-[#7ee85a]/30 bg-[#0e120d] px-4 py-3 text-left">
+          <div className="mx-auto mt-5 max-w-md rounded-xl border border-[#7ee85a]/30 bg-[#0e120d] px-4 py-3 text-left">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-white/85">Team Seats</span>
+              <span className="font-medium text-white/85">Team Seats (applies to both plans)</span>
               <span className="font-bold text-[#7ee85a]">{teamSeats} seats</span>
             </div>
             <input
@@ -259,11 +262,9 @@ export default function PricingPage() {
               className="mt-2 w-full accent-[#7ee85a]"
             />
             <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
-              <span>
-                £{cycle === "annual" ? 44 : 59}/seat/mo × {teamSeats} seats
-              </span>
+              <span>Same rate on both: £{cycle === "annual" ? 44 : 59}/seat/mo</span>
               <span className="font-semibold text-white">
-                £{(cycle === "annual" ? 44 : 59) * teamSeats}/mo
+                +£{cycle === "annual" ? 38 : 50}/mo flat for Team Plus
               </span>
             </div>
           </div>
@@ -331,18 +332,23 @@ export default function PricingPage() {
           const priceNum = cycle === "annual" ? tier.annualMonthlyGbp : tier.monthlyGbp;
           const annualTotal = tier.annualMonthlyGbp * 12;
           const annualSavings = (tier.monthlyGbp - tier.annualMonthlyGbp) * 12;
-          const isTeamSeatsCard =
-            (tier.id as string) === "team" || (tier.id as string) === "team_plus";
+          const isTeamStudio = (tier.id as string) === "team";
+          const isTeamPlus = (tier.id as string) === "team_plus";
+          const plusFee = cycle === "annual" ? 38 : 50;
           const displayName = live?.name || tier.name;
           const displayDesc = live?.description || tier.description;
-          const displayPrice = isTeamSeatsCard
+          const displayPrice = isTeamStudio
             ? `£${priceNum * teamSeats}`
-            : live?.price_formatted || `£${priceNum}`;
-          const displayPeriod = isTeamSeatsCard
+            : isTeamPlus
+              ? `£${priceNum * teamSeats + plusFee}`
+              : live?.price_formatted || `£${priceNum}`;
+          const displayPeriod = isTeamStudio
             ? `/mo total (£${priceNum}/seat × ${teamSeats})`
-            : live?.interval
-              ? `/${live.interval}`
-              : "/month";
+            : isTeamPlus
+              ? `/mo total (£${priceNum}/seat × ${teamSeats} + £${plusFee} platform fee)`
+              : live?.interval
+                ? `/${live.interval}`
+                : "/month";
           return (
             <Card
               key={`${audience}-${tier.id}-${tier.name}`}

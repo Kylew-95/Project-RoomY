@@ -80,26 +80,31 @@ const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
       monthlyGbp: 59,
       annualMonthlyGbp: 44,
       desc: "Per-seat collaborative workspace for freelance duos & boutique design teams.",
-      highlighted: true,
+      highlighted: false,
       features: [
         "Everything in solo Studio",
         "Multi-seat collaboration & shared projects",
         "50 AI 3D credits / seat / month",
         "50 direct .glb uploads / seat / month",
+        "Centralized team billing",
       ],
     },
     {
       id: "team_plus" as "business",
       name: "RoomY Team Plus",
-      monthlyGbp: 79,
-      annualMonthlyGbp: 59,
-      desc: "Per-seat expanded quotas and team asset sharing for growing studios.",
+      monthlyGbp: 59,
+      annualMonthlyGbp: 44,
+      desc: "Same per-seat rate + £50/mo team platform fee for shared libraries, roles & priority AI.",
+      highlighted: true,
       cta: "Choose Team Plus",
       features: [
         "Everything in RoomY Team Studio",
-        "150 AI 3D credits / seat / month",
-        "Shared branded moodboards (planned)",
-        "Dedicated onboarding session",
+        "+100 pooled bonus AI 3D credits / month (capped)",
+        "Shared team asset & material library",
+        "Role permissions (Admin / Designer / Viewer)",
+        "Branded client moodboards & 360° share links",
+        "Version history & reusable room templates",
+        "Priority conversion queue & team onboarding",
       ],
     },
   ],
@@ -441,6 +446,31 @@ export default function BillingPage() {
           </div>
         </div>
 
+        {/* Team Seats Slider — OUTSIDE above both cards so users see it controls both */}
+        {audience === "team" && (
+          <div className="mb-5 rounded-xl border border-[#7ee85a]/30 bg-[#0e120d] px-4 py-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-white/85">Team Seats (applies to both plans)</span>
+              <span className="font-bold text-[#7ee85a]">{teamSeats} seats</span>
+            </div>
+            <input
+              type="range"
+              min={2}
+              max={25}
+              step={1}
+              value={teamSeats}
+              onChange={(e) => setTeamSeats(Number(e.target.value))}
+              className="mt-2 w-full accent-[#7ee85a]"
+            />
+            <div className="mt-1 flex items-center justify-between text-[11px] text-white/55">
+              <span>Same rate on both: £{cycle === "annual" ? 44 : 59}/seat/mo</span>
+              <span className="font-semibold text-white">
+                +£{cycle === "annual" ? 38 : 50}/mo flat for Team Plus
+              </span>
+            </div>
+          </div>
+        )}
+
         <div
           className={`grid gap-5 ${
             PLANS_BY_TAB[audience].length === 1
@@ -486,49 +516,36 @@ export default function BillingPage() {
                 <div className="mt-5">
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-bold">
-                      {!isCustom &&
-                      audience === "team" &&
-                      (plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus")
+                      {!isCustom && audience === "team" && plan.name === "RoomY Team Studio"
                         ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats}`
-                        : displayPrice}
+                        : !isCustom && audience === "team" && plan.name === "RoomY Team Plus"
+                          ? `£${(cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp) * teamSeats + (cycle === "annual" ? 38 : 50)}`
+                          : displayPrice}
                     </span>
                     {displayPeriod && (
                       <span className="text-xs text-white/45">
-                        {plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus"
+                        {plan.name === "RoomY Team Studio"
                           ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats})`
-                          : displayPeriod}
+                          : plan.name === "RoomY Team Plus"
+                            ? `/ mo total (£${cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp}/seat × ${teamSeats} + £${cycle === "annual" ? 38 : 50})`
+                            : displayPeriod}
                       </span>
                     )}
                   </div>
-                  {!isCustom && audience === "team" && plan.name === "RoomY Team Studio" && (
-                    <div className="mt-2 rounded-lg border border-white/10 bg-black/30 p-2">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-white/70">Seats</span>
-                        <span className="font-semibold text-[#7ee85a]">{teamSeats} seats</span>
-                      </div>
-                      <input
-                        type="range"
-                        min={2}
-                        max={25}
-                        step={1}
-                        value={teamSeats}
-                        onChange={(e) => setTeamSeats(Number(e.target.value))}
-                        className="mt-1 w-full accent-[#7ee85a]"
-                      />
-                      <p className="mt-0.5 text-[10px] text-white/50">
-                        £{cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp} per seat / mo × {teamSeats} seats
-                      </p>
-                    </div>
-                  )}
                   {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (() => {
                     const seatMult =
                       audience === "team" &&
                       (plan.name === "RoomY Team Studio" || plan.name === "RoomY Team Plus")
                         ? teamSeats
                         : 1;
+                    const extraAnnual =
+                      audience === "team" && plan.name === "RoomY Team Plus" ? 38 * 12 : 0;
+                    const extraSavingsAnnual =
+                      audience === "team" && plan.name === "RoomY Team Plus" ? 12 * 12 : 0;
                     return (
                       <p className="mt-1 text-[11px] text-[#7ee85a]">
-                        £{annualTotal * seatMult}/year · Save £{annualSavings * seatMult}/yr vs monthly
+                        £{annualTotal * seatMult + extraAnnual}/year · Save £
+                        {annualSavings * seatMult + extraSavingsAnnual}/yr vs monthly
                       </p>
                     );
                   })()}
