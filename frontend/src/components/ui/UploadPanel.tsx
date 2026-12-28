@@ -674,7 +674,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                 depth_m: 6,
                 thickness_m: 0.04,
                 x: existingCount * 1.2,
-                y: 0,
+                y: useSceneStore.getState().activeLevelY,
                 z: 0,
               };
               if (!currentFlooring) {

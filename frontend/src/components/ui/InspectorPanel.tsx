@@ -1235,7 +1235,10 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             step={0.05}
                             value={selectedFurniture.top_step_extend_m ?? 0}
                             onChange={(e) =>
-                              updateFurniture(selectedFurniture.id, { top_step_extend_m: Number(e.target.value) })
+                              updateFurniture(selectedFurniture.id, {
+                                top_step_extend_m: Number(e.target.value),
+                                top_step_corners: undefined,
+                              })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1252,7 +1255,10 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             step={0.05}
                             value={selectedFurniture.top_step_extend_inner_m ?? 0}
                             onChange={(e) =>
-                              updateFurniture(selectedFurniture.id, { top_step_extend_inner_m: Number(e.target.value) })
+                              updateFurniture(selectedFurniture.id, {
+                                top_step_extend_inner_m: Number(e.target.value),
+                                top_step_corners: undefined,
+                              })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1269,7 +1275,10 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             step={0.05}
                             value={selectedFurniture.top_step_width_scale ?? 1}
                             onChange={(e) =>
-                              updateFurniture(selectedFurniture.id, { top_step_width_scale: Number(e.target.value) })
+                              updateFurniture(selectedFurniture.id, {
+                                top_step_width_scale: Number(e.target.value),
+                                top_step_corners: undefined,
+                              })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
@@ -1286,7 +1295,10 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             step={1}
                             value={selectedFurniture.top_step_rotate_deg ?? 0}
                             onChange={(e) =>
-                              updateFurniture(selectedFurniture.id, { top_step_rotate_deg: Number(e.target.value) })
+                              updateFurniture(selectedFurniture.id, {
+                                top_step_rotate_deg: Number(e.target.value),
+                                top_step_corners: undefined,
+                              })
                             }
                             className="w-full accent-[#7ee85a]"
                           />
