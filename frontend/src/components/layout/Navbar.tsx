@@ -51,7 +51,7 @@ export function Navbar() {
     pathname?.startsWith("/studio/") ||
     pathname?.startsWith("/auth/") ||
     pathname === "/dashboard" ||
-    pathname === "/billing" ||
+    pathname?.startsWith("/billing") ||
     pathname === "/profile"
   ) {
     return null;

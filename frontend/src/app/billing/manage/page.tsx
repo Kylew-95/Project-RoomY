@@ -2,18 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  CalendarClock,
-  CheckCircle2,
-  CreditCard,
-  Info,
-  RotateCcw,
-  ShieldCheck,
-  Sparkles,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeftRight, Check, CreditCard, Info, RotateCcw, X, XCircle } from "lucide-react";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { PaymentMethodCard, type PaymentMethodDisplay } from "@/components/billing/PaymentMethodCard";
 import { api } from "@/lib/api";
@@ -43,6 +32,7 @@ export default function ManageBillingPage() {
   const { user, loading } = useAuth();
   const [data, setData] = useState<ManageState | null>(null);
   const [fetching, setFetching] = useState(true);
+  const [tab, setTab] = useState<"payment" | "plan">("payment");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +86,7 @@ export default function ManageBillingPage() {
       await api.cancelSubscription();
       setConfirmingCancel(false);
       await loadData();
-      setNotice("Subscription cancelled. You keep access until the end of your current period.");
+      setNotice("Subscription cancelled. Access continues until the end of the current period.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not cancel subscription.");
     } finally {
@@ -121,15 +111,17 @@ export default function ManageBillingPage() {
 
   if (!loading && !user) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-center text-white">
-        <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
-        <h1 className="mt-4 text-xl font-semibold">Sign in to manage your wallet &amp; plan</h1>
-        <Link
-          href="/auth/login?next=/billing/manage"
-          className="mt-6 inline-flex h-10 items-center rounded-md bg-[#7ee85a] px-5 text-sm font-semibold text-[#000001]"
-        >
-          Log in
-        </Link>
+      <div className="flex min-h-screen items-center justify-center bg-[#1e1e1e] px-4 text-white">
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111111] p-6 text-center">
+          <p className="text-sm font-bold tracking-[0.2em]">ROOMY</p>
+          <h1 className="mt-4 text-lg font-semibold">Sign in to manage billing</h1>
+          <Link
+            href="/auth/login?next=/billing/manage"
+            className="mt-5 inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#7ee85a] text-sm font-semibold text-[#050505]"
+          >
+            Log in
+          </Link>
+        </div>
       </div>
     );
   }
@@ -142,57 +134,111 @@ export default function ManageBillingPage() {
     : sub?.status === "trialing"
       ? "Trial"
       : sub?.plan_id === "pro"
-        ? "Pro"
+        ? "Active"
         : sub?.plan_id === "studio"
-          ? "Studio"
+          ? "Active"
           : "Starter";
 
   const periodText = (() => {
-    if (!sub?.current_period_end) return "No renewal date scheduled";
+    if (!sub?.current_period_end) return "No renewal date";
     const d = new Date(sub.current_period_end);
-    if (Number.isNaN(d.getTime())) return "No renewal date scheduled";
+    if (Number.isNaN(d.getTime())) return "No renewal date";
     const formatted = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-    return sub.cancel_at_period_end
-      ? `Ends ${formatted} · Reverts to Starter`
-      : `Renews ${formatted}`;
+    return sub.cancel_at_period_end ? `Ends ${formatted}` : `Renews ${formatted}`;
   })();
 
   const monthlyLabel =
     sub && sub.amount_minor > 0 ? formatMinor(sub.amount_minor, sub.currency) : "£0.00";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0b1409] via-[#060606] to-[#0a0c0e] p-4 text-white sm:p-8">
-      {/* Main Floating Split-Screen Card Shell */}
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/10 bg-[#0d0d0d] shadow-[0_30px_100px_rgba(0,0,0,0.75)] lg:grid-cols-12">
-        {/* LEFT PANEL: Clean Centered Wallet Actions */}
-        <section className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5">
-          <div>
-            <Link
-              href="/billing"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/75 transition hover:border-[#7ee85a]/50 hover:text-white"
-              aria-label="Back to Plans"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+    <div className="flex min-h-screen items-center justify-center bg-[#1e1e1e] p-4 text-white">
+      <div className="w-full max-w-[460px] rounded-2xl border border-white/[0.08] bg-[#111111] p-6 shadow-2xl">
+        {/* Header Row */}
+        <div className="flex items-center justify-between">
+          <h1 className="text-base font-semibold tracking-tight text-white">Billing Details</h1>
+          <Link
+            href="/billing"
+            aria-label="Close billing details"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/55 transition hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </Link>
+        </div>
 
-            <div className="mt-6 flex flex-col items-center text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7ee85a] text-lg font-black tracking-tight text-[#050505] shadow-[0_8px_24px_rgba(126,232,90,0.35)]">
-                R
-              </div>
-              <h1 className="mt-4 text-xl font-bold tracking-tight text-white">
-                Manage Wallet &amp; Plan
-              </h1>
-              <p className="mt-1 text-xs text-white/50">
-                Live saved card, instant updates &amp; cancellation
+        {/* Account Row */}
+        <div className="mt-5 flex items-center justify-between gap-3 border-b border-white/[0.08] pb-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-12 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#1c1c1e] text-white/70">
+              <CreditCard className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] text-white/45">Account</p>
+              <p className="truncate text-sm font-medium text-white">
+                {user?.full_name || user?.email || "RoomY Member"}
               </p>
             </div>
+          </div>
+          <span className="shrink-0 text-xs text-white/45">{periodText}</span>
+        </div>
 
-            <div className="mt-7 space-y-3">
+        {/* Amount Hero Row */}
+        <div className="mt-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono text-2xl font-bold tracking-tight text-white">
+              {fetching && !data ? "—" : monthlyLabel}
+            </p>
+            <p className="mt-0.5 text-xs text-white/50">
+              {sub?.plan_name || "RoomY Starter"}
+              {sub && sub.amount_minor > 0 ? " · Monthly" : ""}
+            </p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium ${
+              sub?.cancel_at_period_end
+                ? "bg-amber-500/15 text-amber-200"
+                : "bg-[#1a2e14] text-[#7ee85a]"
+            }`}
+          >
+            <Check className="h-3 w-3" />
+            {badgeLabel}
+          </span>
+        </div>
+
+        {/* Segmented Pill Tabs */}
+        <div className="mt-5 grid grid-cols-2 rounded-xl bg-[#191919] p-1">
+          <button
+            type="button"
+            onClick={() => setTab("payment")}
+            className={`h-8 rounded-lg text-xs font-medium transition ${
+              tab === "payment" ? "bg-[#2a2a2c] text-white shadow-sm" : "text-white/50 hover:text-white/80"
+            }`}
+          >
+            Payment Method
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("plan")}
+            className={`h-8 rounded-lg text-xs font-medium transition ${
+              tab === "plan" ? "bg-[#2a2a2c] text-white shadow-sm" : "text-white/50 hover:text-white/80"
+            }`}
+          >
+            Subscription
+          </button>
+        </div>
+
+        {/* Tab Body */}
+        <div className="mt-4 space-y-4">
+          {tab === "payment" ? (
+            <>
+              <PaymentMethodCard
+                paymentMethod={pm}
+                holderFallback={user?.full_name || user?.email}
+              />
               <button
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void handleUpdatePaymentMethod()}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7ee85a] text-sm font-semibold text-[#000001] shadow-[0_8px_28px_rgba(126,232,90,0.28)] transition hover:bg-[#94f073] disabled:opacity-50"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#7ee85a] text-sm font-semibold text-[#050505] transition hover:bg-[#94f073] disabled:opacity-50"
               >
                 <CreditCard className="h-4 w-4" />
                 {busy === "update-pm"
@@ -201,180 +247,99 @@ export default function ManageBillingPage() {
                     ? "Update Payment Method"
                     : "Add Payment Method"}
               </button>
-
-              <Link
-                href="/billing"
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#121212] text-xs font-semibold text-white transition hover:border-[#7ee85a]/40 hover:bg-white/10"
-              >
-                <ArrowLeftRight className="h-4 w-4 text-[#7ee85a]" />
-                Change Plan
-              </Link>
-
-              {hasActiveSub && !sub?.cancel_at_period_end && !confirmingCancel && (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => setConfirmingCancel(true)}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-400/25 bg-red-500/10 text-xs font-semibold text-red-300 transition hover:bg-red-500/15 disabled:opacity-50"
-                >
-                  <XCircle className="h-4 w-4" />
-                  Cancel Subscription
-                </button>
-              )}
-
-              {hasActiveSub && !sub?.cancel_at_period_end && confirmingCancel && (
-                <div className="space-y-3 rounded-xl border border-red-400/40 bg-red-500/10 p-3.5 text-xs text-red-100">
-                  <p>
-                    Cancel now? You keep access until the end of your current period, then revert to RoomY Starter.
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      disabled={busy === "cancel"}
-                      onClick={() => void handleCancel()}
-                      className="h-9 flex-1 rounded-lg bg-red-500 text-xs font-semibold text-white hover:bg-red-400 disabled:opacity-50"
-                    >
-                      {busy === "cancel" ? "Cancelling..." : "Confirm Cancel"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmingCancel(false)}
-                      className="h-9 flex-1 rounded-lg border border-white/20 text-xs font-medium text-white hover:bg-white/10"
-                    >
-                      Keep Plan
-                    </button>
-                  </div>
+            </>
+          ) : (
+            <div className="space-y-4 rounded-xl border border-white/[0.06] bg-[#171717] p-4">
+              <div className="space-y-3 text-sm">
+                <div>
+                  <p className="text-[11px] text-white/45">Plan</p>
+                  <p className="mt-0.5 font-medium text-white">{sub?.plan_name || "RoomY Starter"}</p>
                 </div>
-              )}
-
-              {hasActiveSub && sub?.cancel_at_period_end && (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => void handleResume()}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#7ee85a]/40 bg-[#7ee85a]/10 text-xs font-semibold text-[#7ee85a] transition hover:bg-[#7ee85a]/20 disabled:opacity-50"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  {busy === "resume" ? "Resuming..." : "Resume Subscription"}
-                </button>
-              )}
-
-              {notice && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#7ee85a]/40 bg-[#7ee85a]/10 p-3 text-xs text-[#d2e6d1]">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#7ee85a]" />
-                  <span>{notice}</span>
+                <div>
+                  <p className="text-[11px] text-white/45">Status</p>
+                  <p className="mt-0.5 font-medium capitalize text-white">{sub?.status || "inactive"}</p>
                 </div>
-              )}
-
-              {error && (
-                <div className="flex items-start gap-2 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-xs text-red-200">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{error}</span>
+                <div>
+                  <p className="text-[11px] text-white/45">Billing Cycle</p>
+                  <p className="mt-0.5 font-medium text-white">{periodText}</p>
                 </div>
-              )}
-            </div>
-          </div>
-
-          {/* Minimal 3-step indicator matching reference */}
-          <div className="mt-8 flex items-center justify-center gap-2">
-            <span className="h-1 w-8 rounded-full bg-[#7ee85a]" />
-            <span className="h-1 w-8 rounded-full bg-white/15" />
-            <span className="h-1 w-8 rounded-full bg-white/15" />
-          </div>
-        </section>
-
-        {/* RIGHT PANEL: Floating Live PaymentMethodCard + Overlapping Summary Cards */}
-        <section className="relative flex flex-col items-center justify-center border-t border-white/10 bg-[#080908] p-6 sm:p-10 lg:col-span-7 lg:border-l lg:border-t-0">
-          {/* Subtle decorative circular arc halo behind the card */}
-          <div className="pointer-events-none absolute top-14 h-72 w-72 rounded-full border border-[#7ee85a]/25 sm:h-80 sm:w-80" />
-          <div className="pointer-events-none absolute top-10 h-64 w-64 rounded-full bg-[#7ee85a]/10 blur-3xl" />
-
-          <div className="relative z-10 w-full max-w-md">
-            {/* Floating Live Card Preview */}
-            <div className="relative mx-auto w-[92%] shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-              <PaymentMethodCard
-                paymentMethod={pm}
-                holderFallback={user?.full_name || user?.email}
-              />
-            </div>
-
-            {/* Stacked Summary Cards overlapping bottom edge of card */}
-            <div className="relative z-20 -mt-5 space-y-2.5">
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121312]/95 px-4 py-3.5 shadow-lg backdrop-blur">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[#7ee85a]">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">
-                      {fetching && !data ? "Loading plan..." : sub?.plan_name || "RoomY Starter"}
-                    </p>
-                    <p className="truncate text-[11px] text-white/45">
-                      Status: <span className="capitalize">{badgeLabel}</span>
-                    </p>
-                  </div>
-                </div>
-                <span className="font-mono text-sm font-semibold text-white">{monthlyLabel}</span>
               </div>
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121312]/95 px-4 py-3.5 shadow-lg backdrop-blur">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/75">
-                    <CalendarClock className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">Billing Cycle</p>
-                    <p className="truncate text-[11px] text-white/45">{periodText}</p>
-                  </div>
-                </div>
-                <span
-                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                    sub?.cancel_at_period_end
-                      ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
-                      : "border-[#7ee85a]/35 bg-[#7ee85a]/15 text-[#7ee85a]"
-                  }`}
+              <div className="space-y-2 border-t border-white/[0.06] pt-3">
+                <Link
+                  href="/billing"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#222224] text-xs font-semibold text-white transition hover:bg-[#2c2c2f]"
                 >
-                  {badgeLabel}
-                </span>
-              </div>
+                  <ArrowLeftRight className="h-3.5 w-3.5 text-[#7ee85a]" />
+                  Change Plan
+                </Link>
 
-              {/* Total Strip */}
-              <div className="flex items-center justify-between rounded-xl border border-[#7ee85a]/30 bg-[#10180e] px-4 py-3.5">
-                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#7ee85a]">
-                  <CreditCard className="h-4 w-4" />
-                  <span>Monthly Total</span>
-                </div>
-                <span className="font-mono text-base font-bold text-[#7ee85a]">
-                  {monthlyLabel}
-                  <span className="ml-1 text-[11px] font-normal text-white/50">
-                    {sub && sub.amount_minor > 0 ? "/mo" : "GBP"}
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            {/* Trust Badge Strip */}
-            <div className="mt-5 flex flex-col items-center gap-2 text-center">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">
-                Guaranteed Safe Checkout
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {["Apple Pay", "G Pay", "Link", "VISA", "Mastercard", "AMEX"].map((badge) => (
-                  <span
-                    key={badge}
-                    className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/65"
+                {hasActiveSub && !sub?.cancel_at_period_end && !confirmingCancel && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => setConfirmingCancel(true)}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-red-400/25 bg-red-500/10 text-xs font-semibold text-red-300 transition hover:bg-red-500/15 disabled:opacity-50"
                   >
-                    {badge}
-                  </span>
-                ))}
+                    <XCircle className="h-3.5 w-3.5" />
+                    Cancel Subscription
+                  </button>
+                )}
+
+                {hasActiveSub && !sub?.cancel_at_period_end && confirmingCancel && (
+                  <div className="space-y-2.5 rounded-xl border border-red-400/35 bg-red-500/10 p-3 text-xs text-red-100">
+                    <p>
+                      Cancel now? You keep access until the end of your current period, then revert to Starter.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={busy === "cancel"}
+                        onClick={() => void handleCancel()}
+                        className="h-8 flex-1 rounded-lg bg-red-500 text-xs font-semibold text-white hover:bg-red-400 disabled:opacity-50"
+                      >
+                        {busy === "cancel" ? "Cancelling..." : "Confirm"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingCancel(false)}
+                        className="h-8 flex-1 rounded-lg border border-white/20 text-xs text-white hover:bg-white/10"
+                      >
+                        Keep Plan
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {hasActiveSub && sub?.cancel_at_period_end && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void handleResume()}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#7ee85a]/40 bg-[#7ee85a]/10 text-xs font-semibold text-[#7ee85a] transition hover:bg-[#7ee85a]/20 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {busy === "resume" ? "Resuming..." : "Resume Subscription"}
+                  </button>
+                )}
               </div>
-              <span className="inline-flex items-center gap-1 text-[10px] text-white/35">
-                <ShieldCheck className="h-3 w-3 text-[#7ee85a]" />
-                Powered by Stripe · Test / Sandbox Mode
-              </span>
             </div>
-          </div>
-        </section>
+          )}
+
+          {notice && (
+            <div className="flex items-start gap-2 rounded-xl border border-[#7ee85a]/35 bg-[#7ee85a]/10 p-3 text-xs text-[#d2e6d1]">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
+              <span>{notice}</span>
+            </div>
+          )}
+
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-400/35 bg-red-500/10 p-3 text-xs text-red-200">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
