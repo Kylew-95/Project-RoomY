@@ -171,7 +171,14 @@ function NonBlockingContactShadows() {
   }, []);
   return (
     <group ref={groupRef}>
-      <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={20} blur={2} far={4} />
+      <ContactShadows
+        position={[0, 0.001, 0]}
+        opacity={0.42}
+        scale={22}
+        blur={2.4}
+        far={4.5}
+        resolution={512}
+      />
     </group>
   );
 }
@@ -188,6 +195,8 @@ export function SceneCanvas({
   const selectedType = useSceneStore((s) => s.selectedType);
   const pickingGroupId = useSceneStore((s) => s.pickingGroupId);
   const setPickingGroupId = useSceneStore((s) => s.setPickingGroupId);
+  const viewMode = useSceneStore((s) => s.viewMode);
+  const setViewMode = useSceneStore((s) => s.setViewMode);
   const groups = useSceneStore((s) => s.scene.groups);
   const select = useSceneStore((s) => s.select);
   const orbitMode = useSceneStore((s) => s.orbitMode);
@@ -216,6 +225,39 @@ export function SceneCanvas({
 
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
+      {/* Quick 2D / 3D switcher pill (Planner 5D style) */}
+      <div className="pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-0.5 rounded-full border border-white/15 bg-[#0d0d0d]/85 p-1 text-[11px] font-semibold shadow-lg backdrop-blur">
+        {(
+          [
+            { id: "top", label: "2D" },
+            { id: "perspective", label: "3D" },
+          ] as const
+        ).map((mode) => {
+          const active = mode.id === "top" ? viewMode === "top" : viewMode !== "top";
+          return (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => {
+                setViewMode(mode.id);
+                const orbit = controlsRef.current;
+                if (orbit?.target && mode.id === "top") {
+                  orbit.target.set(0, 0, 0);
+                  orbit.update?.();
+                } else if (orbit?.target && mode.id === "perspective") {
+                  orbit.target.set(0, 1.5, 0);
+                  orbit.update?.();
+                }
+              }}
+              className={`rounded-full px-3 py-1 transition ${
+                active ? "bg-[#7ee85a] text-[#000001]" : "text-white/75 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {mode.label}
+            </button>
+          );
+        })}
+      </div>
       {pickingGroup && (
         <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
           <span className="h-2 w-2 rounded-full bg-[#7ee85a]" />
@@ -283,24 +325,31 @@ export function SceneCanvas({
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.0,
+          toneMappingExposure: 1.08,
         }}
         onPointerMissed={() => select(null)}
       >
         <color attach="background" args={["#f4f1ec"]} />
-        <ambientLight intensity={0.45} />
+        {/* Soft 3-point warm interior lighting rig */}
+        <hemisphereLight args={["#fff8ef", "#d6cbb8", 0.65]} />
+        <ambientLight intensity={0.22} />
         <directionalLight
-          position={[8, 12, 6]}
-          intensity={1.15}
+          position={[8, 13, 6]}
+          intensity={1.55}
+          color="#fff2de"
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-10}
-          shadow-camera-right={10}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
+          shadow-camera-left={-12}
+          shadow-camera-right={12}
+          shadow-camera-top={12}
+          shadow-camera-bottom={-12}
+          shadow-bias={-0.0003}
+          shadow-normalBias={0.02}
+          shadow-radius={3}
         />
+        <directionalLight position={[-7, 8, -6]} intensity={0.45} color="#dbeafe" />
 
-        <Environment preset="apartment" />
+        <Environment preset="apartment" environmentIntensity={0.85} />
         <CameraController />
         <WalkControls />
         <SceneExporterHandle onRegisterExport={onRegisterExport} />
