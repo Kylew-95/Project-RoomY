@@ -90,6 +90,7 @@ export default function DashboardPage() {
     { id: string; name: string; pattern: string; base_color: string; albedo_url?: string | null }[]
   >([]);
   const [loading, setLoading] = useState(true);
+  const [assetSizes, setAssetSizes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -155,6 +156,43 @@ export default function DashboardPage() {
     }
     void loadProjects();
   }, [authLoading, user, loadProjects]);
+
+  // Fetch file sizes (Content-Length) for saved .glb assets via lightweight HEAD requests
+  useEffect(() => {
+    let cancelled = false;
+    const targets = assets.filter((a) => a.model_url && !(a.id in assetSizes));
+    if (targets.length === 0) return;
+
+    void Promise.all(
+      targets.map(async (a) => {
+        try {
+          const url = resolveAssetUrl(a.model_url!);
+          if (!url) return null;
+          const res = await fetch(url, { method: "HEAD" });
+          const len = Number(res.headers.get("content-length") || 0);
+          if (!len || Number.isNaN(len)) return null;
+          const mb = len / (1024 * 1024);
+          const label = mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(len / 1024))} KB`;
+          return [a.id, label] as const;
+        } catch {
+          return null;
+        }
+      })
+    ).then((pairs) => {
+      if (cancelled) return;
+      const updates: Record<string, string> = {};
+      for (const pair of pairs) {
+        if (pair) updates[pair[0]] = pair[1];
+      }
+      if (Object.keys(updates).length > 0) {
+        setAssetSizes((prev) => ({ ...prev, ...updates }));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assets, assetSizes]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -657,7 +695,8 @@ export default function DashboardPage() {
                                 <div className="min-w-0">
                                   <p className="truncate text-sm font-semibold">{a.name}</p>
                                   <p className="mt-1 text-xs text-white/50">
-                                    {a.width_m} × {a.depth_m} × {a.height_m} m · {a.category}
+                                    {a.width_m} × {a.depth_m} × {a.height_m} m
+                                    {assetSizes[a.id] ? ` · ${assetSizes[a.id]}` : ""} · {a.category}
                                   </p>
                                 </div>
                               </div>
@@ -723,6 +762,7 @@ export default function DashboardPage() {
                                     <p className="truncate text-sm font-medium text-white/75">{a.name}</p>
                                     <p className="mt-1 text-xs text-white/40">
                                       Removed · {a.width_m} × {a.depth_m} × {a.height_m} m
+                                      {assetSizes[a.id] ? ` · ${assetSizes[a.id]}` : ""}
                                     </p>
                                   </div>
                                 </div>
