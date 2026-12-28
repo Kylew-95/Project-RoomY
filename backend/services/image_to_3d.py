@@ -128,8 +128,8 @@ async def _run_tripo(*, image_url: str, api_key: str) -> dict[str, Any]:
         body = {
             "input": file_token,
             "model": "v3.5-20261108",
-            "face_limit": 15000,
-            "texture_quality": "standard",
+            "face_limit": 10000,
+            "texture_quality": "fast",
         }
         res = await client.post(
             "https://openapi.tripo3d.ai/v3/generation/image-to-model",
