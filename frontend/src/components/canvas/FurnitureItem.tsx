@@ -689,6 +689,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                           const z = -item.depth_m / 2 + stepD * (idx + 0.5);
                           return new THREE.Vector3(sr.x, h + railH, z);
                         });
+                        if (item.stair_landing) {
+                          const topDOuter = item.top_step_extend_m ?? 0;
+                          const landD = Math.max(0.3, item.stair_landing_depth_m ?? 1.0);
+                          const topEdgeZ = -item.depth_m / 2 + stepD * steps + topDOuter;
+                          pts.push(new THREE.Vector3(sr.x, item.height_m + railH, topEdgeZ + landD));
+                        }
                         const tube = makeRailTube(pts);
                         return tube ? (
                           <mesh key={`rail-${rIdx}`} geometry={tube} castShadow>
@@ -696,6 +702,38 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                           </mesh>
                         ) : null;
                       })}
+                      {item.stair_landing && (() => {
+                        const topDOuter = item.top_step_extend_m ?? 0;
+                        const landD = Math.max(0.3, item.stair_landing_depth_m ?? 1.0);
+                        const landW = Math.max(0.3, item.stair_landing_width_m ?? item.width_m);
+                        const landThick = Math.max(0.08, stepH * 0.75);
+                        const overlap = 0.04;
+                        const topEdgeZ = -item.depth_m / 2 + stepD * steps + topDOuter;
+                        const landZ = topEdgeZ + (landD - overlap) / 2;
+                        return (
+                          <mesh position={[0, item.height_m - landThick / 2, landZ]} castShadow receiveShadow>
+                            <boxGeometry args={[landW, landThick, landD + overlap]} />
+                            {treadGlass ? (
+                              <meshPhysicalMaterial
+                                color={treadColor}
+                                transparent
+                                opacity={0.42}
+                                roughness={0.1}
+                                metalness={0.08}
+                                side={THREE.DoubleSide}
+                              />
+                            ) : (
+                              <meshStandardMaterial
+                                key={stairTex?.uuid || "no-tex"}
+                                color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
+                                map={stairTex}
+                                roughness={treadRough}
+                                metalness={treadMetal}
+                              />
+                            )}
+                          </mesh>
+                        );
+                      })()}
                     </group>
                   );
                 }
@@ -925,6 +963,145 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                           </mesh>
                         ) : null;
                       })}
+                    {item.stair_landing && (() => {
+                      const topRotExtra = ((item.top_step_rotate_deg ?? 0) * Math.PI) / 180;
+                      const endAngle = startRad + totalRad + topRotExtra;
+                      const dirSign = totalRad >= 0 ? 1 : -1;
+                      const arcDeg = Math.max(15, Math.min(360, item.stair_landing_arc_deg ?? 90));
+                      const sweepRad = (arcDeg * Math.PI) / 180;
+                      // Slight backward overlap so landing fuses cleanly into the top tread with no gap
+                      const overlapRad = 0.1;
+                      const aStart = endAngle - dirSign * overlapRad;
+                      const aEnd = endAngle + dirSign * sweepRad;
+                      const landInnerR = Math.max(0.05, innerRadius - Math.max(0, item.top_step_extend_inner_m ?? 0));
+                      const landOuterR = Math.max(
+                        landInnerR + 0.2,
+                        outerRadius + Math.max(0, item.top_step_extend_m ?? 0) + Math.max(0, item.stair_landing_depth_m ?? 0)
+                      );
+                      const treadThick = Math.max(0.05, stepH * 0.65);
+                      const topTreadTopY = stepH * steps - stepH / 2 + treadThick / 2;
+                      const landThick = Math.max(0.06, treadThick);
+                      const segs = Math.max(12, Math.round(arcDeg / 5));
+
+                      const shape = new THREE.Shape();
+                      shape.moveTo(Math.cos(aStart) * landOuterR, Math.sin(aStart) * landOuterR);
+                      for (let s = 1; s <= segs; s++) {
+                        const a = aStart + ((aEnd - aStart) * s) / segs;
+                        shape.lineTo(Math.cos(a) * landOuterR, Math.sin(a) * landOuterR);
+                      }
+                      for (let s = segs; s >= 0; s--) {
+                        const a = aStart + ((aEnd - aStart) * s) / segs;
+                        shape.lineTo(Math.cos(a) * landInnerR, Math.sin(a) * landInnerR);
+                      }
+                      shape.closePath();
+
+                      const landGeo = new THREE.ExtrudeGeometry(shape, {
+                        depth: landThick,
+                        bevelEnabled: false,
+                      });
+                      landGeo.rotateX(-Math.PI / 2);
+
+                      const railArcSegs = Math.max(6, Math.round(arcDeg / 10));
+                      return (
+                        <group>
+                          <mesh
+                            position={[0, topTreadTopY - landThick, 0]}
+                            geometry={landGeo}
+                            castShadow
+                            receiveShadow
+                          >
+                            {treadGlass ? (
+                              <meshPhysicalMaterial
+                                color={treadColor}
+                                transparent
+                                opacity={0.42}
+                                roughness={0.1}
+                                metalness={0.08}
+                                side={THREE.DoubleSide}
+                              />
+                            ) : (
+                              <meshStandardMaterial
+                                key={stairTex?.uuid || "no-tex"}
+                                color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
+                                map={stairTex}
+                                roughness={treadRough}
+                                metalness={treadMetal}
+                              />
+                            )}
+                          </mesh>
+                          {spiralRails.map((sr, rIdx) => {
+                            const r = sr.isOuter ? landOuterR : landInnerR;
+                            const bottomPts = Array.from({ length: railArcSegs + 1 }).map((_, s) => {
+                              const a = endAngle + (dirSign * sweepRad * s) / railArcSegs;
+                              return new THREE.Vector3(Math.cos(a) * r, topTreadTopY, -Math.sin(a) * r);
+                            });
+                            const topPts = bottomPts.map((p) => new THREE.Vector3(p.x, p.y + railH, p.z));
+                            const tube = makeRailTube(topPts);
+                            const solidRibbon =
+                              sr.props.isGlass || sr.props.isBrick || sr.props.isSolidMetal
+                                ? makeSlopedRibbonGeo(bottomPts, topPts)
+                                : null;
+                            return (
+                              <group key={`lrail-${rIdx}`}>
+                                {tube && (
+                                  <mesh geometry={tube} castShadow={!sr.props.isGlass}>
+                                    {sr.props.isGlass ? (
+                                      <meshPhysicalMaterial
+                                        color="#e0f2fe"
+                                        transparent
+                                        opacity={0.7}
+                                        roughness={0.08}
+                                        metalness={0.15}
+                                      />
+                                    ) : (
+                                      <meshStandardMaterial
+                                        color={sr.props.color}
+                                        roughness={sr.props.roughness}
+                                        metalness={sr.props.metalness}
+                                      />
+                                    )}
+                                  </mesh>
+                                )}
+                                {solidRibbon && (
+                                  <mesh geometry={solidRibbon} castShadow={!sr.props.isGlass} receiveShadow={!sr.props.isGlass}>
+                                    {sr.props.isGlass ? (
+                                      <meshPhysicalMaterial
+                                        color="#bae6fd"
+                                        transparent
+                                        opacity={0.34}
+                                        roughness={0.1}
+                                        metalness={0.08}
+                                        side={THREE.DoubleSide}
+                                      />
+                                    ) : (
+                                      <meshStandardMaterial
+                                        color={sr.props.color}
+                                        roughness={sr.props.roughness}
+                                        metalness={sr.props.metalness}
+                                        side={THREE.DoubleSide}
+                                      />
+                                    )}
+                                  </mesh>
+                                )}
+                                {!sr.props.isGlass &&
+                                  !sr.props.isBrick &&
+                                  !sr.props.isSolidMetal &&
+                                  bottomPts.filter((_, s) => s % 2 === 0 || s === railArcSegs).map((p, pIdx) => (
+                                    <mesh key={pIdx} position={[p.x, p.y + railH / 2, p.z]} castShadow>
+                                      <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
+                                      <meshStandardMaterial
+                                        color={sr.props.color}
+                                        roughness={sr.props.roughness}
+                                        metalness={sr.props.metalness}
+                                      />
+                                    </mesh>
+                                  ))}
+                              </group>
+                            );
+                          })}
+                        </group>
+                      );
+                    })()}
                   </group>
                 );
               })()}

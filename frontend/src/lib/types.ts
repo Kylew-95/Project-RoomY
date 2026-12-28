@@ -110,6 +110,10 @@ export interface FurnitureItem {
   stair_inner_rail_style?: "metal" | "solid_metal" | "wood" | "glass" | "brick";
   stair_material?: "default" | "wood" | "glass" | "brick" | "mortar" | "carpet";
   stair_texture_url?: string | null;
+  stair_landing?: boolean;
+  stair_landing_depth_m?: number;
+  stair_landing_width_m?: number;
+  stair_landing_arc_deg?: number;
   edit_top_step?: boolean;
   edit_bottom_step?: boolean;
   top_step_extend_m?: number;
