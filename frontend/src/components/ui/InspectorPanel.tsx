@@ -2925,6 +2925,32 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-6 w-full border-sky-400/40 text-[9px] text-sky-300 hover:bg-sky-400/10"
+                  onClick={() =>
+                    addDivider({
+                      id: `div-ring-${Date.now()}`,
+                      label: `Cutout Ring ${idx + 1}`,
+                      x: (activeFloor.x ?? 0) + cut.x,
+                      y: activeFloor.y ?? 0,
+                      z: (activeFloor.z ?? 0) + cut.z,
+                      width_m: cut.width_m,
+                      height_m: 1.0,
+                      thickness_m: 0.1,
+                      rotation_y_deg: 0,
+                      color: "#e2e8f0",
+                      opacity: 1,
+                      curve_deg: 270,
+                      curve_radius_m: Number((cut.width_m / 2).toFixed(2)),
+                      curve_radius_z_m: Number((cut.depth_m / 2).toFixed(2)),
+                    })
+                  }
+                >
+                  + Open Cylinder Around Cutout
+                </Button>
                 <div className="grid grid-cols-2 gap-1.5">
                   <NumInput
                     label="X"

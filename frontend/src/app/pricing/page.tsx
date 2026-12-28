@@ -113,11 +113,11 @@ const TIERS_BY_TAB: Record<AudienceTab, TierDef[]> = {
     {
       id: "business",
       name: "Business",
-      monthlyGbp: 99,
-      annualMonthlyGbp: 74,
+      monthlyGbp: 0,
+      annualMonthlyGbp: 0,
       description: "Full commercial setup for interior agencies & furniture showrooms.",
       highlighted: true,
-      cta: "Contact Sales",
+      cta: "Contact Sales Team",
       features: [
         "Everything in Team Studio",
         "Multi-seat collaboration & shared library (planned)",
@@ -316,12 +316,18 @@ export default function PricingPage() {
                 </CardTitle>
                 <CardDescription>{displayDesc}</CardDescription>
                 <div className="pt-3">
-                  <span className="text-4xl font-bold">{displayPrice}</span>
-                  <span className="text-sm text-muted-foreground">{displayPeriod}</span>
-                  {cycle === "annual" && tier.monthlyGbp > 0 && (
-                    <p className="mt-1 text-xs text-[#7ee85a]">
-                      £{annualTotal}/year · Save £{annualSavings}/yr vs monthly
-                    </p>
+                  {tier.id === "business" && audience === "business" ? (
+                    <span className="text-3xl font-bold">Custom</span>
+                  ) : (
+                    <>
+                      <span className="text-4xl font-bold">{displayPrice}</span>
+                      <span className="text-sm text-muted-foreground">{displayPeriod}</span>
+                      {cycle === "annual" && tier.monthlyGbp > 0 && (
+                        <p className="mt-1 text-xs text-[#7ee85a]">
+                          £{annualTotal}/year · Save £{annualSavings}/yr vs monthly
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </CardHeader>

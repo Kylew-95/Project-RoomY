@@ -666,7 +666,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 />
                               ) : (
                                 <meshStandardMaterial
-                                  color={stairTex && !outOfBounds && !isSelected ? "#ffffff" : treadColor}
+                                  key={stairTex?.uuid || "no-tex"}
+                                  color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                   map={stairTex}
                                   roughness={treadRough}
                                   metalness={treadMetal}
@@ -838,7 +839,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                               />
                             ) : (
                               <meshStandardMaterial
-                                color={stairTex && !outOfBounds && !isSelected ? "#ffffff" : treadColor}
+                                key={stairTex?.uuid || "no-tex"}
+                                color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
                                 roughness={treadRough}
                                 metalness={treadMetal}

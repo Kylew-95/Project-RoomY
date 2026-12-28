@@ -8,48 +8,126 @@ import { useAuth } from "@/components/layout/AuthProvider";
 import { api } from "@/lib/api";
 import { openBillingPortal, startCheckout } from "@/lib/stripe";
 
-const PLANS = [
-  {
-    id: "free" as const,
-    name: "Starter",
-    price: "£0",
-    desc: "Blank-canvas 3D studio & core snapping.",
-    features: [
-      "Blank-canvas 3D editing",
-      "3 direct .glb uploads / month",
-      "0 AI 3D conversions",
-      "Live PBR flooring & .glb export",
-    ],
-  },
-  {
-    id: "pro" as const,
-    name: "Pro",
-    price: "£19",
-    desc: "Full renovation toolkit & vision pipelines.",
-    highlighted: true,
-    features: [
-      "Everything in Starter",
-      "15 AI 3D credits / month",
-      "10 direct .glb uploads / month",
-      "URL-to-furniture, floorplan & Exact Fit locks",
-    ],
-  },
-  {
-    id: "studio" as const,
-    name: "Studio",
-    price: "£49",
-    desc: "For designers managing multiple rooms.",
-    features: [
-      "Everything in Pro",
-      "50 AI 3D credits / month",
-      "50 direct .glb uploads / month",
-      "Walkthrough video-to-3D & priority queues",
-    ],
-  },
+type AudienceTab = "my_plan" | "team" | "business";
+type BillingCycle = "monthly" | "annual";
+
+interface PlanCardDef {
+  id: "free" | "pro" | "studio" | "business";
+  name: string;
+  monthlyGbp: number;
+  annualMonthlyGbp: number;
+  desc: string;
+  highlighted?: boolean;
+  cta?: string;
+  features: string[];
+}
+
+const AUDIENCE_TABS: { id: AudienceTab; label: string }[] = [
+  { id: "my_plan", label: "My Plan" },
+  { id: "team", label: "Team Plan" },
+  { id: "business", label: "Business Plan" },
 ];
+
+const PLANS_BY_TAB: Record<AudienceTab, PlanCardDef[]> = {
+  my_plan: [
+    {
+      id: "free",
+      name: "Starter",
+      monthlyGbp: 0,
+      annualMonthlyGbp: 0,
+      desc: "Blank-canvas 2D & 3D studio & core snapping.",
+      features: [
+        "Blank-canvas 2D & 3D editing",
+        "3 direct .glb uploads / month",
+        "0 AI 3D conversions",
+        "Live PBR flooring & .glb export",
+      ],
+    },
+    {
+      id: "pro",
+      name: "Pro",
+      monthlyGbp: 19,
+      annualMonthlyGbp: 14,
+      desc: "Full renovation toolkit & vision pipelines.",
+      highlighted: true,
+      features: [
+        "Everything in Starter",
+        "15 AI 3D credits / month",
+        "10 direct .glb uploads / month",
+        "URL-to-furniture, floorplan & Exact Fit locks",
+        "Saved material library & HD AI renders",
+      ],
+    },
+    {
+      id: "studio",
+      name: "Studio",
+      monthlyGbp: 49,
+      annualMonthlyGbp: 37,
+      desc: "For designers managing multiple rooms.",
+      features: [
+        "Everything in Pro",
+        "50 AI 3D credits / month",
+        "50 direct .glb uploads / month",
+        "Walkthrough video-to-3D & priority queues",
+        "4K AI renders & custom textures",
+      ],
+    },
+  ],
+  team: [
+    {
+      id: "studio",
+      name: "Team Studio",
+      monthlyGbp: 49,
+      annualMonthlyGbp: 37,
+      desc: "Per-seat pricing for freelance duos & boutique design teams.",
+      highlighted: true,
+      features: [
+        "50 AI 3D credits / seat / month",
+        "50 direct .glb uploads / seat / month",
+        "Shared project workspace (planned)",
+        "4K AI renders & custom material library",
+      ],
+    },
+    {
+      id: "business",
+      name: "Team Plus",
+      monthlyGbp: 0,
+      annualMonthlyGbp: 0,
+      desc: "Expanded quotas and team asset sharing for growing studios.",
+      cta: "Contact Sales Team",
+      features: [
+        "Everything in Team Studio",
+        "Custom AI 3D credit volume",
+        "Shared branded moodboards (planned)",
+        "Dedicated onboarding session",
+      ],
+    },
+  ],
+  business: [
+    {
+      id: "business",
+      name: "Business",
+      monthlyGbp: 0,
+      annualMonthlyGbp: 0,
+      desc: "Full commercial setup for interior agencies & furniture showrooms.",
+      highlighted: true,
+      cta: "Contact Sales Team",
+      features: [
+        "Everything in Team Studio",
+        "Multi-seat collaboration & shared library (planned)",
+        "API access for catalog-to-3D pipelines (planned)",
+        "360° panorama & walkthrough exports (planned)",
+        "Branded client presentation profiles (planned)",
+        "Priority support & training sessions",
+      ],
+    },
+  ],
+};
 
 export default function BillingPage() {
   const { user, loading } = useAuth();
+  const [audience, setAudience] = useState<AudienceTab>("my_plan");
+  const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
@@ -264,17 +342,86 @@ export default function BillingPage() {
           </div>
         )}
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {PLANS.map((plan) => {
-            const isCurrent = (user?.plan || "free") === plan.id;
-            const live = livePrices[plan.id];
+        {/* Audience tabs + Monthly/Annual toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#0e0e0e] p-1">
+            {AUDIENCE_TABS.map((tab) => {
+              const active = audience === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setAudience(tab.id)}
+                  className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                    active ? "bg-[#7ee85a] text-[#050505]" : "text-white/65 hover:text-white"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setCycle("monthly")}
+              className={cycle === "monthly" ? "font-semibold text-white" : "text-white/50 hover:text-white"}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={cycle === "annual"}
+              onClick={() => setCycle(cycle === "annual" ? "monthly" : "annual")}
+              className={`relative h-5 w-10 rounded-full transition ${
+                cycle === "annual" ? "bg-[#7ee85a]" : "bg-white/20"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-[#050505] transition ${
+                  cycle === "annual" ? "left-5" : "left-0.5"
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCycle("annual")}
+              className={`flex items-center gap-1.5 ${
+                cycle === "annual" ? "font-semibold text-white" : "text-white/50 hover:text-white"
+              }`}
+            >
+              <span>Annual</span>
+              <span className="rounded-full bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-semibold text-[#7ee85a]">
+                Save ~25%
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`grid gap-5 ${
+            PLANS_BY_TAB[audience].length === 1
+              ? "mx-auto max-w-md"
+              : PLANS_BY_TAB[audience].length === 2
+                ? "md:grid-cols-2"
+                : "md:grid-cols-3"
+          }`}
+        >
+          {PLANS_BY_TAB[audience].map((plan) => {
+            const isCurrent = audience === "my_plan" && (user?.plan || "free") === plan.id;
+            const isCustom = plan.id === "business";
+            const live = cycle === "monthly" && !isCustom ? livePrices[plan.id] : undefined;
+            const priceNum = cycle === "annual" ? plan.annualMonthlyGbp : plan.monthlyGbp;
+            const annualTotal = plan.annualMonthlyGbp * 12;
+            const annualSavings = (plan.monthlyGbp - plan.annualMonthlyGbp) * 12;
             const displayName = live?.name || plan.name;
             const displayDesc = live?.description || plan.desc;
-            const displayPrice = live?.price_formatted || plan.price;
-            const displayPeriod = live?.interval ? `/${live.interval}` : "/month";
+            const displayPrice = isCustom ? "Custom" : live?.price_formatted || `£${priceNum}`;
+            const displayPeriod = isCustom ? "" : live?.interval ? `/${live.interval}` : "/month";
             return (
               <div
-                key={plan.id}
+                key={`${audience}-${plan.id}-${plan.name}`}
                 className={`flex flex-col rounded-2xl border p-6 ${
                   plan.highlighted
                     ? "border-[#7ee85a]/50 bg-[#0e120d]"
@@ -294,9 +441,16 @@ export default function BillingPage() {
                   ) : null}
                 </div>
                 <p className="mt-1 text-xs text-white/55">{displayDesc}</p>
-                <div className="mt-5 flex items-baseline gap-1">
-                  <span className="text-3xl font-bold">{displayPrice}</span>
-                  <span className="text-xs text-white/45">{displayPeriod}</span>
+                <div className="mt-5">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-bold">{displayPrice}</span>
+                    {displayPeriod && <span className="text-xs text-white/45">{displayPeriod}</span>}
+                  </div>
+                  {!isCustom && cycle === "annual" && plan.monthlyGbp > 0 && (
+                    <p className="mt-1 text-[11px] text-[#7ee85a]">
+                      £{annualTotal}/year · Save £{annualSavings}/yr vs monthly
+                    </p>
+                  )}
                 </div>
                 <ul className="mt-6 flex-1 space-y-2.5 text-xs text-white/80">
                   {plan.features.map((f) => (
@@ -319,11 +473,23 @@ export default function BillingPage() {
                     >
                       Downgrade via Portal
                     </button>
+                  ) : isCustom ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNotice(
+                          "Business & Team Plus plans are custom-priced — contact our sales team to set up seats, volume credits, and training."
+                        )
+                      }
+                      className="h-10 w-full rounded-md bg-[#7ee85a] text-xs font-semibold text-[#000001] transition hover:bg-[#94f073]"
+                    >
+                      {plan.cta || "Contact Sales Team"}
+                    </button>
                   ) : (
                     <button
                       type="button"
                       disabled={busy === plan.id}
-                      onClick={() => handleCheckout(plan.id)}
+                      onClick={() => handleCheckout(plan.id as "pro" | "studio")}
                       className={`h-10 w-full rounded-md text-xs font-semibold transition disabled:opacity-50 ${
                         plan.highlighted
                           ? "bg-[#7ee85a] text-[#000001] hover:bg-[#94f073]"
