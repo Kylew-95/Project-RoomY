@@ -188,35 +188,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//")
         ? nextPath
         : "/dashboard";
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}&popup=1`;
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo, skipBrowserRedirect: true },
-    });
-    if (error) throw new Error(error.message);
-    if (!data?.url) throw new Error("Could not start Google sign-in.");
 
-    // Open Google Sign-In in a centered popup window (keeps main tab out of Google history)
+    // IMPORTANT: Open popup synchronously inside the click gesture (BEFORE any await)
+    // so Chrome/Edge/Safari popup blockers never suppress it!
     const width = 500;
     const height = 620;
     const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
     const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
     const popup = window.open(
-      data.url,
+      "about:blank",
       "roomy-google-oauth",
       `popup=yes,width=${width},height=${height},left=${Math.round(left)},top=${Math.round(top)}`
     );
-
-    // Fallback to standard redirect if browser blocked the popup
-    if (!popup) {
-      const fallbackRedirect = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-      const fallback = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: fallbackRedirect },
-      });
-      if (fallback.error) throw new Error(fallback.error.message);
-      return;
+    if (popup) {
+      try {
+        popup.document.write(
+          `<!doctype html><html><head><title>Connecting to Google…</title></head><body style="background:#050505;color:#fff;font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><p style="font-size:13px;opacity:.75">Opening Google Sign-In…</p></body></html>`
+        );
+        popup.document.close();
+      } catch {
+        // Ignore cross-origin write errors
+      }
     }
+
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}${popup ? "&popup=1" : ""}`;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, skipBrowserRedirect: Boolean(popup) },
+    });
+    if (error) {
+      popup?.close();
+      throw new Error(error.message);
+    }
+    if (!popup) return;
+    if (!data?.url) {
+      popup.close();
+      throw new Error("Could not start Google sign-in.");
+    }
+
+    popup.location.href = data.url;
 
     await new Promise<void>((resolve, reject) => {
       let settled = false;
