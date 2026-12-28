@@ -9,7 +9,7 @@ import { Architecture } from "./Architecture";
 import { DistanceGuides } from "./DistanceGuides";
 import { Flooring } from "./Flooring";
 import { FurnitureItemMesh } from "./FurnitureItem";
-import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
+import { getDistinctLevels, getSortedFloors, isHiddenByLevel } from "@/lib/levels";
 import { useSceneStore } from "@/store/useSceneStore";
 
 function CameraController() {
@@ -196,33 +196,40 @@ export function SceneCanvas({
     [flooring, floorings]
   );
 
-  const activeFloorIdx =
+  const distinctLevels = React.useMemo(
+    () => getDistinctLevels(allFloors),
+    [allFloors]
+  );
+
+  const activeLevel =
     selectedType === "floor"
-      ? allFloors.findIndex((f) => f.id === selectedId)
-      : -1;
-  const activeFloorLabel = activeFloorIdx >= 0 ? `Level ${activeFloorIdx + 1}` : null;
+      ? distinctLevels.find((lvl) => lvl.floors.some((f) => f.id === selectedId)) ?? null
+      : null;
+  const activeFloorLabel = activeLevel ? `Level ${activeLevel.levelNum}` : null;
 
   return (
     <div className="relative h-full w-full bg-[#f4f1ec]" onContextMenu={(e) => e.preventDefault()}>
-      {allFloors.length > 0 && (
+      {distinctLevels.length > 0 && (
         <div className="pointer-events-auto absolute right-3 top-1/2 z-20 flex -translate-y-1/2 flex-col items-stretch gap-1 rounded-xl border border-white/15 bg-[#0d0d0d]/85 p-1.5 text-[11px] text-white/90 shadow-lg backdrop-blur">
           <span className="px-1.5 pb-0.5 text-center text-[9px] font-semibold uppercase tracking-wider text-white/50">
             Levels
           </span>
-          {[...allFloors]
-            .map((fl, idx) => ({ fl, levelNum: idx + 1 }))
+          {[...distinctLevels]
             .reverse()
-            .map(({ fl, levelNum }) => {
-              const isActive = selectedType === "floor" && selectedId === fl.id;
+            .map((lvl) => {
+              const fl = lvl.primaryFloor;
+              const isActive =
+                selectedType === "floor" &&
+                lvl.floors.some((f) => f.id === selectedId);
               return (
                 <button
-                  key={fl.id}
+                  key={`level-${lvl.levelNum}-${lvl.y}`}
                   type="button"
                   onClick={() => {
                     select(fl.id, "floor");
                     const orbit = controlsRef.current;
                     if (orbit?.target) {
-                      orbit.target.set(fl.x ?? 0, (fl.y ?? 0) + 1.5, fl.z ?? 0);
+                      orbit.target.set(fl.x ?? 0, lvl.y + 1.5, fl.z ?? 0);
                       orbit.update?.();
                     }
                   }}
@@ -232,10 +239,10 @@ export function SceneCanvas({
                       : "text-white/75 hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <span>{`Level ${levelNum}`}</span>
-                  {(fl.y ?? 0) !== 0 && (
+                  <span>{`Level ${lvl.levelNum}`}</span>
+                  {lvl.y !== 0 && (
                     <span className={`text-[9px] ${isActive ? "text-[#000001]/70" : "text-white/45"}`}>
-                      {(fl.y ?? 0).toFixed(1)}m
+                      {lvl.y.toFixed(1)}m
                     </span>
                   )}
                 </button>

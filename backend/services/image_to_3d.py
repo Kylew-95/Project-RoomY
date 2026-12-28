@@ -1,11 +1,68 @@
+"""
+Image-to-3D generation service (Tripo v3, Meshy, Rodin adapters).
+
+Objective:
+  Downloads a product photo, pads it to a clean square aspect ratio so wide or
+  tall shots are never squashed, uploads it to the active 3D provider, and polls
+  until the resulting `.glb` mesh is downloaded and texture-optimized.
+"""
 from __future__ import annotations
 
+from io import BytesIO
 from typing import Any
 import uuid
 import httpx
 
 from config import MODELS_DIR, settings
 from services.glb_optimizer import optimize_glb_textures
+
+
+def pad_image_to_square(image_bytes: bytes, *, margin_ratio: float = 0.08) -> tuple[bytes, str, str]:
+    """
+    Preserve the input image's aspect ratio by centering it inside a square
+    white canvas with a small breathing margin. Returns `(bytes, content_type, ext)`.
+    Falls back gracefully if Pillow cannot decode the bytes.
+    """
+    try:
+        from PIL import Image, ImageOps
+
+        with Image.open(BytesIO(image_bytes)) as img:
+            img = ImageOps.exif_transpose(img)
+            if img.mode not in ("RGB", "RGBA"):
+                img = img.convert("RGBA")
+
+            w, h = img.size
+            if w <= 0 or h <= 0:
+                return image_bytes, "image/png", "png"
+
+            longest = max(w, h)
+            # Keep a small uniform margin so furniture edges aren't clipped at the canvas border.
+            pad = int(round(longest * margin_ratio))
+            canvas_size = max(longest + pad * 2, 512) if longest < 512 else longest + pad * 2
+
+            # Cap extreme resolutions while maintaining aspect ratio to keep uploads fast.
+            max_canvas = 2048
+            if canvas_size > max_canvas:
+                scale = max_canvas / float(canvas_size)
+                canvas_size = max_canvas
+                new_w = max(1, int(round(w * scale)))
+                new_h = max(1, int(round(h * scale)))
+                img = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+                w, h = img.size
+
+            canvas = Image.new("RGB", (canvas_size, canvas_size), (255, 255, 255))
+            offset_x = (canvas_size - w) // 2
+            offset_y = (canvas_size - h) // 2
+            if img.mode == "RGBA":
+                canvas.paste(img, (offset_x, offset_y), mask=img.split()[3])
+            else:
+                canvas.paste(img, (offset_x, offset_y))
+
+            out = BytesIO()
+            canvas.save(out, format="PNG", optimize=True)
+            return out.getvalue(), "image/png", "png"
+    except Exception:
+        return image_bytes, "image/png", "png"
 
 
 def get_active_3d_provider() -> tuple[str | None, str | None]:
@@ -98,18 +155,25 @@ async def _upload_image_to_tripo(*, client: httpx.AsyncClient, image_url: str, a
     if img_res.status_code >= 400:
         raise RuntimeError(f"Failed to download product image (HTTP {img_res.status_code}).")
 
-    content_type = (img_res.headers.get("content-type") or "image/png").split(";")[0].strip()
-    ext = "png"
-    if "jpeg" in content_type or "jpg" in content_type:
-        ext = "jpg"
-    elif "webp" in content_type:
-        ext = "webp"
+    raw_content_type = (img_res.headers.get("content-type") or "image/png").split(";")[0].strip()
+    upload_bytes, content_type, ext = pad_image_to_square(img_res.content)
+    if upload_bytes is img_res.content:
+        content_type = raw_content_type
+        ext = "png"
+        if "jpeg" in content_type or "jpg" in content_type:
+            ext = "jpg"
+        elif "webp" in content_type:
+            ext = "webp"
     filename = f"product.{ext}"
+    print(
+        f"[tripo] padded upload bytes={len(upload_bytes)} (raw={len(img_res.content)}) content_type={content_type}",
+        flush=True,
+    )
 
     upload_res = await client.post(
         "https://openapi.tripo3d.ai/v3/files",
         headers={"Authorization": f"Bearer {api_key}"},
-        files={"file": (filename, img_res.content, content_type)},
+        files={"file": (filename, upload_bytes, content_type)},
     )
     print(f"[tripo] upload /v3/files status={upload_res.status_code} body={upload_res.text[:500]}", flush=True)
     if upload_res.status_code >= 400:

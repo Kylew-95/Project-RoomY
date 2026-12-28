@@ -19,6 +19,43 @@ export function getSortedFloors(
   return list.sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
 }
 
+export interface LevelGroup {
+  levelNum: number;
+  y: number;
+  floors: FlooringConfig[];
+  primaryFloor: FlooringConfig;
+  allHidden: boolean;
+}
+
+/**
+ * Groups sorted floor slabs into distinct vertical Levels based on elevation Y.
+ * Slabs within `toleranceM` (default 0.05m) of each other share the same Level
+ * so adding multiple floor slabs on the ground floor stays on Level 1.
+ */
+export function getDistinctLevels(
+  sortedFloors: FlooringConfig[],
+  toleranceM = 0.05
+): LevelGroup[] {
+  const groups: LevelGroup[] = [];
+  for (const fl of sortedFloors) {
+    const fy = Number((fl.y ?? 0).toFixed(2));
+    const existing = groups.find((g) => Math.abs(g.y - fy) <= toleranceM);
+    if (existing) {
+      existing.floors.push(fl);
+      existing.allHidden = existing.floors.every((f) => Boolean(f.hidden));
+    } else {
+      groups.push({
+        levelNum: groups.length + 1,
+        y: fy,
+        floors: [fl],
+        primaryFloor: fl,
+        allHidden: Boolean(fl.hidden),
+      });
+    }
+  }
+  return groups;
+}
+
 /**
  * Returns true if an object at base elevation `objY` sits inside the vertical
  * band of any hidden floor level (from `level.y - 0.15` up to the next higher

@@ -1,3 +1,11 @@
+"""
+Product URL scraper service.
+
+Objective:
+  Fetches a furniture/product webpage and extracts the product name, price,
+  currency, W×D×H dimensions, best primary product image URL, and a filtered
+  list of candidate product image URLs (skipping logos, icons, SVGs, and banners).
+"""
 from __future__ import annotations
 
 import json
@@ -76,6 +84,88 @@ def _extract_json_ld(soup: BeautifulSoup) -> dict[str, Any]:
     return {}
 
 
+_SKIP_IMAGE_SUBSTRINGS = (
+    "logo",
+    "icon",
+    "sprite",
+    "avatar",
+    "badge",
+    "favicon",
+    "payment",
+    "placeholder",
+    "spinner",
+    "loading",
+    "flag",
+    "1x1",
+    "pixel",
+    "blank.",
+)
+
+
+def _is_candidate_product_image(raw_url: str, base_url: str) -> str | None:
+    """Resolve and filter a potential product image URL, rejecting icons/SVGs/trackers."""
+    cleaned = raw_url.strip()
+    if not cleaned or cleaned.startswith("data:"):
+        return None
+    full = urljoin(base_url, cleaned)
+    lower = full.lower()
+    if not lower.startswith(("http://", "https://")):
+        return None
+    if lower.split("?", 1)[0].endswith((".svg", ".gif", ".ico")):
+        return None
+    if any(token in lower for token in _SKIP_IMAGE_SUBSTRINGS):
+        return None
+    return full
+
+
+def _extract_image_candidates(soup: BeautifulSoup, ld: dict[str, Any], page_url: str, limit: int = 6) -> list[str]:
+    """Collect up to `limit` clean, unique product image candidates ordered by reliability."""
+    raw_candidates: list[str] = []
+
+    ld_image = ld.get("image")
+    if isinstance(ld_image, str):
+        raw_candidates.append(ld_image)
+    elif isinstance(ld_image, list):
+        for entry in ld_image:
+            if isinstance(entry, str):
+                raw_candidates.append(entry)
+            elif isinstance(entry, dict) and isinstance(entry.get("url"), str):
+                raw_candidates.append(entry["url"])
+
+    for meta_attr, meta_val in (("property", "og:image"), ("name", "twitter:image")):
+        tag = soup.find("meta", attrs={meta_attr: meta_val})
+        if tag and tag.get("content"):
+            raw_candidates.append(str(tag["content"]))
+
+    for img in soup.find_all("img"):
+        # Prefer explicit high-res sources over tiny thumbnails.
+        src = img.get("data-src") or img.get("data-original") or img.get("src") or ""
+        if not src:
+            continue
+        width_attr = img.get("width")
+        height_attr = img.get("height")
+        try:
+            if width_attr and int(str(width_attr).replace("px", "")) < 160:
+                continue
+            if height_attr and int(str(height_attr).replace("px", "")) < 160:
+                continue
+        except ValueError:
+            pass
+        raw_candidates.append(str(src))
+
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for raw in raw_candidates:
+        resolved = _is_candidate_product_image(raw, page_url)
+        if not resolved or resolved in seen:
+            continue
+        seen.add(resolved)
+        deduped.append(resolved)
+        if len(deduped) >= limit:
+            break
+    return deduped
+
+
 def _extract_dimensions_from_text(text: str) -> dict[str, float | None]:
     result: dict[str, float | None] = {"width_m": None, "depth_m": None, "height_m": None}
     match = DIM_TRIPLET_RE.search(text)
@@ -120,18 +210,8 @@ async def scrape_product_url(url: str) -> dict[str, Any]:
     if not name and soup.title and soup.title.string:
         name = soup.title.string.strip()
 
-    image_url: str | None = None
-    ld_image = ld.get("image")
-    if isinstance(ld_image, str):
-        image_url = ld_image
-    elif isinstance(ld_image, list) and ld_image and isinstance(ld_image[0], str):
-        image_url = ld_image[0]
-    if not image_url:
-        og_img = soup.find("meta", property="og:image")
-        if og_img and og_img.get("content"):
-            image_url = str(og_img["content"]).strip()
-    if image_url:
-        image_url = urljoin(url, image_url)
+    image_candidates = _extract_image_candidates(soup, ld, url)
+    image_url: str | None = image_candidates[0] if image_candidates else None
 
     price: float | None = None
     currency: str | None = None
@@ -161,6 +241,7 @@ async def scrape_product_url(url: str) -> dict[str, Any]:
         "source_url": url,
         "name": name or "Imported Furniture Item",
         "image_url": image_url,
+        "image_candidates": image_candidates,
         "price": price,
         "currency": currency,
         "width_m": dims["width_m"],

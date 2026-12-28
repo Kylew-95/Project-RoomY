@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
+import { getDistinctLevels } from "@/lib/levels";
 import { snapRotationDeg } from "@/lib/snapping";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
@@ -195,7 +196,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
         defaultOpen
         badge={
           <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
-            {allFloors.length}
+            {getDistinctLevels([...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0))).length}
           </span>
         }
         headerAction={
@@ -203,12 +204,11 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             type="button"
             onClick={() => {
               const sorted = [...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0));
-              const maxElev = sorted.length > 0 ? Math.max(...sorted.map((f) => f.y ?? 0)) : -2.7;
+              const levels = getDistinctLevels(sorted);
+              const maxElev = levels.length > 0 ? Math.max(...levels.map((l) => l.y)) : -2.7;
               const baseFloor = sorted[sorted.length - 1];
-              const usedNames = new Set(allFloors.map((f) => (f.name || "").trim().toLowerCase()));
-              let lvlNum = sorted.length === 0 ? 1 : 2;
-              while (usedNames.has(`level ${lvlNum}`)) lvlNum++;
-              const nextY = sorted.length === 0 ? 0 : Number((maxElev + 2.7).toFixed(2));
+              const lvlNum = levels.length + 1;
+              const nextY = levels.length === 0 ? 0 : Number((maxElev + 2.7).toFixed(2));
               const newSlab = {
                 id: `floor-lvl-${Date.now()}`,
                 name: `Level ${lvlNum}`,
@@ -247,66 +247,85 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
           </p>
         ) : (
           <div className="space-y-1.5">
-            {[...allFloors]
-              .sort((a, b) => (a.y ?? 0) - (b.y ?? 0))
-              .map((fl, idx) => {
-                const active = selectedType === "floor" && selectedId === fl.id;
-                const displayLevel = `Level ${idx + 1}`;
-                return (
-                  <div
-                    key={fl.id}
-                    className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
-                      active
-                        ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
-                        : "border-white/10 bg-background/50 hover:bg-secondary"
+            {getDistinctLevels([...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0))).map((lvl) => {
+              const fl = lvl.primaryFloor;
+              const active =
+                selectedType === "floor" &&
+                lvl.floors.some((f) => f.id === selectedId);
+              const displayLevel = `Level ${lvl.levelNum}`;
+              return (
+                <div
+                  key={`level-${lvl.levelNum}-${lvl.y}`}
+                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
+                    active
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
+                      : "border-white/10 bg-background/50 hover:bg-secondary"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => select(fl.id, "floor")}
+                    className={`min-w-0 flex-1 truncate text-left font-medium ${
+                      lvl.allHidden ? "line-through opacity-50" : ""
                     }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => select(fl.id, "floor")}
-                      className={`min-w-0 flex-1 truncate text-left font-medium ${
-                        fl.hidden ? "line-through opacity-50" : ""
-                      }`}
-                    >
-                      {displayLevel}
-                    </button>
-                    <label className="flex items-center gap-1 text-[9px] text-muted-foreground">
-                      <span>Y</span>
-                      <input
-                        type="number"
-                        step={0.1}
-                        value={Number((fl.y ?? 0).toFixed(2))}
-                        onChange={(e) => {
-                          const parsed = parseFloat(e.target.value);
-                          if (Number.isFinite(parsed)) updateFloorById(fl.id, { y: parsed });
-                        }}
-                        className="h-6 w-12 rounded border border-white/15 bg-background px-1 text-center text-[10px] text-foreground outline-none focus:border-[#7ee85a]"
-                        aria-label={`${displayLevel} elevation Y`}
-                      />
-                    </label>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      title={fl.hidden ? "Show level" : "Hide level"}
-                      className={`h-6 w-6 shrink-0 ${fl.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
-                      onClick={() => updateFloorById(fl.id, { hidden: !fl.hidden })}
-                    >
-                      {fl.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      title="Delete level"
-                      className="h-6 w-6 shrink-0 text-destructive"
-                      onClick={() => removeFloorById(fl.id)}
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </div>
-                );
-              })}
+                    {displayLevel}
+                    {lvl.floors.length > 1 && (
+                      <span className="ml-1 text-[9px] font-normal text-muted-foreground">
+                        ({lvl.floors.length} floors)
+                      </span>
+                    )}
+                  </button>
+                  <label className="flex items-center gap-1 text-[9px] text-muted-foreground">
+                    <span>Y</span>
+                    <input
+                      type="number"
+                      step={0.1}
+                      value={lvl.y}
+                      onChange={(e) => {
+                        const parsed = parseFloat(e.target.value);
+                        if (Number.isFinite(parsed)) {
+                          for (const member of lvl.floors) {
+                            updateFloorById(member.id, { y: parsed });
+                          }
+                        }
+                      }}
+                      className="h-6 w-12 rounded border border-white/15 bg-background px-1 text-center text-[10px] text-foreground outline-none focus:border-[#7ee85a]"
+                      aria-label={`${displayLevel} elevation Y`}
+                    />
+                  </label>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title={lvl.allHidden ? "Show level" : "Hide level"}
+                    className={`h-6 w-6 shrink-0 ${lvl.allHidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                    onClick={() => {
+                      const nextHidden = !lvl.allHidden;
+                      for (const member of lvl.floors) {
+                        updateFloorById(member.id, { hidden: nextHidden });
+                      }
+                    }}
+                  >
+                    {lvl.allHidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    title="Delete level"
+                    className="h-6 w-6 shrink-0 text-destructive"
+                    onClick={() => {
+                      for (const member of lvl.floors) {
+                        removeFloorById(member.id);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         )}
       </CollapsibleSection>
