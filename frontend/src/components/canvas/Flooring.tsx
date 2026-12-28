@@ -738,11 +738,12 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           raycast={() => {}}
         >
           <meshStandardMaterial
-            key={`bottom-${bottomTex?.uuid || "no-tex"}`}
+            key={`bottom-${bottomTex?.uuid || "no-tex"}-${bottomVar > 0 ? "v1" : "v0"}`}
             color={bottomTex ? "#ffffff" : floor.bottom_color || "#f5f5f4"}
             map={bottomTex || undefined}
             bumpMap={bottomVar > 0 && noiseMap ? noiseMap : undefined}
-            bumpScale={0.015 * bottomVar}
+            bumpScale={0.09 * bottomVar}
+            roughnessMap={bottomVar > 0 && noiseMap ? noiseMap : undefined}
             roughness={0.85}
             metalness={0.02}
             side={THREE.DoubleSide}

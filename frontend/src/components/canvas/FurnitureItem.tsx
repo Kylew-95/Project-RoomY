@@ -754,11 +754,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                               />
                             ) : (
                               <meshStandardMaterial
-                                key={stairTex?.uuid || "no-tex"}
+                                key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
                                 color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
                                 bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
-                                bumpScale={0.015 * stairVar}
+                                bumpScale={0.09 * stairVar}
+                                roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
                                 roughness={treadRough}
                                 metalness={treadMetal}
                               />
@@ -790,12 +791,13 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       : 0;
                   const totalA = angle + rotExtra;
                   const treadThick = Math.max(0.05, stepH * 0.65);
+                  const topSurfaceY = isTop ? item.height_m : stepH * (idx + 1) - stepH / 2 + treadThick / 2;
                   const y =
                     isBottom && isOuter
                       ? addRailH
                         ? railH
                         : 0
-                      : stepH * (idx + 1) - stepH / 2 + treadThick / 2 + (addRailH ? railH : 0);
+                      : topSurfaceY + (addRailH ? railH : 0);
                   const customCorners = isTop
                     ? item.top_step_corners
                     : isBottom
@@ -849,7 +851,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       const isTop = idx === steps - 1;
                       const t = steps > 1 ? idx / (steps - 1) : 0;
                       const angle = startRad + t * totalRad;
-                      const y = stepH * (idx + 1) - stepH / 2;
+                      const treadThickness = Math.max(0.05, stepH * 0.65);
+                      // Make the top step's top surface sit flush at item.height_m so it meets the upper floor & cutout barrier exactly
+                      const y = isTop ? item.height_m - treadThickness / 2 : stepH * (idx + 1) - stepH / 2;
                       const wScale = isTop
                         ? item.top_step_width_scale ?? 1
                         : isBottom
@@ -888,7 +892,6 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       const showHandles =
                         isSelected &&
                         ((isTop && Boolean(item.edit_top_step)) || (isBottom && Boolean(item.edit_bottom_step)));
-                      const treadThickness = Math.max(0.05, stepH * 0.65);
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
                           <mesh
@@ -915,11 +918,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                               />
                             ) : (
                               <meshStandardMaterial
-                                key={stairTex?.uuid || "no-tex"}
+                                key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
                                 color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
                                 bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
-                                bumpScale={0.015 * stairVar}
+                                bumpScale={0.09 * stairVar}
+                                roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
                                 roughness={treadRough}
                                 metalness={treadMetal}
                               />
@@ -1083,11 +1087,12 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                               />
                             ) : (
                               <meshStandardMaterial
-                                key={stairTex?.uuid || "no-tex"}
+                                key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
                                 color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
                                 map={stairTex}
                                 bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
-                                bumpScale={0.015 * stairVar}
+                                bumpScale={0.09 * stairVar}
+                                roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
                                 roughness={treadRough}
                                 metalness={treadMetal}
                               />
@@ -1218,17 +1223,36 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
         </group>
       )}
 
-      {/* Selection wireframe box + direct corner/height resize handles */}
+      {/* Selection wireframe box / cylinder + direct corner/height resize handles */}
       {isSelected && (
-        <mesh position={[0, item.height_m / 2, 0]} raycast={() => {}}>
-          <boxGeometry args={[item.width_m + 0.02, item.height_m + 0.02, item.depth_m + 0.02]} />
-          <meshBasicMaterial
-            color={outOfBounds ? "#ef4444" : "#7ee85a"}
-            wireframe
-            transparent
-            opacity={0.55}
-          />
-        </mesh>
+        item.shape === "stairs" && Math.abs(item.stair_curve_deg ?? 0) >= 1 ? (
+          <mesh position={[0, item.height_m / 2, 0]} raycast={() => {}}>
+            <cylinderGeometry
+              args={[
+                Math.max(0.05, item.stair_radius_m ?? 0.25) + Math.max(0.5, item.width_m * 0.75) + 0.03,
+                Math.max(0.05, item.stair_radius_m ?? 0.25) + Math.max(0.5, item.width_m * 0.75) + 0.03,
+                item.height_m + 0.04,
+                28,
+              ]}
+            />
+            <meshBasicMaterial
+              color={outOfBounds ? "#ef4444" : "#7ee85a"}
+              wireframe
+              transparent
+              opacity={0.4}
+            />
+          </mesh>
+        ) : (
+          <mesh position={[0, item.height_m / 2, 0]} raycast={() => {}}>
+            <boxGeometry args={[item.width_m + 0.02, item.height_m + 0.02, item.depth_m + 0.02]} />
+            <meshBasicMaterial
+              color={outOfBounds ? "#ef4444" : "#7ee85a"}
+              wireframe
+              transparent
+              opacity={0.55}
+            />
+          </mesh>
+        )
       )}
       {isSelected && !item.locked && (
         <>

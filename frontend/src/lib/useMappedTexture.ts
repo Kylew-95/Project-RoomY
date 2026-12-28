@@ -7,7 +7,7 @@ import type { TextureTransform } from "@/lib/types";
 
 let cachedNoiseMap: THREE.CanvasTexture | null = null;
 
-/** Cached seamless 128×128 grayscale noise map used to break up tiling repetition. */
+/** Cached seamless 128×128 organic noise map used to break up tiling repetition. */
 export function getVariationNoiseMap(): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   if (cachedNoiseMap) return cachedNoiseMap;
@@ -23,19 +23,44 @@ export function getVariationNoiseMap(): THREE.CanvasTexture | null {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  for (let i = 0; i < size * size; i++) {
-    const v = Math.round(105 + rand() * 55);
-    const p = i * 4;
-    img.data[p] = v;
-    img.data[p + 1] = v;
-    img.data[p + 2] = v;
-    img.data[p + 3] = 255;
+  // Coarse 8×8 grid for broad, organic anti-tile patches (not fine TV static)
+  const gSize = 8;
+  const grid = Array.from({ length: gSize * gSize }, () => rand());
+  const sample = (u: number, v: number) => {
+    const gx = u * gSize;
+    const gy = v * gSize;
+    const x0 = Math.floor(gx) % gSize;
+    const y0 = Math.floor(gy) % gSize;
+    const x1 = (x0 + 1) % gSize;
+    const y1 = (y0 + 1) % gSize;
+    const fx = gx - Math.floor(gx);
+    const fy = gy - Math.floor(gy);
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = grid[y0 * gSize + x0];
+    const b = grid[y0 * gSize + x1];
+    const c = grid[y1 * gSize + x0];
+    const d = grid[y1 * gSize + x1];
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const v = y / size;
+      const n = sample(u, v) * 0.7 + sample((u * 2) % 1, (v * 2) % 1) * 0.3;
+      const val = Math.round(45 + n * 195);
+      const p = (y * size + x) * 4;
+      img.data[p] = val;
+      img.data[p + 1] = val;
+      img.data[p + 2] = val;
+      img.data[p + 3] = 255;
+    }
   }
   ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
+  tex.repeat.set(2, 2);
   tex.needsUpdate = true;
   cachedNoiseMap = tex;
   return tex;

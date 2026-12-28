@@ -661,11 +661,12 @@ function WallMesh({ wall }: { wall: Wall }) {
       {isShapedWall && shapedWallGeo ? (
         <mesh geometry={shapedWallGeo} castShadow receiveShadow>
           <meshStandardMaterial
-            key={`shaped-${innerTex?.uuid || "none"}`}
+            key={`shaped-${innerTex?.uuid || "none"}-${innerVar > 0 ? "v1" : "v0"}`}
             color={innerTex ? "#ffffff" : innerColor}
             map={innerTex || undefined}
             bumpMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
-            bumpScale={0.015 * innerVar}
+            bumpScale={0.09 * innerVar}
+            roughnessMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
             roughness={0.85}
             metalness={0.02}
             side={THREE.DoubleSide}
@@ -679,22 +680,24 @@ function WallMesh({ wall }: { wall: Wall }) {
           <meshStandardMaterial attach="material-2" color={edgeColor} roughness={0.85} metalness={0.02} />
           <meshStandardMaterial attach="material-3" color={edgeColor} roughness={0.85} metalness={0.02} />
           <meshStandardMaterial
-            key={`in-${innerTex?.uuid || "none"}`}
+            key={`in-${innerTex?.uuid || "none"}-${innerVar > 0 ? "v1" : "v0"}`}
             attach="material-4"
             color={innerTex ? "#ffffff" : innerColor}
             map={innerTex || undefined}
             bumpMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
-            bumpScale={0.015 * innerVar}
+            bumpScale={0.09 * innerVar}
+            roughnessMap={innerVar > 0 && noiseMap ? noiseMap : undefined}
             roughness={0.85}
             metalness={0.02}
           />
           <meshStandardMaterial
-            key={`out-${outerTex?.uuid || "none"}`}
+            key={`out-${outerTex?.uuid || "none"}-${outerVar > 0 ? "v1" : "v0"}`}
             attach="material-5"
             color={outerTex ? "#ffffff" : outerColor}
             map={outerTex || undefined}
             bumpMap={outerVar > 0 && noiseMap ? noiseMap : undefined}
-            bumpScale={0.015 * outerVar}
+            bumpScale={0.09 * outerVar}
+            roughnessMap={outerVar > 0 && noiseMap ? noiseMap : undefined}
             roughness={0.85}
             metalness={0.02}
           />
@@ -1419,6 +1422,11 @@ function DividerMesh({ divider }: { divider: Divider }) {
               <meshStandardMaterial color={matColor} roughness={matRough} metalness={matMetal} />
             </mesh>
           ))}
+          {curvedGeo && (
+            <mesh geometry={curvedGeo}>
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+            </mesh>
+          )}
         </group>
       )}
       {topCapGeo && (

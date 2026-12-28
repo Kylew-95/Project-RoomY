@@ -256,32 +256,32 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
 
     if (selectedType === "floor" && selectedId) {
       updateFloorById(selectedId, {
-        pattern: (mat.pattern || "straight") as FlooringPattern,
-        plank_width_m: mat.plank_width_m || 0.18,
-        plank_length_m: mat.plank_length_m || 1.2,
         grout_color: mat.grout_color || "#5b554c",
         base_color: matColor,
         albedo_url: mat.albedo_url ?? null,
         normal_url: mat.normal_url ?? null,
         roughness_url: mat.roughness_url ?? null,
+        ...(mat.albedo_url ? {} : { pattern: (mat.pattern || "straight") as FlooringPattern }),
       });
       setStatusMessage(`Applied "${mat.name}" to selected floor.`);
       return;
     }
 
-    // Nothing selected — apply to existing primary floor or create a new floor slab
-    if (currentFlooring) {
-      updateFloorById(currentFlooring.id, {
-        pattern: (mat.pattern || "straight") as FlooringPattern,
-        plank_width_m: mat.plank_width_m || 0.18,
-        plank_length_m: mat.plank_length_m || 1.2,
+    // Nothing explicitly selected — target the floor on the active level first before falling back to Level 1
+    const activeFloorMatch = state.scene.floorings?.find(
+      (fl) => Math.abs((fl.y ?? 0) - state.activeLevelY) < 0.05
+    );
+    const targetFloor = activeFloorMatch || currentFlooring;
+    if (targetFloor) {
+      updateFloorById(targetFloor.id, {
         grout_color: mat.grout_color || "#5b554c",
         base_color: matColor,
         albedo_url: mat.albedo_url ?? null,
         normal_url: mat.normal_url ?? null,
         roughness_url: mat.roughness_url ?? null,
+        ...(mat.albedo_url ? {} : { pattern: (mat.pattern || "straight") as FlooringPattern }),
       });
-      setStatusMessage(`Applied "${mat.name}" to floor.`);
+      setStatusMessage(`Applied "${mat.name}" to ${targetFloor.name || "floor"}.`);
     } else {
       const id = `floor-${Date.now()}`;
       setFlooring({
