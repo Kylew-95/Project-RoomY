@@ -538,6 +538,7 @@ class StripeService:
             success_url=resolved_success,
             cancel_url=resolved_cancel,
             currency="gbp",
+            managed_payments={"enabled": False},
         )
         return {
             "status": "ready",

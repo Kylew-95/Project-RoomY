@@ -10,50 +10,74 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { ArrowLeft, Check, Info, Lock, ShieldCheck, Sparkles, Wifi } from "lucide-react";
-import { ProfileMenu } from "@/components/layout/ProfileMenu";
+import { ArrowLeft, Check, CreditCard, Info, Lock, ShieldCheck, Sparkles, Wifi } from "lucide-react";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api } from "@/lib/api";
 
 type CheckoutPlan = "pro" | "studio" | "topup";
 
-const PLAN_COPY: Record<
+const PLAN_ITEMS: Record<
   CheckoutPlan,
-  { name: string; price: string; cadence: string; desc: string; features: string[] }
+  {
+    name: string;
+    price: string;
+    cadence: string;
+    subtitle: string;
+    lineItems: { title: string; detail: string; qty: string; price: string }[];
+  }
 > = {
   pro: {
     name: "RoomY Pro",
     price: "£19",
-    cadence: "/ month",
-    desc: "Full renovation toolkit & vision pipelines.",
-    features: [
-      "15 AI 3D credits / month",
-      "10 direct .glb uploads / month",
-      "URL-to-furniture & Exact Fit locks",
-      "Switch or cancel anytime",
+    cadence: "/mo",
+    subtitle: "Full renovation toolkit & vision pipelines",
+    lineItems: [
+      {
+        title: "RoomY Pro Plan",
+        detail: "15 AI 3D credits · 10 direct .glb uploads / mo",
+        qty: "x1",
+        price: "£19.00",
+      },
+      {
+        title: "Studio Features",
+        detail: "URL-to-furniture, floorplan & Exact Fit locks",
+        qty: "Incl.",
+        price: "£0.00",
+      },
     ],
   },
   studio: {
     name: "RoomY Studio",
     price: "£49",
-    cadence: "/ month",
-    desc: "For designers managing multiple rooms.",
-    features: [
-      "50 AI 3D credits / month",
-      "50 direct .glb uploads / month",
-      "Walkthrough video-to-3D & priority queue",
-      "Switch or cancel anytime",
+    cadence: "/mo",
+    subtitle: "For designers managing multiple rooms",
+    lineItems: [
+      {
+        title: "RoomY Studio Plan",
+        detail: "50 AI 3D credits · 50 direct .glb uploads / mo",
+        qty: "x1",
+        price: "£49.00",
+      },
+      {
+        title: "Priority Pipelines",
+        detail: "Walkthrough video-to-3D & priority queues",
+        qty: "Incl.",
+        price: "£0.00",
+      },
     ],
   },
   topup: {
     name: "RoomY Top-up Pack",
     price: "£10",
     cadence: "one-time",
-    desc: "Non-expiring bonus AI 3D credits.",
-    features: [
-      "+10 bonus AI 3D credits",
-      "Never expires across billing cycles",
-      "Applies after monthly allowance",
+    subtitle: "Non-expiring bonus AI 3D credits",
+    lineItems: [
+      {
+        title: "Bonus AI 3D Credits",
+        detail: "Never expires · stacks after monthly quota",
+        qty: "x10",
+        price: "£10.00",
+      },
     ],
   },
 };
@@ -109,50 +133,39 @@ function CheckoutForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Express Wallets: Apple Pay, Google Pay, Link */}
-      <div className="space-y-2.5">
-        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-white/45">
-          Express Checkout
-        </p>
-        <div className="rounded-xl border border-white/10 bg-[#0b0b0b] p-3">
-          <ExpressCheckoutElement
-            onConfirm={handleExpressConfirm}
-            options={{
-              buttonHeight: 46,
-              buttonType: { applePay: "subscribe", googlePay: "pay" },
-              paymentMethods: {
-                applePay: "auto",
-                googlePay: "auto",
-                link: "auto",
-              },
-            }}
-          />
-        </div>
-      </div>
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <ExpressCheckoutElement
+        onConfirm={handleExpressConfirm}
+        options={{
+          buttonHeight: 44,
+          buttonType: { applePay: "subscribe", googlePay: "pay" },
+          paymentMethods: {
+            applePay: "auto",
+            googlePay: "auto",
+            link: "auto",
+          },
+        }}
+      />
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-white/10" />
         <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">
-          or pay with card / wallet
+          or card details
         </span>
         <span className="h-px flex-1 bg-white/10" />
       </div>
 
-      {/* Custom-themed Stripe PaymentElement (Cards, Revolut Pay, Klarna, etc.) */}
-      <div className="rounded-xl border border-white/10 bg-[#0b0b0b] p-4">
-        <PaymentElement
-          options={{
-            layout: {
-              type: "tabs",
-              defaultCollapsed: false,
-            },
-          }}
-        />
-      </div>
+      <PaymentElement
+        options={{
+          layout: {
+            type: "tabs",
+            defaultCollapsed: false,
+          },
+        }}
+      />
 
       {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-red-400/40 bg-red-500/10 p-3.5 text-xs text-red-200">
+        <div className="flex items-start gap-2 rounded-xl border border-red-400/40 bg-red-500/10 p-3 text-xs text-red-200">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -161,24 +174,13 @@ function CheckoutForm({
       <button
         type="submit"
         disabled={!stripe || !elements || submitting}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7ee85a] text-sm font-semibold text-[#000001] shadow-[0_0_24px_rgba(126,232,90,0.22)] transition hover:bg-[#94f073] disabled:opacity-50"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#7ee85a] text-sm font-semibold text-[#000001] shadow-[0_8px_28px_rgba(126,232,90,0.28)] transition hover:bg-[#94f073] disabled:opacity-50"
       >
         <Lock className="h-4 w-4" />
         {submitting
-          ? "Processing securely..."
-          : `Pay ${amountLabel} ${cadenceLabel === "one-time" ? "now" : cadenceLabel}`}
+          ? "Processing..."
+          : `Pay ${amountLabel}${cadenceLabel === "one-time" ? "" : ` ${cadenceLabel}`}`}
       </button>
-
-      <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-white/40">
-        <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 text-[#7ee85a]" />
-          Secured by Stripe
-        </span>
-        <span>·</span>
-        <span>256-bit TLS encryption</span>
-        <span>·</span>
-        <span>Instant activation via webhook</span>
-      </div>
     </form>
   );
 }
@@ -210,7 +212,7 @@ export default function CustomCheckoutPage() {
     if (!PUBLISHABLE_KEY) {
       setFetching(false);
       setServerError(
-        "Missing NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY in frontend environment variables. Add your pk_test_... key in Vercel and redeploy."
+        "Sandbox preview: add NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (pk_test_...) when you're ready to activate live card inputs."
       );
       return;
     }
@@ -226,7 +228,7 @@ export default function CustomCheckoutPage() {
           setClientSecret(res.client_secret);
           if (res.amount !== null && res.amount !== undefined) {
             const major = res.amount / 100;
-            setLiveAmount(`£${Number.isInteger(major) ? major : major.toFixed(2)}`);
+            setLiveAmount(`£${major.toFixed(2)}`);
           }
           if (res.plan_name) setLiveName(res.plan_name);
         } else {
@@ -246,9 +248,10 @@ export default function CustomCheckoutPage() {
     };
   }, [user, plan]);
 
-  const copy = PLAN_COPY[plan];
-  const displayAmount = liveAmount || copy.price;
+  const copy = PLAN_ITEMS[plan];
+  const displayAmount = liveAmount || `${copy.price}.00`;
   const displayName = liveName || copy.name;
+  const holderName = (user?.full_name || user?.email || "ROOMY MEMBER").toUpperCase();
 
   const elementsOptions: StripeElementsOptions | undefined = clientSecret
     ? {
@@ -257,7 +260,7 @@ export default function CustomCheckoutPage() {
           theme: "night",
           variables: {
             colorPrimary: "#7ee85a",
-            colorBackground: "#0b0b0b",
+            colorBackground: "#0d0d0d",
             colorText: "#ffffff",
             colorTextSecondary: "#a1a1aa",
             colorDanger: "#ef4444",
@@ -267,7 +270,7 @@ export default function CustomCheckoutPage() {
           },
           rules: {
             ".Input": {
-              backgroundColor: "#111111",
+              backgroundColor: "#121212",
               border: "1px solid rgba(255,255,255,0.12)",
               boxShadow: "none",
             },
@@ -276,11 +279,11 @@ export default function CustomCheckoutPage() {
               boxShadow: "0 0 0 1px rgba(126,232,90,0.35)",
             },
             ".Tab": {
-              backgroundColor: "#101010",
+              backgroundColor: "#111111",
               border: "1px solid rgba(255,255,255,0.1)",
             },
             ".Tab--selected": {
-              backgroundColor: "#121810",
+              backgroundColor: "#141d11",
               border: "1px solid #7ee85a",
               color: "#7ee85a",
             },
@@ -305,104 +308,167 @@ export default function CustomCheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white">
-      <header className="flex h-16 items-center justify-between border-b border-white/10 bg-[#080808] px-4 sm:px-8">
-        <div className="flex items-center gap-4">
-          <Link
-            href="/billing"
-            className="inline-flex items-center gap-2 text-xs font-medium text-white/65 transition hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to Billing
-          </Link>
-          <span className="hidden h-4 w-px bg-white/15 sm:block" />
-          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY</span>
-        </div>
-        <ProfileMenu />
-      </header>
-
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:px-8 lg:grid-cols-12">
-        {/* Left: Luxury RoomY Order Summary & Bank Card Preview */}
-        <section className="space-y-5 lg:col-span-5">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0b1409] via-[#060606] to-[#0a0c0e] p-4 text-white sm:p-8">
+      {/* Main Floating Split-Screen Card Shell */}
+      <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-white/10 bg-[#0d0d0d] shadow-[0_30px_100px_rgba(0,0,0,0.75)] lg:grid-cols-12">
+        {/* LEFT PANEL: Clean Centered Billing Details Form */}
+        <section className="flex flex-col justify-between p-6 sm:p-10 lg:col-span-5">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#7ee85a]">
-              Secure Checkout
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">{displayName}</h1>
-            <p className="mt-1 text-xs text-white/55">{copy.desc}</p>
+            <Link
+              href="/billing"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/75 transition hover:border-[#7ee85a]/50 hover:text-white"
+              aria-label="Back to Billing"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+
+            <div className="mt-6 flex flex-col items-center text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#7ee85a] text-lg font-black tracking-tight text-[#050505] shadow-[0_8px_24px_rgba(126,232,90,0.35)]">
+                R
+              </div>
+              <h1 className="mt-4 text-xl font-bold tracking-tight text-white">
+                Enter Billing Details
+              </h1>
+              <p className="mt-1 text-xs text-white/50">
+                Save details to renew automatically · Sandbox mode
+              </p>
+            </div>
+
+            <div className="mt-7">
+              {fetching ? (
+                <div className="flex h-48 flex-col items-center justify-center gap-3 text-xs text-white/50">
+                  <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-[#7ee85a]" />
+                  <span>Preparing secure payment...</span>
+                </div>
+              ) : serverError ? (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-2.5 rounded-xl border border-[#7ee85a]/30 bg-[#7ee85a]/10 p-3.5 text-xs text-[#d2e6d1]">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#7ee85a]" />
+                    <span>{serverError}</span>
+                  </div>
+                  <Link
+                    href="/billing"
+                    className="flex h-11 w-full items-center justify-center rounded-xl bg-[#7ee85a] text-xs font-semibold text-[#000001] transition hover:bg-[#94f073]"
+                  >
+                    Back to Plans
+                  </Link>
+                </div>
+              ) : stripePromise && elementsOptions ? (
+                <Elements stripe={stripePromise} options={elementsOptions}>
+                  <CheckoutForm
+                    plan={plan}
+                    amountLabel={displayAmount}
+                    cadenceLabel={copy.cadence}
+                  />
+                </Elements>
+              ) : null}
+            </div>
           </div>
 
-          <div className="relative flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-2xl border border-[#7ee85a]/40 bg-gradient-to-br from-[#161e13] via-[#0d110c] to-[#050505] p-5 shadow-[0_20px_60px_rgba(126,232,90,0.12)]">
-            <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-[#7ee85a]/15 blur-3xl" />
-            <div className="relative flex items-center justify-between">
-              <span className="text-sm font-bold tracking-[0.24em] text-white">ROOMY</span>
-              <Wifi className="h-4 w-4 rotate-90 text-white/45" />
+          {/* Minimal 3-step indicator matching reference */}
+          <div className="mt-8 flex items-center justify-center gap-2">
+            <span className="h-1 w-8 rounded-full bg-[#7ee85a]" />
+            <span className="h-1 w-8 rounded-full bg-[#7ee85a]" />
+            <span className="h-1 w-8 rounded-full bg-white/15" />
+          </div>
+        </section>
+
+        {/* RIGHT PANEL: Floating Bank Card + Overlapping Line-Item Cards */}
+        <section className="relative flex flex-col items-center justify-center border-t border-white/10 bg-[#080908] p-6 sm:p-10 lg:col-span-7 lg:border-l lg:border-t-0">
+          {/* Subtle decorative circular arc halo behind the card */}
+          <div className="pointer-events-none absolute top-14 h-72 w-72 rounded-full border border-[#7ee85a]/25 sm:h-80 sm:w-80" />
+          <div className="pointer-events-none absolute top-10 h-64 w-64 rounded-full bg-[#7ee85a]/10 blur-3xl" />
+
+          <div className="relative z-10 w-full max-w-md">
+            {/* Floating Gradient Card */}
+            <div className="relative mx-auto flex aspect-[1.65/1] w-[90%] flex-col justify-between overflow-hidden rounded-2xl border border-[#7ee85a]/45 bg-gradient-to-br from-[#233f1b] via-[#13220f] to-[#0a1108] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#7ee85a]/25 blur-2xl" />
+              <div className="relative flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#7ee85a]" />
+                  <span className="text-xs font-bold tracking-[0.2em] text-white">ROOMY</span>
+                </div>
+                <span className="text-sm font-bold italic tracking-wide text-white/95">
+                  {displayName}
+                </span>
+              </div>
+
+              <div className="relative flex items-end justify-between">
+                <div>
+                  <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/50">
+                    Cardholder
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold tracking-[0.12em] text-white">
+                    {holderName}
+                  </p>
+                </div>
+                <Wifi className="h-4 w-4 rotate-90 text-white/55" />
+              </div>
             </div>
-            <div className="relative flex items-center justify-between">
-              <div className="h-7 w-9 rounded-md border border-[#d4af37]/45 bg-gradient-to-br from-[#e6cf7e]/75 to-[#9a7b2c]/55" />
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#7ee85a]">
-                <Sparkles className="h-3 w-3" />
-                {plan === "topup" ? "Top-up" : "Subscription"}
+
+            {/* Stacked Order Line-Item Cards overlapping bottom edge of card */}
+            <div className="relative z-20 -mt-5 space-y-2.5">
+              {copy.lineItems.map((item) => (
+                <div
+                  key={item.title}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#121312]/95 px-4 py-3.5 shadow-lg backdrop-blur"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[#7ee85a]">
+                      <Check className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-white">{item.title}</p>
+                      <p className="truncate text-[11px] text-white/45">{item.detail}</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-4 text-right">
+                    <span className="text-xs font-medium text-white/45">{item.qty}</span>
+                    <span className="font-mono text-sm font-semibold text-white">
+                      {item.price}
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              {/* Total Amount Highlight Strip */}
+              <div className="flex items-center justify-between rounded-xl border border-[#7ee85a]/30 bg-[#10180e] px-4 py-3.5">
+                <div className="flex items-center gap-2.5 text-sm font-semibold text-[#7ee85a]">
+                  <CreditCard className="h-4 w-4" />
+                  <span>Total Amount</span>
+                </div>
+                <span className="font-mono text-base font-bold text-[#7ee85a]">
+                  {displayAmount}
+                  <span className="ml-1 text-[11px] font-normal text-white/50">
+                    {copy.cadence === "one-time" ? "GBP" : copy.cadence}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {/* Trust Badge Strip */}
+            <div className="mt-5 flex flex-col items-center gap-2 text-center">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-white/35">
+                Guaranteed Safe Checkout
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {["Apple Pay", "G Pay", "Link", "VISA", "Mastercard", "AMEX"].map((badge) => (
+                  <span
+                    key={badge}
+                    className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-white/65"
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </div>
+              <span className="inline-flex items-center gap-1 text-[10px] text-white/35">
+                <ShieldCheck className="h-3 w-3 text-[#7ee85a]" />
+                Powered by Stripe · Test / Sandbox Mode
               </span>
             </div>
-            <div className="relative flex items-end justify-between">
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-white/45">Total due today</p>
-                <p className="text-2xl font-bold text-white">
-                  {displayAmount}{" "}
-                  <span className="text-xs font-normal text-white/55">{copy.cadence}</span>
-                </p>
-              </div>
-              <p className="font-mono text-xs text-white/60">GBP</p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-[#0e0e0e] p-5">
-            <p className="text-xs font-medium uppercase tracking-wider text-white/45">
-              Included with {displayName}
-            </p>
-            <ul className="mt-3 space-y-2.5 text-xs text-white/80">
-              {copy.features.map((f) => (
-                <li key={f} className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7ee85a]" />
-                  <span>{f}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </section>
-
-        {/* Right: Custom Dark-Theme Stripe Elements */}
-        <section className="rounded-2xl border border-white/10 bg-[#0e0e0e] p-5 sm:p-7 lg:col-span-7">
-          {fetching ? (
-            <div className="flex h-64 flex-col items-center justify-center gap-3 text-sm text-white/50">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-[#7ee85a]" />
-              <span>Preparing secure payment screen...</span>
-            </div>
-          ) : serverError ? (
-            <div className="space-y-4">
-              <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-200">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{serverError}</span>
-              </div>
-              <Link
-                href="/billing"
-                className="inline-flex h-10 items-center rounded-md border border-white/15 px-4 text-xs font-medium text-white hover:bg-white/10"
-              >
-                Return to Billing
-              </Link>
-            </div>
-          ) : stripePromise && elementsOptions ? (
-            <Elements stripe={stripePromise} options={elementsOptions}>
-              <CheckoutForm
-                plan={plan}
-                amountLabel={displayAmount}
-                cadenceLabel={copy.cadence}
-              />
-            </Elements>
-          ) : null}
-        </section>
-      </main>
+      </div>
     </div>
   );
 }
