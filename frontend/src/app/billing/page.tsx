@@ -95,7 +95,7 @@ export default function BillingPage() {
         qs.set("seats", String(qty));
         qs.set("cycle", cyc);
       }
-      window.location.href = `/billing/checkout?${qs.toString()}`;
+      window.location.replace(`/billing/checkout?${qs.toString()}`);
     }
   }, [user]);
 
@@ -150,7 +150,7 @@ export default function BillingPage() {
         qs.set("seats", String(qty));
         qs.set("cycle", cycle);
       }
-      window.location.href = `/billing/checkout?${qs.toString()}`;
+      window.location.replace(`/billing/checkout?${qs.toString()}`);
       return;
     }
     setBusy(plan);

@@ -38,8 +38,15 @@ const COMPARISON_ROWS: { feature: string; starter: string; pro: string; studio: 
 
 export default function PricingPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [audience, setAudience] = useState<AudienceTab>("my_plan");
+
+  // Once signed in, redirect public /pricing to the authenticated /billing workspace view
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace("/billing");
+    }
+  }, [loading, user, router]);
   const [cycle, setCycle] = useState<BillingCycle>("annual");
   const [teamSeats, setTeamSeats] = useState<number>(3);
   const [notice, setNotice] = useState<string | null>(null);

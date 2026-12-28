@@ -9,7 +9,7 @@ import { useAuth } from "@/components/layout/AuthProvider";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, loginWithGoogle, supabaseConfigured } = useAuth();
+  const { user, loading, login, loginWithGoogle, supabaseConfigured } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -36,13 +36,20 @@ export default function LoginPage() {
     }
   }, []);
 
+  // Once signed in, never show /auth/login (e.g. pressing browser Back)
+  useEffect(() => {
+    if (!loading && user) {
+      router.replace("/dashboard");
+    }
+  }, [loading, user, router]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
       await login(email, password);
-      router.push(nextUrl);
+      router.replace(nextUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed.");
     } finally {
