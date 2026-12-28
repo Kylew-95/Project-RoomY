@@ -503,6 +503,85 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                 const outerProps = getRailProps(railStyle);
                 const innerProps = getRailProps(innerRailStyle);
 
+                const makeCustomTreadGeo = (corners: [number, number][], h: number) => {
+                  const shape = new THREE.Shape();
+                  // Shape Y maps to -Z after rotateX(-Math.PI / 2)
+                  shape.moveTo(corners[0][0], -corners[0][1]);
+                  for (let i = 1; i < corners.length; i++) {
+                    shape.lineTo(corners[i][0], -corners[i][1]);
+                  }
+                  shape.closePath();
+                  const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+                  geo.rotateX(-Math.PI / 2);
+                  geo.translate(0, -h / 2, 0);
+                  return geo;
+                };
+
+                const renderCornerHandles = (
+                  corners: [number, number][],
+                  which: "top" | "bottom",
+                  stepLocalY: number,
+                  stepLocalAngle: number
+                ) => {
+                  const field = which === "top" ? "top_step_corners" : "bottom_step_corners";
+                  const totalAngle = ((item.rotation_y_deg * Math.PI) / 180) + stepLocalAngle;
+                  const cosA = Math.cos(totalAngle);
+                  const sinA = Math.sin(totalAngle);
+                  const worldY = item.y + stepLocalY;
+                  return corners.map(([cx, cz], cIdx) => (
+                    <mesh
+                      key={`${which}-corner-${cIdx}`}
+                      position={[cx, 0.08, cz]}
+                      onPointerDown={(e) => {
+                        if (useSceneStore.getState().orbitMode || item.locked) return;
+                        if (e.button !== 0 && e.button !== 2) return;
+                        e.stopPropagation();
+                        commitHistory();
+                        const orbit = controls as { enabled?: boolean } | null;
+                        if (orbit) orbit.enabled = false;
+                        setDraggingObject(true);
+                        const dom = gl.domElement;
+                        dom.style.cursor = "move";
+                        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -worldY);
+
+                        const onMove = (moveEv: PointerEvent) => {
+                          const rect = dom.getBoundingClientRect();
+                          ndc.set(
+                            ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+                            -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+                          );
+                          raycaster.setFromCamera(ndc, camera);
+                          if (!raycaster.ray.intersectPlane(plane, hitPoint)) return;
+                          // Convert world hit point back into step-local [x, z]
+                          const dx = hitPoint.x - item.x;
+                          const dz = hitPoint.z - item.z;
+                          const localX = dx * cosA - dz * sinA;
+                          const localZ = dx * sinA + dz * cosA;
+                          const nextCorners: [number, number][] = corners.map((pt, i) =>
+                            i === cIdx ? [Number(localX.toFixed(3)), Number(localZ.toFixed(3))] : pt
+                          );
+                          updateFurniture(item.id, { [field]: nextCorners });
+                        };
+
+                        const stop = () => {
+                          if (orbit) orbit.enabled = true;
+                          setDraggingObject(false);
+                          dom.style.cursor = "auto";
+                          window.removeEventListener("pointermove", onMove);
+                          window.removeEventListener("pointerup", stop);
+                          window.removeEventListener("pointercancel", stop);
+                        };
+                        window.addEventListener("pointermove", onMove);
+                        window.addEventListener("pointerup", stop);
+                        window.addEventListener("pointercancel", stop);
+                      }}
+                    >
+                      <sphereGeometry args={[0.085, 14, 14]} />
+                      <meshBasicMaterial color={which === "top" ? "#7ee85a" : "#38bdf8"} />
+                    </mesh>
+                  ));
+                };
+
                 const makeRailTube = (pts: THREE.Vector3[]) => {
                   if (pts.length < 2) return null;
                   const curve = new THREE.CatmullRomCurve3(pts);
@@ -675,10 +754,38 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         : isBottom
                           ? ((item.bottom_step_rotate_deg ?? 0) * Math.PI) / 180
                           : 0;
+                      const customCorners = isTop
+                        ? item.top_step_corners
+                        : isBottom
+                          ? item.bottom_step_corners
+                          : undefined;
+                      const defaultCorners: [number, number][] = [
+                        [innerRadius - lenInner, -effW / 2],
+                        [innerRadius - lenInner + effLen, -effW / 2],
+                        [innerRadius - lenInner + effLen, effW / 2],
+                        [innerRadius - lenInner, effW / 2],
+                      ];
+                      const activeCorners =
+                        customCorners && customCorners.length === 4 ? customCorners : defaultCorners;
+                      const showHandles =
+                        isSelected &&
+                        ((isTop && Boolean(item.edit_top_step)) || (isBottom && Boolean(item.edit_bottom_step)));
+                      const treadThickness = Math.max(0.05, stepH * 0.65);
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
-                          <mesh position={[innerRadius - lenInner + effLen / 2, 0, 0]} castShadow receiveShadow>
-                            <boxGeometry args={[effLen, Math.max(0.05, stepH * 0.65), effW]} />
+                          <mesh
+                            position={customCorners && customCorners.length === 4 ? [0, 0, 0] : [innerRadius - lenInner + effLen / 2, 0, 0]}
+                            geometry={
+                              customCorners && customCorners.length === 4
+                                ? makeCustomTreadGeo(customCorners, treadThickness)
+                                : undefined
+                            }
+                            castShadow
+                            receiveShadow
+                          >
+                            {!(customCorners && customCorners.length === 4) && (
+                              <boxGeometry args={[effLen, treadThickness, effW]} />
+                            )}
                             {treadGlass ? (
                               <meshPhysicalMaterial
                                 color={treadColor}
@@ -697,6 +804,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                               />
                             )}
                           </mesh>
+                          {showHandles &&
+                            renderCornerHandles(activeCorners, isTop ? "top" : "bottom", y, angle + rotExtra)}
                           {spiralRails
                             .filter((sr) => !sr.props.isGlass && !sr.props.isBrick && !sr.props.isSolidMetal)
                             .map((sr, rIdx) => (

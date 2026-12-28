@@ -1246,6 +1246,18 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             className="w-full accent-[#7ee85a]"
                           />
                         </label>
+                        <div className="flex items-center justify-between pt-0.5 text-[9px] text-muted-foreground">
+                          <span>Drag the 4 green corner spheres in 3D</span>
+                          {selectedFurniture.top_step_corners && (
+                            <button
+                              type="button"
+                              onClick={() => updateFurniture(selectedFurniture.id, { top_step_corners: undefined })}
+                              className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-foreground hover:bg-secondary"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                     {selectedFurniture.edit_bottom_step && (
@@ -1320,6 +1332,18 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             className="w-full accent-[#7ee85a]"
                           />
                         </label>
+                        <div className="flex items-center justify-between pt-0.5 text-[9px] text-muted-foreground">
+                          <span>Drag the 4 blue corner spheres in 3D</span>
+                          {selectedFurniture.bottom_step_corners && (
+                            <button
+                              type="button"
+                              onClick={() => updateFurniture(selectedFurniture.id, { bottom_step_corners: undefined })}
+                              className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-foreground hover:bg-secondary"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>

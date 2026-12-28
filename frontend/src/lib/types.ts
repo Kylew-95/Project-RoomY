@@ -116,10 +116,14 @@ export interface FurnitureItem {
   top_step_extend_inner_m?: number;
   top_step_width_scale?: number;
   top_step_rotate_deg?: number;
+  /** Freeform local [x, z] corner points for the top step (4 corners, clockwise). */
+  top_step_corners?: [number, number][];
   bottom_step_extend_m?: number;
   bottom_step_extend_inner_m?: number;
   bottom_step_width_scale?: number;
   bottom_step_rotate_deg?: number;
+  /** Freeform local [x, z] corner points for the bottom step (4 corners, clockwise). */
+  bottom_step_corners?: [number, number][];
   hidden?: boolean;
   locked?: boolean;
   category?: string;

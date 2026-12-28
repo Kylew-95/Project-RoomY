@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, OrbitControls } from "@react-three/drei";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { Architecture } from "./Architecture";
+import { Blueprint2DView } from "./Blueprint2DView";
 import { DistanceGuides } from "./DistanceGuides";
 import { Flooring } from "./Flooring";
 import { FurnitureItemMesh } from "./FurnitureItem";
@@ -319,7 +320,10 @@ export function SceneCanvas({
           )}
         </div>
       )}
-      <Canvas
+      {viewMode === "top" ? (
+        <Blueprint2DView />
+      ) : (
+        <Canvas
         shadows
         camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.08, far: 300 }}
         gl={{
@@ -393,7 +397,8 @@ export function SceneCanvas({
           minPolarAngle={0.05}
           maxPolarAngle={Math.PI - 0.05}
         />
-      </Canvas>
+        </Canvas>
+      )}
     </div>
   );
 }
