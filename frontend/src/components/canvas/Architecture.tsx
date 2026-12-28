@@ -1268,6 +1268,9 @@ function DividerMesh({ divider }: { divider: Divider }) {
 
   const matStyle = divider.material_style || "default";
   const isRailPosts = matStyle === "metal" && isCurvedDivider;
+  const dividerTex = useMappedTexture(divider.texture_url, divider.texture_transform);
+  const divNoiseMap = useMemo(() => getVariationNoiseMap(), []);
+  const divVar = divider.texture_transform?.variation ?? 0;
   const topCapGeo = useMemo<THREE.TubeGeometry | null>(() => {
     if (!isCurvedDivider || matStyle === "default") return null;
     const startAngle = (startDeg * Math.PI) / 180;
@@ -1395,7 +1398,12 @@ function DividerMesh({ divider }: { divider: Divider }) {
             />
           ) : (
             <meshStandardMaterial
-              color={matColor}
+              key={`div-mat-${dividerTex?.uuid || "none"}-${divVar > 0 ? "v1" : "v0"}`}
+              color={dividerTex && !isSelected ? "#ffffff" : matColor}
+              map={dividerTex || undefined}
+              bumpMap={divVar > 0 && divNoiseMap ? divNoiseMap : undefined}
+              bumpScale={0.09 * divVar}
+              roughnessMap={divVar > 0 && divNoiseMap ? divNoiseMap : undefined}
               transparent={divider.opacity < 1}
               opacity={divider.opacity}
               roughness={matRough}

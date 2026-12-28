@@ -233,6 +233,17 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
     }
 
     if (selectedType === "divider" && selectedId) {
+      state.updateDivider(selectedId, {
+        texture_url: mat.albedo_url ?? null,
+        color: mat.albedo_url ? "#ffffff" : mat.base_color || "#e2e8f0",
+        material_style: "default",
+        opacity: 1,
+      });
+      setStatusMessage(`Applied "${mat.name}" to divider / cutout ring.`);
+      return;
+    }
+
+    if (selectedType === "divider" && selectedId) {
       updateDivider(selectedId, { color: mat.base_color || "#c9b8a3" });
       setStatusMessage(`Applied "${mat.name}" to divider.`);
       return;

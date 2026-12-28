@@ -94,6 +94,8 @@ export interface Divider {
   curve_radius_z_m?: number;
   /** Architectural material preset so cutout barriers match stair handrails (metal, glass, wood, etc.). */
   material_style?: "default" | "metal" | "solid_metal" | "wood" | "glass" | "brick";
+  texture_url?: string | null;
+  texture_transform?: TextureTransform;
   hidden?: boolean;
   locked?: boolean;
 }

@@ -2450,8 +2450,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
       {/* Selected Divider */}
       {selectedDivider && (
         <div className="space-y-3.5 border-t pt-3">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold">{selectedDivider.label}</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-semibold">{selectedDivider.label}</span>
+              {(() => {
+                const lvls = getDistinctLevels(allFloors);
+                const match = lvls.find((l) => Math.abs(l.y - (selectedDivider.y ?? 0)) < 0.25);
+                return (
+                  <span className="shrink-0 rounded bg-[#7ee85a]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#7ee85a]">
+                    {match ? `Level ${match.levelNum}` : `${(selectedDivider.y ?? 0).toFixed(1)}m`}
+                  </span>
+                );
+              })()}
+            </div>
             <div className="flex items-center gap-1">
               <Button
                 size="icon"
@@ -2526,6 +2537,34 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 </button>
               ))}
             </div>
+            {selectedDivider.texture_url && (
+              <div className="space-y-1.5 pt-1">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDivider(selectedDivider.id, {
+                        texture_url: null,
+                        texture_transform: undefined,
+                      })
+                    }
+                    className="rounded border border-white/15 px-1.5 py-0.5 text-[9px] text-muted-foreground hover:text-foreground"
+                  >
+                    Clear Texture
+                  </button>
+                </div>
+                <TextureTransformControls
+                  label="Surface Texture Transform"
+                  value={selectedDivider.texture_transform}
+                  onChange={(next) =>
+                    updateDivider(selectedDivider.id, { texture_transform: next })
+                  }
+                  onReset={() =>
+                    updateDivider(selectedDivider.id, { texture_transform: undefined })
+                  }
+                />
+              </div>
+            )}
           </div>
           <div className="space-y-1.5 rounded border border-white/10 bg-background/40 p-2">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-muted-foreground">
