@@ -147,7 +147,7 @@ export default function DashboardPage() {
       setError(
         err instanceof Error
           ? err.message
-          : "Could not load projects from Supabase. Run supabase/schema.sql in your SQL Editor."
+          : "Could not load projects right now. Please refresh and try again."
       );
     } finally {
       setLoading(false);
@@ -456,7 +456,7 @@ export default function DashboardPage() {
         <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
         <h1 className="mt-4 text-2xl font-semibold">Sign in to open your workspace</h1>
         <p className="mt-2 max-w-sm text-sm text-white/60">
-          Track saved rooms, progress checklists, flooring swatches, and 3D layouts securely in Supabase.
+          Track saved rooms, progress checklists, flooring swatches, and 3D layouts securely in the cloud.
         </p>
         <div className="mt-6 flex gap-3">
           <Link
@@ -594,7 +594,7 @@ export default function DashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-semibold">Projects</h1>
-                  <p className="text-sm text-white/50">All saved 3D rooms synced to your Supabase account.</p>
+                  <p className="text-sm text-white/50">All saved 3D rooms synced to your RoomY account.</p>
                 </div>
                 <button
                   type="button"

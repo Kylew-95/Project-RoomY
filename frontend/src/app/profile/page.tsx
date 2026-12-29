@@ -90,7 +90,7 @@ export default function ProfilePage() {
           <p className="text-xs uppercase tracking-[0.2em] text-[#7ee85a]">Account</p>
           <h1 className="mt-1 text-3xl font-semibold tracking-tight">Profile &amp; Settings</h1>
           <p className="mt-1 text-sm text-white/55">
-            Update your name, password, and subscription settings directly in Supabase.
+            Update your name, password, and subscription settings.
           </p>
         </div>
 

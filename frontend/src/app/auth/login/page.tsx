@@ -157,7 +157,7 @@ export default function LoginPage() {
           </button>
           <button
             type="button"
-            onClick={() => setError("Apple sign-in will be enabled once configured in Supabase Auth.")}
+            onClick={() => setError("Apple sign-in is coming soon.")}
             className="flex h-11 items-center justify-center gap-2 rounded-lg border border-white/15 bg-transparent text-sm font-medium text-white transition hover:bg-white/5"
           >
             <AppleIcon />
