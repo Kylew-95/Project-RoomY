@@ -34,6 +34,8 @@ const MIME_BY_EXT: Record<string, string> = {
   ply: "application/octet-stream",
 };
 
+const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp"]);
+
 function normKey(path: string): string {
   return path.replace(/\\/g, "/").replace(/^\.\/+/, "").toLowerCase();
 }
@@ -41,6 +43,78 @@ function normKey(path: string): string {
 function baseKey(path: string): string {
   const parts = path.replace(/\\/g, "/").split("/");
   return (parts[parts.length - 1] || "").toLowerCase();
+}
+
+function stemKey(path: string): string {
+  return baseKey(path).replace(/\.[^.]+$/, "");
+}
+
+async function waitForTexturesToDecode(root: THREE.Object3D, timeoutMs = 8000): Promise<void> {
+  const textures = new Set<THREE.Texture>();
+  const mapKeys = ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap"] as const;
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (!m) continue;
+      const anyMat = m as unknown as Record<string, unknown>;
+      for (const k of mapKeys) {
+        const tex = anyMat[k];
+        if (tex && typeof tex === "object" && (tex as THREE.Texture).isTexture) {
+          textures.add(tex as THREE.Texture);
+        }
+      }
+    }
+  });
+
+  if (textures.size === 0) return;
+
+  const waitOne = (tex: THREE.Texture) =>
+    new Promise<void>((resolve) => {
+      const img = tex.image as
+        | (HTMLImageElement & { complete?: boolean; naturalWidth?: number; decode?: () => Promise<void> })
+        | { width?: number; height?: number }
+        | undefined;
+      if (!img) {
+        resolve();
+        return;
+      }
+      if ("naturalWidth" in img && img.complete) {
+        if ((img.naturalWidth ?? 0) > 0) {
+          tex.needsUpdate = true;
+          resolve();
+          return;
+        }
+      }
+      if ("width" in img && !("addEventListener" in img)) {
+        resolve();
+        return;
+      }
+      const el = img as HTMLImageElement;
+      if (typeof el.addEventListener !== "function") {
+        resolve();
+        return;
+      }
+      if (el.complete && el.naturalWidth > 0) {
+        tex.needsUpdate = true;
+        resolve();
+        return;
+      }
+      const done = () => {
+        el.removeEventListener("load", done);
+        el.removeEventListener("error", done);
+        tex.needsUpdate = true;
+        resolve();
+      };
+      el.addEventListener("load", done);
+      el.addEventListener("error", done);
+    });
+
+  await Promise.race([
+    Promise.all(Array.from(textures).map(waitOne)).then(() => undefined),
+    new Promise<void>((res) => setTimeout(res, timeoutMs)),
+  ]);
 }
 
 export function AssetConverterCard({
@@ -99,6 +173,7 @@ export function AssetConverterCard({
     try {
       let root: THREE.Object3D;
       let outBaseName = file.name.replace(/\.[^.]+$/, "");
+      let zipImageCount = 0;
 
       if (ext === "zip") {
         const JSZip = (await import("jszip")).default;
@@ -106,6 +181,7 @@ export function AssetConverterCard({
 
         const urlByPath = new Map<string, string>();
         const urlByName = new Map<string, string>();
+        const urlByImageStem = new Map<string, string>();
         const entries: { path: string; name: string; ext: string; entry: import("jszip").JSZipObject }[] = [];
 
         for (const [rawPath, entry] of Object.entries(zip.files)) {
@@ -125,20 +201,35 @@ export function AssetConverterCard({
           if (!urlByName.has(item.name)) {
             urlByName.set(item.name, u);
           }
+          if (IMAGE_EXTS.has(item.ext)) {
+            zipImageCount += 1;
+            const sKey = stemKey(item.path);
+            if (sKey && !urlByImageStem.has(sKey)) {
+              urlByImageStem.set(sKey, u);
+            }
+          }
         }
 
         const resolveZipUrl = (requested: string): string => {
           if (!requested) return requested;
           if (requested.startsWith("data:") || requested.startsWith("blob:")) return requested;
-          const stripped = requested.split("?")[0].split("#")[0];
-          const byFull = urlByPath.get(normKey(stripped));
+          const cleaned = requested.replace(/^["']|["']$/g, "").split("?")[0].split("#")[0];
+          const byFull = urlByPath.get(normKey(cleaned));
           if (byFull) return byFull;
-          const byBase = urlByName.get(baseKey(stripped));
+          const byBase = urlByName.get(baseKey(cleaned));
           if (byBase) return byBase;
-          // Try matching suffix (handles Windows absolute paths embedded in FBX/MTL)
-          const bName = baseKey(decodeURIComponent(stripped));
-          const byDecoded = urlByName.get(bName);
+          // Try URL-decoded name (handles spaces & Windows absolute paths embedded in FBX/MTL)
+          let decoded = cleaned;
+          try {
+            decoded = decodeURIComponent(cleaned);
+          } catch {
+            // keep cleaned
+          }
+          const byDecoded = urlByName.get(baseKey(decoded));
           if (byDecoded) return byDecoded;
+          // Fallback: match texture stem ignoring extension (e.g. .tga/.bmp/.tif -> .jpg/.png)
+          const byStem = urlByImageStem.get(stemKey(decoded));
+          if (byStem) return byStem;
           return requested;
         };
 
@@ -218,11 +309,12 @@ export function AssetConverterCard({
           root = gltf.scene;
         }
 
-        // Wait briefly for any texture images triggered by LoadingManager to finish decoding
+        // Wait for LoadingManager and for every texture <img> to finish decoding
         await Promise.race([
           allLoaded,
-          new Promise<void>((res) => setTimeout(res, 2000)),
+          new Promise<void>((res) => setTimeout(res, 5000)),
         ]);
+        await waitForTexturesToDecode(root, 8000);
       } else if (ext === "fbx") {
         const { FBXLoader } = await import("three/examples/jsm/loaders/FBXLoader.js");
         const buf = await file.arrayBuffer();
@@ -308,6 +400,8 @@ export function AssetConverterCard({
             map: hasValidMap ? anyMat.map : null,
             normalMap: isTextureUsable(anyMat.normalMap) ? anyMat.normalMap : null,
             roughnessMap: isTextureUsable(anyMat.roughnessMap) ? anyMat.roughnessMap : null,
+            metalnessMap: isTextureUsable(anyMat.metalnessMap) ? anyMat.metalnessMap : null,
+            emissiveMap: isTextureUsable(anyMat.emissiveMap) ? anyMat.emissiveMap : null,
             roughness: typeof anyMat.roughness === "number" ? anyMat.roughness : 0.6,
             metalness: typeof anyMat.metalness === "number" ? anyMat.metalness : 0.1,
             transparent: Boolean(anyMat.transparent),
@@ -363,7 +457,13 @@ export function AssetConverterCard({
       setOutputFile(glbFile);
       setOutputUrl(url);
       setOutputStats(
-        `${outName} · ${sizeMb >= 1 ? `${sizeMb.toFixed(2)} MB` : `${(glbBlob.size / 1024).toFixed(0)} KB`} · ${meshCount} mesh${meshCount === 1 ? "" : "es"}${texturedCount > 0 ? ` · ${texturedCount} textured` : ""}`
+        `${outName} · ${sizeMb >= 1 ? `${sizeMb.toFixed(2)} MB` : `${(glbBlob.size / 1024).toFixed(0)} KB`} · ${meshCount} mesh${meshCount === 1 ? "" : "es"}${
+          texturedCount > 0
+            ? ` · ${texturedCount} textured`
+            : zipImageCount > 0
+              ? ` · 0/${zipImageCount} textures linked`
+              : ""
+        }`
       );
       setStatus("Ready — download your .glb or save it straight to your Assets library.");
     } catch (err) {

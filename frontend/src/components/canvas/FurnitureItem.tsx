@@ -250,7 +250,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     window.addEventListener("pointercancel", stopDrag);
   };
 
+  const rotX = ((item.rotation_x_deg ?? 0) * Math.PI) / 180;
   const rotY = (item.rotation_y_deg * Math.PI) / 180;
+  const rotZ = ((item.rotation_z_deg ?? 0) * Math.PI) / 180;
 
   const startCornerResize = (sx: number, sz: number) => (e: ThreeEvent<PointerEvent>) => {
     if (useSceneStore.getState().orbitMode) return;
@@ -388,7 +390,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     <group
       name={`furniture-${item.id}`}
       position={[item.x, item.y, item.z]}
-      rotation={[0, rotY, 0]}
+      rotation={[rotX, rotY, rotZ]}
       onClick={(e) => {
         if (useSceneStore.getState().orbitMode) return;
         e.stopPropagation();

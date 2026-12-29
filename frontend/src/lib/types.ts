@@ -116,7 +116,9 @@ export interface FurnitureItem {
   x: number;
   y: number;
   z: number;
+  rotation_x_deg?: number;
   rotation_y_deg: number;
+  rotation_z_deg?: number;
   flip_h: boolean;
   flip_v: boolean;
   color: string;

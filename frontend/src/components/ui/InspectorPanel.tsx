@@ -1006,6 +1006,54 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   </Button>
                 ))}
               </div>
+              <div className="space-y-1.5 pt-1">
+                {(
+                  [
+                    { label: "Tilt X", key: "rotation_x_deg" as const },
+                    { label: "Roll Z", key: "rotation_z_deg" as const },
+                  ] as const
+                ).map(({ label, key }) => {
+                  const val = selectedFurniture[key] ?? 0;
+                  return (
+                    <div key={key} className="flex items-center justify-between gap-1.5">
+                      <span className={`w-10 shrink-0 ${CTRL_LABEL}`}>{label}</span>
+                      <input
+                        type="number"
+                        min={-180}
+                        max={180}
+                        step={1}
+                        value={Number(val.toFixed(1))}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (!Number.isFinite(v)) return;
+                          updateFurniture(selectedFurniture.id, {
+                            [key]: Math.max(-180, Math.min(180, v)),
+                          });
+                        }}
+                        className="h-6 w-14 rounded border border-white/15 bg-background px-1 text-right text-[10px] text-foreground"
+                      />
+                      <div className="grid flex-1 grid-cols-3 gap-1">
+                        {[-90, 0, 90].map((deg) => (
+                          <Button
+                            key={deg}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-1 text-[10px]"
+                            onClick={() =>
+                              updateFurniture(selectedFurniture.id, {
+                                [key]: deg === 0 ? 0 : (((val + deg + 180) % 360) + 360) % 360 - 180,
+                              })
+                            }
+                          >
+                            {deg === 0 ? "0°" : deg > 0 ? `+${deg}°` : `${deg}°`}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-1.5 border-t border-white/10 pt-2">
