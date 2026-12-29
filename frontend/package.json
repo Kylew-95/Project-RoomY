@@ -23,6 +23,7 @@
     "@vercel/analytics": "^2.0.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^0.469.0",
     "next": "14.2.21",
     "policy-lens-workspace": "file:C:/Users/yeait/.gemini/antigravity/worktrees/Project-Meret/ai_decision_assistant",
