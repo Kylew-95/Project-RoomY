@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -88,6 +88,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
+  const [teamVisited, setTeamVisited] = useState(false);
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [assets, setAssets] = useState<
     { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string; model_url?: string | null; image_url?: string | null }[]
@@ -530,7 +531,7 @@ export default function DashboardPage() {
       <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0a0a0a] p-5 lg:flex">
         <div>
           <Link href="/" className="block px-2 text-lg font-bold tracking-[0.2em] text-white">
-            ROOMY
+            ROOMY STUDIO
           </Link>
           <nav className="mt-8 space-y-1">
             {SIDEBAR_TABS.filter((tab) => tab.key !== "team" || hasTeamAccess).map(({ key, icon: Icon, label }) => {
@@ -539,8 +540,11 @@ export default function DashboardPage() {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setActiveTab(key)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                  onClick={() => {
+                    if (key === "team" && !teamVisited) setTeamVisited(true);
+                    startTransition(() => setActiveTab(key));
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
                     isActive
                       ? "bg-white/[0.08] font-medium text-white"
                       : "text-white/55 hover:bg-white/[0.04] hover:text-white"
@@ -651,8 +655,8 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {activeTab === "team" && (
-            <section className="space-y-5">
+          {(teamVisited || activeTab === "team") && (
+            <section className={activeTab === "team" ? "space-y-5" : "hidden"}>
               <div>
                 <h1 className="text-2xl font-semibold">Team</h1>
                 <p className="text-sm text-white/50">

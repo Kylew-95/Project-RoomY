@@ -54,6 +54,13 @@ const ROLE_LABELS: Record<TeamMemberRow["role"], string> = {
   viewer: "Viewer",
 };
 
+interface CachedTeamSnapshot {
+  team: TeamRow | null;
+  members: TeamMemberRow[];
+  logs: AuditLogRow[];
+}
+const teamSnapshotCache = new Map<string, CachedTeamSnapshot>();
+
 const ACTION_LABELS: Record<string, string> = {
   team_created: "Created team workspace",
   member_invited: "Invited",
@@ -67,7 +74,7 @@ const ACTION_LABELS: Record<string, string> = {
   ai_key_removed: "Removed AI API key",
 };
 
-function CardShell({
+const CardShell = React.memo(function CardShell({
   id,
   title,
   badge,
@@ -99,7 +106,7 @@ function CardShell({
       onDragOver={onDragOver}
       onDrop={() => onDrop(id)}
       onDragEnd={onDragEnd}
-      className={`rounded-2xl border bg-[#0e0e0e] p-5 transition ${
+      className={`rounded-2xl border bg-[#0e0e0e] p-5 transition-colors ${
         spanFull ? "lg:col-span-2" : ""
       } ${
         dragging
@@ -124,7 +131,7 @@ function CardShell({
             onClick={() => onToggleSpan(id)}
             title={spanFull ? "Shrink to half width (side-by-side)" : "Expand to full width"}
             aria-label={spanFull ? "Half width" : "Full width"}
-            className="rounded p-1 text-white/35 transition hover:bg-white/10 hover:text-white"
+            className="rounded p-1 text-white/35 transition-colors hover:bg-white/10 hover:text-white"
           >
             {spanFull ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </button>
@@ -133,14 +140,15 @@ function CardShell({
       {children}
     </div>
   );
-}
+});
 
-export function TeamWorkspaceCard() {
+export const TeamWorkspaceCard = React.memo(function TeamWorkspaceCard() {
   const { user } = useAuth();
-  const [loading, setLoading] = useState(true);
-  const [team, setTeam] = useState<TeamRow | null>(null);
-  const [members, setMembers] = useState<TeamMemberRow[]>([]);
-  const [logs, setLogs] = useState<AuditLogRow[]>([]);
+  const cached = user ? teamSnapshotCache.get(user.id) : undefined;
+  const [loading, setLoading] = useState(!cached);
+  const [team, setTeam] = useState<TeamRow | null>(cached?.team ?? null);
+  const [members, setMembers] = useState<TeamMemberRow[]>(cached?.members ?? []);
+  const [logs, setLogs] = useState<AuditLogRow[]>(cached?.logs ?? []);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
@@ -169,7 +177,9 @@ export function TeamWorkspaceCard() {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!teamSnapshotCache.has(user.id)) {
+      setLoading(true);
+    }
     try {
       const { data: teams, error: teamErr } = await sb
         .from("teams")
@@ -187,6 +197,7 @@ export function TeamWorkspaceCard() {
       if (!activeTeam) {
         setMembers([]);
         setLogs([]);
+        teamSnapshotCache.set(user.id, { team: null, members: [], logs: [] });
         return;
       }
 
@@ -206,21 +217,25 @@ export function TeamWorkspaceCard() {
         // ignore storage errors
       }
 
-      const { data: mRows } = await sb
-        .from("team_members")
-        .select("id, team_id, user_id, invited_email, role, status, blocked_reinvite, expires_at, joined_at, created_at")
-        .eq("team_id", activeTeam.id)
-        .in("status", ["accepted", "pending"])
-        .order("created_at", { ascending: true });
-      setMembers((mRows as TeamMemberRow[]) || []);
-
-      const { data: aRows } = await sb
-        .from("team_audit_logs")
-        .select("id, action, target_email, created_at")
-        .eq("team_id", activeTeam.id)
-        .order("created_at", { ascending: false })
-        .limit(10);
-      setLogs((aRows as AuditLogRow[]) || []);
+      const [{ data: mRows }, { data: aRows }] = await Promise.all([
+        sb
+          .from("team_members")
+          .select("id, team_id, user_id, invited_email, role, status, blocked_reinvite, expires_at, joined_at, created_at")
+          .eq("team_id", activeTeam.id)
+          .in("status", ["accepted", "pending"])
+          .order("created_at", { ascending: true }),
+        sb
+          .from("team_audit_logs")
+          .select("id, action, target_email, created_at")
+          .eq("team_id", activeTeam.id)
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
+      const nextMembers = (mRows as TeamMemberRow[]) || [];
+      const nextLogs = (aRows as AuditLogRow[]) || [];
+      setMembers(nextMembers);
+      setLogs(nextLogs);
+      teamSnapshotCache.set(user.id, { team: activeTeam, members: nextMembers, logs: nextLogs });
     } finally {
       setLoading(false);
     }
@@ -382,8 +397,14 @@ export function TeamWorkspaceCard() {
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-white/10 bg-[#0e0e0e] p-6 text-xs text-white/45">
-        Loading workspace…
+      <div className="space-y-4" aria-busy="true" aria-label="Loading team workspace">
+        <div className="h-7 w-full" />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="h-[196px] rounded-2xl border border-white/10 bg-[#0e0e0e] lg:col-span-2" />
+          <div className="h-[168px] rounded-2xl border border-white/10 bg-[#0e0e0e]" />
+          <div className="h-[168px] rounded-2xl border border-white/10 bg-[#0e0e0e]" />
+          <div className="h-[190px] rounded-2xl border border-white/10 bg-[#0e0e0e] lg:col-span-2" />
+        </div>
       </div>
     );
   }
@@ -476,8 +497,8 @@ export function TeamWorkspaceCard() {
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
                 <div
-                  className="h-full rounded-full bg-[#7ee85a] transition-all"
-                  style={{ width: `${Math.min(100, utilizationPct)}%` }}
+                  className="h-full w-full origin-left rounded-full bg-[#7ee85a] transition-transform duration-200"
+                  style={{ transform: `scaleX(${Math.min(1, utilizationPct / 100)})` }}
                 />
               </div>
             </div>
@@ -764,4 +785,4 @@ export function TeamWorkspaceCard() {
       )}
     </div>
   );
-}
+});
