@@ -32,6 +32,7 @@ import { Download, Pencil, RotateCcw, X } from "lucide-react";
 
 interface DashboardProject {
   id: string;
+  user_id?: string | null;
   name: string;
   description: string;
   status: string;
@@ -167,7 +168,7 @@ export default function DashboardPage() {
     try {
       const { data, error: sbErr } = await supabase
         .from("projects")
-        .select("id, name, description, status, current_step, completion_pct, updated_at, team_id")
+        .select("id, user_id, name, description, status, current_step, completion_pct, updated_at, team_id")
         .is("deleted_at", null)
         .order("updated_at", { ascending: false });
 
@@ -175,6 +176,7 @@ export default function DashboardPage() {
       setProjects(
         (data || []).map((row) => ({
           id: row.id,
+          user_id: (row as { user_id?: string | null }).user_id ?? null,
           name: row.name,
           description: row.description || "",
           status: row.status || "in_progress",
@@ -1384,6 +1386,16 @@ export default function DashboardPage() {
                         </p>
                       </Link>
                       <div className="flex shrink-0 items-center gap-2">
+                        {project.team_id ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                            <Users className="h-2.5 w-2.5" />
+                            {project.user_id && project.user_id !== user?.id ? "Shared with you" : "Team Shared"}
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-white/55">
+                            Personal
+                          </span>
+                        )}
                         <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
                           {project.status.replace("_", " ")}
                         </span>

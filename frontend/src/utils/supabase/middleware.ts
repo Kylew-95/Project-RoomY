@@ -48,5 +48,13 @@ export const updateSession = async (request: NextRequest) => {
     return redirectRes;
   }
 
+  // Block unauthenticated access to saved room studio routes
+  if (!user && path.startsWith("/studio/")) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/auth/login";
+    loginUrl.search = `?next=${encodeURIComponent(path)}`;
+    return NextResponse.redirect(loginUrl);
+  }
+
   return supabaseResponse;
 };

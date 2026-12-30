@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Users } from "lucide-react";
+import { MousePointer2, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { useSceneStore } from "@/store/useSceneStore";
+import type { SceneState } from "@/lib/types";
 
 type PresenceStatus = "online" | "away" | "busy";
 
@@ -28,6 +30,15 @@ const STATUS_LABEL: Record<PresenceStatus, string> = {
   busy: "Busy",
 };
 
+interface RemoteCursor {
+  userId: string;
+  name: string;
+  color: string;
+  xPct: number;
+  yPct: number;
+  ts: number;
+}
+
 const AVATAR_COLORS = [
   "#7ee85a",
   "#38bdf8",
@@ -48,6 +59,15 @@ function colorForUser(id: string): string {
 export function TeamPresenceStack({ projectId }: { projectId?: string }) {
   const { user } = useAuth();
   const [members, setMembers] = useState<PresenceMember[]>([]);
+  const [cursors, setCursors] = useState<Record<string, RemoteCursor>>({});
+  const [showCursors, setShowCursors] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return localStorage.getItem("roomy_show_cursors") !== "0";
+    } catch {
+      return true;
+    }
+  });
   const [myStatus, setMyStatus] = useState<PresenceStatus>("online");
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -109,11 +129,89 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
         }
         if (list.length > 0) setMembers(list);
       })
+      .on("broadcast", { event: "cursor" }, ({ payload }) => {
+        const c = payload as RemoteCursor | undefined;
+        if (!c?.userId || c.userId === user.id) return;
+        setCursors((prev) => ({
+          ...prev,
+          [c.userId]: { ...c, ts: Date.now() },
+        }));
+      })
+      .on("broadcast", { event: "scene_sync" }, ({ payload }) => {
+        const msg = payload as { userId?: string; scene?: SceneState } | undefined;
+        if (!msg?.userId || msg.userId === user.id || !msg.scene) return;
+        applyingRemoteRef = true;
+        try {
+          // Preserve each user's local selection & undo/redo stack
+          useSceneStore.setState({ scene: msg.scene, dirty: true });
+        } finally {
+          applyingRemoteRef = false;
+        }
+      })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
           await channel.track(me);
         }
       });
+
+    let applyingRemoteRef = false;
+    let lastScene = useSceneStore.getState().scene;
+    let syncTimer: number | null = null;
+    const unsubScene = useSceneStore.subscribe((state) => {
+      if (applyingRemoteRef) {
+        lastScene = state.scene;
+        return;
+      }
+      if (state.scene === lastScene) return;
+      lastScene = state.scene;
+      if (syncTimer !== null) return;
+      syncTimer = window.setTimeout(() => {
+        syncTimer = null;
+        void channel.send({
+          type: "broadcast",
+          event: "scene_sync",
+          payload: {
+            userId: user.id,
+            scene: useSceneStore.getState().scene,
+          },
+        });
+      }, 75);
+    });
+
+    let lastSent = 0;
+    const onPointerMove = (e: PointerEvent) => {
+      const now = Date.now();
+      if (now - lastSent < 55) return;
+      lastSent = now;
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      void channel.send({
+        type: "broadcast",
+        event: "cursor",
+        payload: {
+          userId: user.id,
+          name: me.name,
+          color: me.color,
+          xPct: Math.max(0, Math.min(1, e.clientX / w)),
+          yPct: Math.max(0, Math.min(1, e.clientY / h)),
+          ts: now,
+        },
+      });
+    };
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+
+    const pruneTimer = window.setInterval(() => {
+      const cutoff = Date.now() - 8000;
+      setCursors((prev) => {
+        let changed = false;
+        const next: Record<string, RemoteCursor> = {};
+        for (const [k, v] of Object.entries(prev)) {
+          if (v.ts >= cutoff) next[k] = v;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+    }, 2000);
 
     const trackStatus = (next: PresenceStatus) => {
       setMyStatus(next);
@@ -131,6 +229,10 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.clearInterval(pruneTimer);
+      if (syncTimer !== null) window.clearTimeout(syncTimer);
+      unsubScene();
       channelRef.current = null;
       void sb.removeChannel(channel);
     };
@@ -156,8 +258,21 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
     }
   };
 
+  const toggleCursors = () => {
+    setShowCursors((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("roomy_show_cursors", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const visible = useMemo(() => members.slice(0, 3), [members]);
   const overflow = Math.max(0, members.length - 3);
+  const activeCursors = useMemo(() => Object.values(cursors), [cursors]);
 
   if (!user || members.length === 0) return null;
 
@@ -232,6 +347,19 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={toggleCursors}
+            className="mb-2.5 flex w-full items-center justify-between rounded-lg border border-white/10 bg-[#161616] px-2.5 py-1.5 text-[11px] font-medium text-white/80 transition-colors hover:border-white/25 hover:text-white"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <MousePointer2 className="h-3.5 w-3.5 text-[#7ee85a]" />
+              Live cursors
+            </span>
+            <span className={showCursors ? "text-[#7ee85a]" : "text-white/40"}>
+              {showCursors ? "Shown" : "Hidden"}
+            </span>
+          </button>
           <div className="space-y-1.5">
             {members.map((m) => {
               const initials = (m.name || m.email || "?").slice(0, 2).toUpperCase();
@@ -275,6 +403,32 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Remote collaborator live cursors overlay */}
+      {showCursors && activeCursors.length > 0 && (
+        <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+          {activeCursors.map((c) => (
+            <div
+              key={c.userId}
+              className="absolute left-0 top-0 transition-transform duration-75 ease-linear"
+              style={{
+                transform: `translate3d(${(c.xPct * 100).toFixed(2)}vw, ${(c.yPct * 100).toFixed(2)}vh, 0)`,
+              }}
+            >
+              <MousePointer2
+                className="h-4 w-4 -translate-x-0.5 -translate-y-0.5 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]"
+                style={{ color: c.color, fill: c.color }}
+              />
+              <span
+                className="ml-2 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-semibold text-[#050505] shadow"
+                style={{ backgroundColor: c.color }}
+              >
+                {c.name.split(" ")[0]}
+              </span>
+            </div>
+          ))}
         </div>
       )}
     </div>
