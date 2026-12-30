@@ -215,8 +215,16 @@ export interface FlooringConfig {
   curve_inner_radius_m?: number;
   /** Radial width in meters for curved/spiral floors (e.g. driveway width). */
   curve_width_m?: number;
+  /** Straight run-in length in meters before the curved arc starts (ideal for sloped driveways). */
+  curve_lead_m?: number;
   /** Vertical rise in meters from start to end of curved/spiral floor (0 = flat arc, >0 = spiral ramp). */
   curve_rise_m?: number;
+  /** Optional 3D rotation of the floor slab around the Y axis in degrees. */
+  rotation_y_deg?: number;
+  /** Mirror the floor slab horizontally across X. */
+  flip_h?: boolean;
+  /** Invert the vertical slope of curved/spiral floors. */
+  flip_v?: boolean;
   hidden?: boolean;
   locked?: boolean;
   cutouts?: FloorCutout[];

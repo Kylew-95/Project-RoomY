@@ -3578,6 +3578,58 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
                   <div className="space-y-0.5">
                     <div className="flex items-center justify-between">
+                      <span className={CTRL_LABEL}>Straight Lead-In</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={CTRL_LABEL}>{(activeFloor.curve_lead_m ?? 0).toFixed(2)}m</span>
+                        {(activeFloor.curve_lead_m ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => updateActiveFloor({ curve_lead_m: 0 })}
+                            className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
+                          >
+                            None
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={16}
+                      step={0.05}
+                      value={activeFloor.curve_lead_m ?? 0}
+                      onChange={(e) => updateActiveFloor({ curve_lead_m: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block space-y-0.5">
+                      <span className={CTRL_LABEL}>Base Elevation (m)</span>
+                      <input
+                        type="number"
+                        step={0.01}
+                        value={Number((activeFloor.y ?? 0).toFixed(3))}
+                        onChange={(e) => updateActiveFloor({ y: Number(e.target.value) || 0 })}
+                        className="w-full rounded border border-white/15 bg-black/40 px-2 py-1 text-[11px] text-foreground"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <span className={CTRL_LABEL}>Rise / Drop (m)</span>
+                      <input
+                        type="number"
+                        step={0.01}
+                        min={-12}
+                        max={12}
+                        value={Number((activeFloor.curve_rise_m ?? 0).toFixed(3))}
+                        onChange={(e) => updateActiveFloor({ curve_rise_m: Number(e.target.value) || 0 })}
+                        className="w-full rounded border border-white/15 bg-black/40 px-2 py-1 text-[11px] text-foreground"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between">
                       <span className={CTRL_LABEL}>Spiral Rise / Slope</span>
                       <div className="flex items-center gap-1.5">
                         <span className={CTRL_LABEL}>{(activeFloor.curve_rise_m ?? 0).toFixed(2)}m</span>
@@ -3601,6 +3653,76 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       onChange={(e) => updateActiveFloor({ curve_rise_m: Number(e.target.value) })}
                       className="w-full accent-[#7ee85a]"
                     />
+                  </div>
+
+                  <div className="space-y-1.5 border-t border-white/10 pt-2">
+                    <div className="flex items-center justify-between">
+                      <span className={CTRL_LABEL}>Rotate Floor</span>
+                      <span className={CTRL_LABEL}>{Math.round(activeFloor.rotation_y_deg ?? 0)}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={360}
+                      step={1}
+                      value={((activeFloor.rotation_y_deg ?? 0) % 360 + 360) % 360}
+                      onChange={(e) => updateActiveFloor({ rotation_y_deg: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveFloor({
+                            rotation_y_deg: ((activeFloor.rotation_y_deg ?? 0) - 90 + 360) % 360,
+                          })
+                        }
+                        className="rounded border border-white/10 px-1 py-0.5 text-[9px] text-muted-foreground hover:bg-secondary"
+                      >
+                        -90°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveFloor({
+                            rotation_y_deg: ((activeFloor.rotation_y_deg ?? 0) + 90) % 360,
+                          })
+                        }
+                        className="rounded border border-white/10 px-1 py-0.5 text-[9px] text-muted-foreground hover:bg-secondary"
+                      >
+                        +90°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveFloor({
+                            flip_h: !activeFloor.flip_h,
+                          })
+                        }
+                        className={`rounded border px-1 py-0.5 text-[9px] ${
+                          activeFloor.flip_h
+                            ? "border-[#7ee85a] bg-[#7ee85a]/15 text-[#7ee85a]"
+                            : "border-white/10 text-muted-foreground hover:bg-secondary"
+                        }`}
+                      >
+                        Flip L/R
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateActiveFloor({
+                            flip_v: !activeFloor.flip_v,
+                          })
+                        }
+                        className={`rounded border px-1 py-0.5 text-[9px] ${
+                          activeFloor.flip_v
+                            ? "border-[#7ee85a] bg-[#7ee85a]/15 text-[#7ee85a]"
+                            : "border-white/10 text-muted-foreground hover:bg-secondary"
+                        }`}
+                      >
+                        Flip Slope
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

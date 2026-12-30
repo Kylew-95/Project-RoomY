@@ -596,7 +596,11 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const curveDeg = floor.curve_deg ?? 90;
   const curveInnerR = Math.max(0.1, floor.curve_inner_radius_m ?? 2.0);
   const curveWidth = Math.max(0.2, floor.curve_width_m ?? 3.0);
+  const curveLead = Math.max(0, floor.curve_lead_m ?? 0);
   const curveRise = floor.curve_rise_m ?? 0;
+  const slabRotYRad = ((floor.rotation_y_deg ?? 0) * Math.PI) / 180;
+  const slabScaleX = floor.flip_h ? -1 : 1;
+  const effectiveRise = floor.flip_v ? -curveRise : curveRise;
 
   const { boxGeo, bottomCapGeo } = useMemo<{ boxGeo: THREE.BufferGeometry; bottomCapGeo: THREE.BufferGeometry }>(() => {
     if (isCurvedFloor) {
@@ -604,10 +608,37 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       const totalRad = (clampedDeg * Math.PI) / 180;
       const rIn = Math.max(0.1, curveInnerR);
       const rOut = rIn + Math.max(0.2, curveWidth);
-      const segs = Math.max(24, Math.min(288, Math.round(Math.abs(clampedDeg) * 0.75)));
+      const arcSegs = Math.max(24, Math.min(288, Math.round(Math.abs(clampedDeg) * 0.75)));
       const midR = (rIn + rOut) / 2;
       const totalArcLen = Math.max(0.2, Math.abs(totalRad) * midR);
+      const leadLen = Math.max(0, curveLead);
+      const totalLen = Math.max(0.2, leadLen + totalArcLen);
       const flipWinding = totalRad < 0;
+      const leadDir = flipWinding ? 1 : -1;
+
+      // Build continuous slices: optional straight lead-in followed seamlessly by the circular arc
+      const slices: { ix: number; iz: number; ox: number; oz: number; dist: number }[] = [];
+      if (leadLen > 0.01) {
+        const leadSegs = Math.max(4, Math.min(48, Math.round(leadLen * 4)));
+        for (let i = 0; i < leadSegs; i++) {
+          const lt = i / leadSegs;
+          const z = leadDir * leadLen * (1 - lt);
+          slices.push({ ix: rIn, iz: z, ox: rOut, oz: z, dist: lt * leadLen });
+        }
+      }
+      for (let i = 0; i <= arcSegs; i++) {
+        const at = i / arcSegs;
+        const a = at * totalRad;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        slices.push({
+          ix: rIn * ca,
+          iz: rIn * sa,
+          ox: rOut * ca,
+          oz: rOut * sa,
+          dist: leadLen + at * totalArcLen,
+        });
+      }
 
       const positions: number[] = [];
       const uvs: number[] = [];
@@ -642,33 +673,30 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       };
 
       const yOffset = thickness / 2;
-      for (let i = 0; i < segs; i++) {
-        const t0 = i / segs;
-        const t1 = (i + 1) / segs;
-        const a0 = t0 * totalRad;
-        const a1 = t1 * totalRad;
-        const c0 = Math.cos(a0);
-        const s0 = Math.sin(a0);
-        const c1 = Math.cos(a1);
-        const s1 = Math.sin(a1);
+      const segCount = slices.length - 1;
+      for (let i = 0; i < segCount; i++) {
+        const p0 = slices[i];
+        const p1 = slices[i + 1];
+        const t0 = p0.dist / totalLen;
+        const t1 = p1.dist / totalLen;
 
-        const yT0 = t0 * curveRise + yOffset;
+        const yT0 = t0 * effectiveRise + yOffset;
         const yB0 = yT0 - thickness;
-        const yT1 = t1 * curveRise + yOffset;
+        const yT1 = t1 * effectiveRise + yOffset;
         const yB1 = yT1 - thickness;
 
-        const it0: [number, number, number] = [rIn * c0, yT0, rIn * s0];
-        const ot0: [number, number, number] = [rOut * c0, yT0, rOut * s0];
-        const ot1: [number, number, number] = [rOut * c1, yT1, rOut * s1];
-        const it1: [number, number, number] = [rIn * c1, yT1, rIn * s1];
+        const it0: [number, number, number] = [p0.ix, yT0, p0.iz];
+        const ot0: [number, number, number] = [p0.ox, yT0, p0.oz];
+        const ot1: [number, number, number] = [p1.ox, yT1, p1.oz];
+        const it1: [number, number, number] = [p1.ix, yT1, p1.iz];
 
-        const ib0: [number, number, number] = [rIn * c0, yB0, rIn * s0];
-        const ob0: [number, number, number] = [rOut * c0, yB0, rOut * s0];
-        const ob1: [number, number, number] = [rOut * c1, yB1, rOut * s1];
-        const ib1: [number, number, number] = [rIn * c1, yB1, rIn * s1];
+        const ib0: [number, number, number] = [p0.ix, yB0, p0.iz];
+        const ob0: [number, number, number] = [p0.ox, yB0, p0.oz];
+        const ob1: [number, number, number] = [p1.ox, yB1, p1.oz];
+        const ib1: [number, number, number] = [p1.ix, yB1, p1.iz];
 
-        const u0 = (t0 * totalArcLen) / Math.max(0.5, width);
-        const u1 = (t1 * totalArcLen) / Math.max(0.5, width);
+        const u0 = p0.dist / Math.max(0.5, width);
+        const u1 = p1.dist / Math.max(0.5, width);
         const vIn = 0;
         const vOut = curveWidth / Math.max(0.5, depth);
 
@@ -688,7 +716,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           pushQuad(positions, uvs, indices, ib0, ob0, ot0, it0, [0, 0], [1, 0], [1, 0.2], [0, 0.2], !flipWinding);
         }
         // End cap
-        if (i === segs - 1) {
+        if (i === segCount - 1) {
           pushQuad(positions, uvs, indices, ob1, ib1, it1, ot1, [0, 0], [1, 0], [1, 0.2], [0, 0.2], !flipWinding);
         }
       }
@@ -814,7 +842,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     curveDeg,
     curveInnerR,
     curveWidth,
-    curveRise,
+    curveLead,
+    effectiveRise,
     floor.cutouts,
     floor.corner_radius_m,
     floor.corner_radii_m,
@@ -837,6 +866,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         name={`flooring-${floor.id}`}
         geometry={boxGeo}
         position={[centerX, elevY - thickness / 2 + 0.003, centerZ]}
+        rotation={[0, slabRotYRad, 0]}
+        scale={[slabScaleX, 1, 1]}
         receiveShadow
         castShadow
         onClick={(e) => {
@@ -866,6 +897,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         <mesh
           geometry={bottomCapGeo}
           position={[centerX, elevY - thickness - 0.002, centerZ]}
+          rotation={[0, slabRotYRad, 0]}
+          scale={[slabScaleX, 1, 1]}
           receiveShadow
           raycast={() => {}}
         >
@@ -886,11 +919,13 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         <>
           <lineSegments
             position={[centerX, elevY - thickness / 2, centerZ]}
+            rotation={[0, slabRotYRad, 0]}
+            scale={[slabScaleX, 1, 1]}
             geometry={edgesGeo}
           >
             <lineBasicMaterial color="#7ee85a" />
           </lineSegments>
-          {corners.map(([cx, cz], idx) => (
+          {!isCurvedFloor && corners.map(([cx, cz], idx) => (
             <mesh
               key={`floor-corner-${floor.id}-${idx}`}
               ref={(el) => {
