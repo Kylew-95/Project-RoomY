@@ -25,6 +25,7 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
 import { PendingTeamInvitesBanner } from "@/components/team/PendingTeamInvitesBanner";
+import { ProjectSharePopover } from "@/components/team/ProjectSharePopover";
 import { TeamWorkspaceCard } from "@/components/team/TeamWorkspaceCard";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -747,34 +748,18 @@ export default function DashboardPage() {
                         </Link>
                         <div className="flex items-center gap-1">
                           {activeTeamId && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (!supabase) return;
-                                const nextTeamId = project.team_id ? null : activeTeamId;
-                                const { error: shareErr } = await supabase
-                                  .from("projects")
-                                  .update({ team_id: nextTeamId })
-                                  .eq("id", project.id);
-                                if (shareErr) {
-                                  setError(shareErr.message);
-                                  return;
-                                }
+                            <ProjectSharePopover
+                              projectId={project.id}
+                              teamId={activeTeamId}
+                              currentTeamId={project.team_id}
+                              onChanged={(nextTeamId) =>
                                 setProjects((prev) =>
                                   prev.map((p) =>
                                     p.id === project.id ? { ...p, team_id: nextTeamId } : p
                                   )
-                                );
-                              }}
-                              className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10px] font-medium transition ${
-                                project.team_id
-                                  ? "border-[#7ee85a]/40 bg-[#7ee85a]/10 text-[#7ee85a]"
-                                  : "border-white/15 text-white/60 hover:border-white/35 hover:text-white"
-                              }`}
-                            >
-                              <Users className="h-3 w-3" />
-                              {project.team_id ? "Shared" : "Share"}
-                            </button>
+                                )
+                              }
+                            />
                           )}
                           <button
                             type="button"

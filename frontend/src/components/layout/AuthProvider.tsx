@@ -415,7 +415,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {loading ? (
         <div className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-[#050505]">
           <span className="animate-pulse text-sm font-semibold tracking-[0.28em] text-white/60">
-            ROOMY
+            ROOMY STUDIO
           </span>
         </div>
       ) : mfaFactorId ? (
