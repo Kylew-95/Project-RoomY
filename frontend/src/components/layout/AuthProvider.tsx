@@ -192,15 +192,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // IMPORTANT: Open popup synchronously inside the click gesture (BEFORE any await)
     // so Chrome/Edge/Safari popup blockers never suppress it!
-    const width = 500;
-    const height = 620;
-    const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
-    const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
-    const popup = window.open(
-      "about:blank",
-      "roomy-google-oauth",
-      `width=${width},height=${height},left=${Math.round(left)},top=${Math.round(top)},menubar=no,toolbar=no,status=no,resizable=yes,scrollbars=yes`
-    );
+    // Guard against in-app webviews / extensions where window.open may be unavailable.
+    let popup: Window | null = null;
+    if (typeof window !== "undefined" && typeof window.open === "function") {
+      try {
+        const width = 500;
+        const height = 620;
+        const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+        const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+        popup = window.open(
+          "about:blank",
+          "roomy-google-oauth",
+          `width=${width},height=${height},left=${Math.round(left)},top=${Math.round(top)},menubar=no,toolbar=no,status=no,resizable=yes,scrollbars=yes`
+        );
+      } catch {
+        popup = null;
+      }
+    }
     if (popup) {
       try {
         popup.document.write(
@@ -212,7 +220,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}&popup=1`;
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}${popup ? "&popup=1" : ""}`;
     const { data, error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo, skipBrowserRedirect: Boolean(popup) },
