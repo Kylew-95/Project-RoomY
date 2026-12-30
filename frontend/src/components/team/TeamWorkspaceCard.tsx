@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { LogOut, Shield, Trash2, UserPlus, Users } from "lucide-react";
+import { Shield, Trash2, UserPlus, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { TeamAiKeysSection } from "@/components/team/TeamAiKeysSection";
@@ -76,7 +76,6 @@ export function TeamWorkspaceCard() {
   // Confirm modals
   const [removeTarget, setRemoveTarget] = useState<TeamMemberRow | null>(null);
   const [blockReinvite, setBlockReinvite] = useState(false);
-  const [confirmLeave, setConfirmLeave] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
 
   const loadTeamData = useCallback(async () => {
@@ -131,11 +130,10 @@ export function TeamWorkspaceCard() {
     void loadTeamData();
   }, [loadTeamData]);
 
-  const myMembership = useMemo(
-    () => members.find((m) => m.user_id === user?.id && m.status === "accepted") || null,
+  const myRole = useMemo(
+    () => members.find((m) => m.user_id === user?.id && m.status === "accepted")?.role || null,
     [members, user?.id]
   );
-  const myRole = myMembership?.role || null;
   const isOwner = myRole === "owner";
   const isAdmin = myRole === "owner" || myRole === "admin";
   const acceptedCount = members.filter((m) => m.status === "accepted").length;
@@ -234,25 +232,6 @@ export function TeamWorkspaceCard() {
     }
   };
 
-  const handleConfirmLeave = async () => {
-    const sb = supabase;
-    if (!sb || !team) return;
-    setBusyAction(true);
-    setError(null);
-    setStatus(null);
-    try {
-      const { error: rpcErr } = await sb.rpc("leave_team", { p_team_id: team.id });
-      if (rpcErr) throw rpcErr;
-      setConfirmLeave(false);
-      setStatus("You left the team. Your personal projects remain private.");
-      await loadTeamData();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not leave team.");
-    } finally {
-      setBusyAction(false);
-    }
-  };
-
   return (
     <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0e0e0e] p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -324,15 +303,10 @@ export function TeamWorkspaceCard() {
                 {pendingCount > 0 ? ` · ${pendingCount} pending invite${pendingCount === 1 ? "" : "s"}` : ""}
               </p>
             </div>
-            {!isOwner && myMembership && (
-              <button
-                type="button"
-                onClick={() => setConfirmLeave(true)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 px-3 text-xs font-medium text-white/75 transition hover:border-rose-400/50 hover:text-rose-200"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Leave Team
-              </button>
+            {!isAdmin && (
+              <span className="text-[11px] text-white/40">
+                Managed by team owner / admin
+              </span>
             )}
           </div>
 
@@ -551,35 +525,6 @@ export function TeamWorkspaceCard() {
                 className="h-9 rounded-md bg-rose-500 px-4 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-50"
               >
                 {busyAction ? "Removing…" : "Remove Member"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Leave Team Confirmation Modal */}
-      {confirmLeave && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <div className="w-full max-w-md space-y-4 rounded-xl border border-white/15 bg-[#121212] p-5 text-white">
-            <h3 className="text-base font-semibold">Leave {team?.name}?</h3>
-            <p className="text-xs text-white/65">
-              You&apos;ll lose access to team projects and shared team materials immediately. Your personal projects and personal uploads remain completely private and untouched.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmLeave(false)}
-                className="h-9 rounded-md border border-white/15 px-3.5 text-xs text-white/80 hover:bg-white/10"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busyAction}
-                onClick={() => void handleConfirmLeave()}
-                className="h-9 rounded-md bg-rose-500 px-4 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-50"
-              >
-                {busyAction ? "Leaving…" : "Leave Team"}
               </button>
             </div>
           </div>

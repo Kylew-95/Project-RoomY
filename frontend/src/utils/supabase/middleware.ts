@@ -31,7 +31,22 @@ export const updateSession = async (request: NextRequest) => {
   });
 
   // Refresh session cookie if needed
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // Prevent signed-in users from visiting or navigating back to login/signup
+  const path = request.nextUrl.pathname;
+  if (user && (path === "/auth/login" || path === "/auth/signup")) {
+    const dashUrl = request.nextUrl.clone();
+    dashUrl.pathname = "/dashboard";
+    dashUrl.search = "";
+    const redirectRes = NextResponse.redirect(dashUrl);
+    supabaseResponse.cookies.getAll().forEach((c) => {
+      redirectRes.cookies.set(c.name, c.value, c);
+    });
+    return redirectRes;
+  }
 
   return supabaseResponse;
 };

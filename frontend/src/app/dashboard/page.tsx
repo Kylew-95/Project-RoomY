@@ -38,6 +38,7 @@ interface DashboardProject {
   current_step: string;
   completion_pct: number;
   updated_at: string;
+  team_id?: string | null;
 }
 
 type ActiveTab = "dashboard" | "projects" | "assets" | "materials" | "team";
@@ -112,20 +113,44 @@ export default function DashboardPage() {
   const [materialPatternFilter, setMaterialPatternFilter] = useState<string>("all");
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
   const [hasTeamAccess, setHasTeamAccess] = useState(false);
+  const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!user) {
+      setHasTeamAccess(false);
+      setActiveTeamId(null);
+      return;
+    }
+    const cacheKey = `roomy_has_team_${user.id}`;
+    if (user.plan === "team" || user.plan === "team_plus") {
+      setHasTeamAccess(true);
+      try {
+        sessionStorage.setItem(cacheKey, "1");
+      } catch {
+        // ignore storage errors
+      }
+    } else {
+      try {
+        if (sessionStorage.getItem(cacheKey) === "1") {
+          setHasTeamAccess(true);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     const checkTeamAccess = async () => {
-      if (!user) {
-        setHasTeamAccess(false);
-        return;
-      }
-      if (user.plan === "team" || user.plan === "team_plus") {
-        setHasTeamAccess(true);
-        return;
-      }
       if (!supabase) return;
-      const { data } = await supabase.from("teams").select("id").limit(1);
-      setHasTeamAccess(Boolean(data && data.length > 0));
+      const { data } = await supabase.from("teams").select("id").order("created_at", { ascending: false }).limit(1);
+      const firstId = (data?.[0]?.id as string | undefined) || null;
+      const allowed = Boolean(firstId) || user.plan === "team" || user.plan === "team_plus";
+      setActiveTeamId(firstId);
+      setHasTeamAccess(allowed);
+      try {
+        if (allowed) sessionStorage.setItem(cacheKey, "1");
+        else sessionStorage.removeItem(cacheKey);
+      } catch {
+        // ignore storage errors
+      }
     };
     void checkTeamAccess();
   }, [user]);
@@ -141,7 +166,7 @@ export default function DashboardPage() {
     try {
       const { data, error: sbErr } = await supabase
         .from("projects")
-        .select("id, name, description, status, current_step, completion_pct, updated_at")
+        .select("id, name, description, status, current_step, completion_pct, updated_at, team_id")
         .is("deleted_at", null)
         .order("updated_at", { ascending: false });
 
@@ -155,6 +180,7 @@ export default function DashboardPage() {
           current_step: row.current_step || "architecture",
           completion_pct: row.completion_pct ?? 0,
           updated_at: row.updated_at,
+          team_id: (row as { team_id?: string | null }).team_id ?? null,
         }))
       );
 
@@ -593,7 +619,19 @@ export default function DashboardPage() {
             </div>
           )}
 
-          <PendingTeamInvitesBanner onAccepted={() => void loadProjects()} />
+          <PendingTeamInvitesBanner
+            onAccepted={() => {
+              setHasTeamAccess(true);
+              if (user) {
+                try {
+                  sessionStorage.setItem(`roomy_has_team_${user.id}`, "1");
+                } catch {
+                  // ignore storage errors
+                }
+              }
+              void loadProjects();
+            }}
+          />
 
           {(recovering || (recoverProgress > 0 && recoverProgress < 100)) && (
             <div className="space-y-2 rounded-lg border border-[#7ee85a]/30 bg-[#101010] px-4 py-3">
@@ -693,7 +731,7 @@ export default function DashboardPage() {
                           {project.description || "Blank-canvas 3D room"}
                         </p>
                       </div>
-                      <div className="mt-5 flex items-center justify-between">
+                      <div className="mt-5 flex items-center justify-between gap-2">
                         <Link
                           href={`/studio/${project.id}`}
                           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#7ee85a] px-3 text-xs font-semibold text-[#000001] hover:bg-[#94f073]"
@@ -701,14 +739,46 @@ export default function DashboardPage() {
                           Open Studio
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleSoftDelete(project.id)}
-                          className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
-                          aria-label="Move to trash"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          {activeTeamId && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!supabase) return;
+                                const nextTeamId = project.team_id ? null : activeTeamId;
+                                const { error: shareErr } = await supabase
+                                  .from("projects")
+                                  .update({ team_id: nextTeamId })
+                                  .eq("id", project.id);
+                                if (shareErr) {
+                                  setError(shareErr.message);
+                                  return;
+                                }
+                                setProjects((prev) =>
+                                  prev.map((p) =>
+                                    p.id === project.id ? { ...p, team_id: nextTeamId } : p
+                                  )
+                                );
+                              }}
+                              className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10px] font-medium transition ${
+                                project.team_id
+                                  ? "border-[#7ee85a]/40 bg-[#7ee85a]/10 text-[#7ee85a]"
+                                  : "border-white/15 text-white/60 hover:border-white/35 hover:text-white"
+                              }`}
+                            >
+                              <Users className="h-3 w-3" />
+                              {project.team_id ? "Shared" : "Share"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleSoftDelete(project.id)}
+                            className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                            aria-label="Move to trash"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
