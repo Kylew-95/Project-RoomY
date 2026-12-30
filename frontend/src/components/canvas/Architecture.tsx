@@ -533,6 +533,27 @@ function WallMesh({ wall }: { wall: Wall }) {
     };
   }, [shapedWallGeo]);
 
+  // Sample exact centerline Z offset and tangent yaw so windows/doors conform to curved walls
+  const sampleWallPointAndAngle = (localX: number): { z: number; yaw: number } => {
+    if (!isShapedWall || length < 0.01) return { z: 0, yaw: 0 };
+    const t = Math.max(0, Math.min(1, localX / length + 0.5));
+    const freq = Math.max(
+      1,
+      Math.min(12, Math.round(wall.wave_frequency ?? (wallShape === "wave" ? 2 : wallShape === "zigzag" ? 4 : 1)))
+    );
+    const zAt = (tt: number) => {
+      if (wallShape === "curve" || wallShape === "polygon") return 4 * curveAmp * tt * (1 - tt);
+      if (wallShape === "s_curve" || wallShape === "wave") return curveAmp * Math.sin(tt * Math.PI * 2 * freq);
+      return 0;
+    };
+    const eps = 0.01;
+    const t0 = Math.max(0, t - eps);
+    const t1 = Math.min(1, t + eps);
+    const dz = zAt(t1) - zAt(t0);
+    const dx = Math.max(0.001, (t1 - t0) * length);
+    return { z: zAt(t), yaw: -Math.atan2(dz, dx) };
+  };
+
   return (
     <group position={[0, wall.y ?? 0, 0]}>
       {/* Seamless cylindrical corner joint caps at both wall endpoints (eliminates gaps between curved/angled and straight walls) */}
@@ -897,21 +918,23 @@ function WallMesh({ wall }: { wall: Wall }) {
         .filter((o) => o.type === "door" && o.has_door !== false)
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
+          const wp = sampleWallPointAndAngle(cx);
           return (
-            <HingedDoorLeaf
-              key={`${wall.id}-doorleaf-${op.id}`}
-              opening={op}
-              centerX={cx}
-              thickness={wall.thickness_m}
-              onToggleOpen={() => {
-                const nextDeg = (op.door_open_deg ?? 0) > 10 ? 0 : 75;
-                updateWall(wall.id, {
-                  openings: wall.openings.map((o) =>
-                    o.id === op.id ? { ...o, door_open_deg: nextDeg } : o
-                  ),
-                });
-              }}
-            />
+            <group key={`${wall.id}-doorleaf-${op.id}`} position={[cx, 0, wp.z]} rotation={[0, wp.yaw, 0]}>
+              <HingedDoorLeaf
+                opening={op}
+                centerX={0}
+                thickness={wall.thickness_m}
+                onToggleOpen={() => {
+                  const nextDeg = (op.door_open_deg ?? 0) > 10 ? 0 : 75;
+                  updateWall(wall.id, {
+                    openings: wall.openings.map((o) =>
+                      o.id === op.id ? { ...o, door_open_deg: nextDeg } : o
+                    ),
+                  });
+                }}
+              />
+            </group>
           );
         })}
 
@@ -921,12 +944,13 @@ function WallMesh({ wall }: { wall: Wall }) {
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
           const cy = op.sill_height_m + op.height_m / 2;
+          const wp = sampleWallPointAndAngle(cx);
           const barThick = Math.min(0.035, Math.max(0.02, wall.thickness_m * 0.25));
           const barDepth = Math.min(0.04, wall.thickness_m * 0.45);
           const diagLen = Math.hypot(op.width_m, op.height_m);
           const diagAngle = Math.atan2(op.height_m, op.width_m);
           return (
-            <group key={`${wall.id}-glass-${op.id}`} position={[cx, cy, 0]}>
+            <group key={`${wall.id}-glass-${op.id}`} position={[cx, cy, wp.z]} rotation={[0, wp.yaw, 0]}>
               <mesh>
                 <boxGeometry args={[op.width_m, op.height_m, Math.min(0.02, wall.thickness_m * 0.25)]} />
                 <meshStandardMaterial

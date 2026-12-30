@@ -900,7 +900,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     floor.corner_radii_m,
     floor.edge_curves_m,
   ]);
-  const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
+  const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo, isCurvedFloor ? 12 : 1), [boxGeo, isCurvedFloor]);
 
   useEffect(() => {
     return () => {
@@ -974,7 +974,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       {isSelected && (
         <>
           <lineSegments
-            position={[centerX, elevY - thickness / 2, centerZ]}
+            position={[centerX, elevY - thickness / 2 + 0.008, centerZ]}
             rotation={[0, slabRotYRad, 0]}
             scale={[slabScaleX, 1, 1]}
             geometry={edgesGeo}
