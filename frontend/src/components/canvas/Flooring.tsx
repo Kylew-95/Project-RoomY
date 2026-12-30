@@ -592,7 +592,122 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     [centerX - width / 2, centerZ + depth / 2],
   ];
 
+  const isCurvedFloor = floor.floor_shape === "curved";
+  const curveDeg = floor.curve_deg ?? 90;
+  const curveInnerR = Math.max(0.1, floor.curve_inner_radius_m ?? 2.0);
+  const curveWidth = Math.max(0.2, floor.curve_width_m ?? 3.0);
+  const curveRise = floor.curve_rise_m ?? 0;
+
   const { boxGeo, bottomCapGeo } = useMemo<{ boxGeo: THREE.BufferGeometry; bottomCapGeo: THREE.BufferGeometry }>(() => {
+    if (isCurvedFloor) {
+      const clampedDeg = Math.abs(curveDeg) < 1 ? 1 : Math.max(-360, Math.min(360, curveDeg));
+      const totalRad = (clampedDeg * Math.PI) / 180;
+      const rIn = Math.max(0.1, curveInnerR);
+      const rOut = rIn + Math.max(0.2, curveWidth);
+      const segs = Math.max(24, Math.min(288, Math.round(Math.abs(clampedDeg) * 0.75)));
+      const midR = (rIn + rOut) / 2;
+      const totalArcLen = Math.max(0.2, Math.abs(totalRad) * midR);
+      const flipWinding = totalRad < 0;
+
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
+
+      const bPositions: number[] = [];
+      const bUvs: number[] = [];
+      const bIndices: number[] = [];
+
+      const pushQuad = (
+        arrPos: number[],
+        arrUv: number[],
+        arrIdx: number[],
+        a: [number, number, number],
+        b: [number, number, number],
+        c: [number, number, number],
+        d: [number, number, number],
+        ua: [number, number],
+        ub: [number, number],
+        uc: [number, number],
+        ud: [number, number],
+        reverse = false
+      ) => {
+        const base = arrPos.length / 3;
+        arrPos.push(...a, ...b, ...c, ...d);
+        arrUv.push(...ua, ...ub, ...uc, ...ud);
+        if (reverse) {
+          arrIdx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+        } else {
+          arrIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      };
+
+      const yOffset = thickness / 2;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs;
+        const t1 = (i + 1) / segs;
+        const a0 = t0 * totalRad;
+        const a1 = t1 * totalRad;
+        const c0 = Math.cos(a0);
+        const s0 = Math.sin(a0);
+        const c1 = Math.cos(a1);
+        const s1 = Math.sin(a1);
+
+        const yT0 = t0 * curveRise + yOffset;
+        const yB0 = yT0 - thickness;
+        const yT1 = t1 * curveRise + yOffset;
+        const yB1 = yT1 - thickness;
+
+        const it0: [number, number, number] = [rIn * c0, yT0, rIn * s0];
+        const ot0: [number, number, number] = [rOut * c0, yT0, rOut * s0];
+        const ot1: [number, number, number] = [rOut * c1, yT1, rOut * s1];
+        const it1: [number, number, number] = [rIn * c1, yT1, rIn * s1];
+
+        const ib0: [number, number, number] = [rIn * c0, yB0, rIn * s0];
+        const ob0: [number, number, number] = [rOut * c0, yB0, rOut * s0];
+        const ob1: [number, number, number] = [rOut * c1, yB1, rOut * s1];
+        const ib1: [number, number, number] = [rIn * c1, yB1, rIn * s1];
+
+        const u0 = (t0 * totalArcLen) / Math.max(0.5, width);
+        const u1 = (t1 * totalArcLen) / Math.max(0.5, width);
+        const vIn = 0;
+        const vOut = curveWidth / Math.max(0.5, depth);
+
+        // Top surface
+        pushQuad(positions, uvs, indices, it0, ot0, ot1, it1, [u0, vIn], [u0, vOut], [u1, vOut], [u1, vIn], !flipWinding);
+        // Bottom surface
+        pushQuad(positions, uvs, indices, ib0, ib1, ob1, ob0, [u0, vIn], [u1, vIn], [u1, vOut], [u0, vOut], !flipWinding);
+        // Custom bottom cap overlay
+        pushQuad(bPositions, bUvs, bIndices, ib0, ib1, ob1, ob0, [u0, vIn], [u1, vIn], [u1, vOut], [u0, vOut], !flipWinding);
+        // Outer wall
+        pushQuad(positions, uvs, indices, ob0, ob1, ot1, ot0, [u0, 0], [u1, 0], [u1, 0.2], [u0, 0.2], !flipWinding);
+        // Inner wall
+        pushQuad(positions, uvs, indices, it0, it1, ib1, ib0, [u0, 0.2], [u1, 0.2], [u1, 0], [u0, 0], !flipWinding);
+
+        // Start cap
+        if (i === 0) {
+          pushQuad(positions, uvs, indices, ib0, ob0, ot0, it0, [0, 0], [1, 0], [1, 0.2], [0, 0.2], !flipWinding);
+        }
+        // End cap
+        if (i === segs - 1) {
+          pushQuad(positions, uvs, indices, ob1, ib1, it1, ot1, [0, 0], [1, 0], [1, 0.2], [0, 0.2], !flipWinding);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const capGeo = new THREE.BufferGeometry();
+      capGeo.setAttribute("position", new THREE.Float32BufferAttribute(bPositions, 3));
+      capGeo.setAttribute("uv", new THREE.Float32BufferAttribute(bUvs, 2));
+      capGeo.setIndex(bIndices);
+      capGeo.computeVertexNormals();
+
+      return { boxGeo: geo, bottomCapGeo: capGeo };
+    }
+
     const cutouts = floor.cutouts || [];
     const maxR = Math.min(width, depth) / 2;
     const baseR = Math.max(0, Math.min(maxR, floor.corner_radius_m ?? 0));
@@ -691,7 +806,20 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     cUv.needsUpdate = true;
 
     return { boxGeo: geo, bottomCapGeo: capGeo };
-  }, [width, thickness, depth, floor.cutouts, floor.corner_radius_m, floor.corner_radii_m, floor.edge_curves_m]);
+  }, [
+    width,
+    thickness,
+    depth,
+    isCurvedFloor,
+    curveDeg,
+    curveInnerR,
+    curveWidth,
+    curveRise,
+    floor.cutouts,
+    floor.corner_radius_m,
+    floor.corner_radii_m,
+    floor.edge_curves_m,
+  ]);
   const edgesGeo = useMemo(() => new THREE.EdgesGeometry(boxGeo), [boxGeo]);
 
   useEffect(() => {

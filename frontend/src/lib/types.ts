@@ -207,6 +207,16 @@ export interface FlooringConfig {
   corner_radii_m?: [number, number, number, number];
   /** Per-edge quadratic curve offsets [North (-Z), East (+X), South (+Z), West (-X)] in meters (+ outward, - inward). */
   edge_curves_m?: [number, number, number, number];
+  /** Floor profile mode: rectangular slab (default) or curved/spiral arc ribbon (e.g. driveways, ramps). */
+  floor_shape?: "rect" | "curved";
+  /** Sweep angle in degrees for curved/spiral floors (-360 to 360). */
+  curve_deg?: number;
+  /** Inner radius in meters for curved/spiral floors. */
+  curve_inner_radius_m?: number;
+  /** Radial width in meters for curved/spiral floors (e.g. driveway width). */
+  curve_width_m?: number;
+  /** Vertical rise in meters from start to end of curved/spiral floor (0 = flat arc, >0 = spiral ramp). */
+  curve_rise_m?: number;
   hidden?: boolean;
   locked?: boolean;
   cutouts?: FloorCutout[];
