@@ -180,6 +180,26 @@ export default function StudioPage() {
     }
   };
 
+  const handleRenameProject = async (nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed || trimmed === projectName) return;
+    if (!supabase) return;
+    const prevName = projectName;
+    setProjectName(trimmed);
+    setError(null);
+    const { error: renErr } = await supabase
+      .from("projects")
+      .update({ name: trimmed, updated_at: new Date().toISOString() })
+      .eq("id", projectId);
+    if (renErr) {
+      setProjectName(prevName);
+      setError(renErr.message || "Could not rename project.");
+      return;
+    }
+    setSavedNotice("Project renamed");
+    window.setTimeout(() => setSavedNotice(null), 1800);
+  };
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <Toolbar
@@ -188,6 +208,7 @@ export default function StudioPage() {
         saving={saving}
         onSave={handleSave}
         onExportGlb={() => exportFnRef.current?.()}
+        onRenameProject={loading ? undefined : handleRenameProject}
       />
       {error && (
         <div className="border-b border-amber-400/40 bg-amber-500/15 px-4 py-1.5 text-xs text-amber-200">

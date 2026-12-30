@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ interface ToolbarProps {
   saving: boolean;
   onSave: () => void;
   onExportGlb: () => void;
+  onRenameProject?: (nextName: string) => Promise<void> | void;
 }
 
 const VIEW_MODES: { value: ViewMode; label: string }[] = [
@@ -22,8 +23,28 @@ const VIEW_MODES: { value: ViewMode; label: string }[] = [
   { value: "front", label: "Front" },
 ];
 
-export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb }: ToolbarProps) {
+export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, onRenameProject }: ToolbarProps) {
   const dirty = useSceneStore((s) => s.dirty);
+  const [nameDraft, setNameDraft] = useState(projectName);
+  const [renaming, setRenaming] = useState(false);
+
+  useEffect(() => {
+    setNameDraft(projectName);
+  }, [projectName]);
+
+  const commitRename = async () => {
+    const trimmed = nameDraft.trim();
+    if (!trimmed || trimmed === projectName || !onRenameProject || renaming) {
+      setNameDraft(projectName);
+      return;
+    }
+    setRenaming(true);
+    try {
+      await onRenameProject(trimmed);
+    } finally {
+      setRenaming(false);
+    }
+  };
   const viewMode = useSceneStore((s) => s.viewMode);
   const setViewMode = useSceneStore((s) => s.setViewMode);
   const orbitMode = useSceneStore((s) => s.orbitMode);
@@ -57,9 +78,31 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb }:
           </Link>
         </Button>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold leading-tight">{projectName}</p>
+          {onRenameProject ? (
+            <input
+              type="text"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              onBlur={() => void commitRename()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                } else if (e.key === "Escape") {
+                  setNameDraft(projectName);
+                  e.currentTarget.blur();
+                }
+              }}
+              aria-label="Project name"
+              title="Click to rename (press Enter to save)"
+              disabled={renaming}
+              className="w-full max-w-[220px] truncate rounded border border-transparent bg-transparent px-1 -mx-1 text-sm font-semibold leading-tight text-foreground transition hover:border-white/15 focus:border-[#7ee85a]/60 focus:bg-background focus:outline-none sm:max-w-[280px]"
+            />
+          ) : (
+            <p className="truncate text-sm font-semibold leading-tight">{projectName}</p>
+          )}
           <p className="text-[11px] text-muted-foreground">
-            {dirty ? "Unsaved changes" : "All changes saved"}
+            {renaming ? "Saving name..." : dirty ? "Unsaved changes" : "All changes saved"}
           </p>
         </div>
       </div>
