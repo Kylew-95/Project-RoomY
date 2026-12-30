@@ -23,6 +23,7 @@ import {
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
+import { PendingTeamInvitesBanner } from "@/components/team/PendingTeamInvitesBanner";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { Download, Pencil, RotateCcw, X } from "lucide-react";
@@ -570,6 +571,8 @@ export default function DashboardPage() {
               {error}
             </div>
           )}
+
+          <PendingTeamInvitesBanner onAccepted={() => void loadProjects()} />
 
           {(recovering || (recoverProgress > 0 && recoverProgress < 100)) && (
             <div className="space-y-2 rounded-lg border border-[#7ee85a]/30 bg-[#101010] px-4 py-3">
