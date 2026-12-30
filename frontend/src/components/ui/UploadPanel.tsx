@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Box, ImagePlus, Layers, Link2, PanelLeftClose, Plus, ScanLine, Trash2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CollapsibleSection } from "@/components/ui/CollapsibleSection";
+import { MaterialMapsModal } from "@/components/ui/MaterialMapsModal";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { api, pollJobUntilDone, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
@@ -34,6 +35,8 @@ interface SavedMaterial {
   albedo_url?: string | null;
   normal_url?: string | null;
   roughness_url?: string | null;
+  displacement_url?: string | null;
+  ao_url?: string | null;
 }
 
 export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
@@ -60,6 +63,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [savedAssets, setSavedAssets] = useState<SavedAsset[]>([]);
   const [savedMaterials, setSavedMaterials] = useState<SavedMaterial[]>([]);
+  const [materialModalOpen, setMaterialModalOpen] = useState(false);
 
   const refreshLibrary = useCallback(async () => {
     if (!supabase || !user) {
@@ -77,7 +81,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
       supabase
         .from("flooring_materials")
         .select(
-          "id, name, pattern, base_color, grout_color, plank_width_m, plank_length_m, albedo_url, normal_url, roughness_url"
+          "id, name, pattern, base_color, grout_color, plank_width_m, plank_length_m, albedo_url, normal_url, roughness_url, displacement_url, ao_url"
         )
         .order("created_at", { ascending: false })
         .limit(20),
@@ -987,15 +991,13 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed text-[11px] text-muted-foreground hover:bg-secondary">
+          <button
+            type="button"
+            onClick={() => setMaterialModalOpen(true)}
+            className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed text-[11px] text-muted-foreground hover:bg-secondary"
+          >
             Upload Asset
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => handleFlooringSource({ file: e.target.files?.[0] })}
-            />
-          </label>
+          </button>
           <Button
             size="sm"
             variant="secondary"
@@ -1067,6 +1069,18 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         <div className="mt-auto rounded-md border bg-secondary/70 p-2.5 text-[11px] leading-relaxed text-foreground">
           {statusMessage}
         </div>
+      )}
+      {materialModalOpen && user?.id && (
+        <MaterialMapsModal
+          material={null}
+          userId={user.id}
+          activeTeamId={null}
+          onClose={() => setMaterialModalOpen(false)}
+          onSaved={(saved) => {
+            setSavedMaterials((prev) => [saved, ...prev]);
+            setStatusMessage(`Saved "${saved.name}" to Textures & Materials.`);
+          }}
+        />
       )}
     </aside>
   );

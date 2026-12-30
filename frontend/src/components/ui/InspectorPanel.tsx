@@ -3853,7 +3853,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             </div>
                             <input
                               type="range"
-                              min={0.15}
+                              min={-4}
                               max={8}
                               step={0.05}
                               value={activeFloor.curve_wall_height_m ?? 1.0}

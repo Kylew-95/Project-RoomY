@@ -614,7 +614,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const curveRise = floor.curve_rise_m ?? 0;
   const curveWalls = floor.curve_walls ?? "none";
   const curveWallMode = floor.curve_wall_mode ?? "level_top";
-  const curveWallHeight = Math.max(0.15, floor.curve_wall_height_m ?? 1.0);
+  const curveWallHeight = floor.curve_wall_height_m ?? 1.0;
   const curveWallThickness = Math.max(0.06, floor.curve_wall_thickness_m ?? 0.18);
   const curveWallColor = floor.curve_wall_color || "#8f857b";
   const slabRotYRad = ((floor.rotation_y_deg ?? 0) * Math.PI) / 180;
@@ -807,8 +807,12 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
             const t1 = p1.dist / totalLen;
             const bY0 = applyEase(t0) * effectiveRise + yOffset;
             const bY1 = applyEase(t1) * effectiveRise + yOffset;
-            const tY0 = curveWallMode === "level_top" ? maxWallTopY : bY0 + curveWallHeight;
-            const tY1 = curveWallMode === "level_top" ? maxWallTopY : bY1 + curveWallHeight;
+            const rawTopY0 = curveWallMode === "level_top" ? maxWallTopY : bY0 + curveWallHeight;
+            const rawTopY1 = curveWallMode === "level_top" ? maxWallTopY : bY1 + curveWallHeight;
+            const loY0 = Math.min(bY0, rawTopY0);
+            const hiY0 = Math.max(bY0, rawTopY0);
+            const loY1 = Math.min(bY1, rawTopY1);
+            const hiY1 = Math.max(bY1, rawTopY1);
 
             const n0x = p0.ox - p0.ix;
             const n0z = p0.oz - p0.iz;
@@ -833,15 +837,15 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
             const b1x = side === "outer" ? p1.ox + u1x * curveWallThickness : p1.ix;
             const b1z = side === "outer" ? p1.oz + u1z * curveWallThickness : p1.iz;
 
-            const ib0: [number, number, number] = [a0x, bY0, a0z];
-            const ob0: [number, number, number] = [b0x, bY0, b0z];
-            const ot0: [number, number, number] = [b0x, tY0, b0z];
-            const it0: [number, number, number] = [a0x, tY0, a0z];
+            const ib0: [number, number, number] = [a0x, loY0, a0z];
+            const ob0: [number, number, number] = [b0x, loY0, b0z];
+            const ot0: [number, number, number] = [b0x, hiY0, b0z];
+            const it0: [number, number, number] = [a0x, hiY0, a0z];
 
-            const ib1: [number, number, number] = [a1x, bY1, a1z];
-            const ob1: [number, number, number] = [b1x, bY1, b1z];
-            const ot1: [number, number, number] = [b1x, tY1, b1z];
-            const it1: [number, number, number] = [a1x, tY1, a1z];
+            const ib1: [number, number, number] = [a1x, loY1, a1z];
+            const ob1: [number, number, number] = [b1x, loY1, b1z];
+            const ot1: [number, number, number] = [b1x, hiY1, b1z];
+            const it1: [number, number, number] = [a1x, hiY1, a1z];
 
             const uu0 = p0.dist;
             const uu1 = p1.dist;
@@ -849,17 +853,17 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
             // Top cap
             pushQuad(wPositions, wUvs, wIndices, it0, ot0, ot1, it1, [uu0, 0], [uu0, curveWallThickness], [uu1, curveWallThickness], [uu1, 0], !flipWinding);
             // Outer face
-            pushQuad(wPositions, wUvs, wIndices, ob0, ob1, ot1, ot0, [uu0, bY0], [uu1, bY1], [uu1, tY1], [uu0, tY0], !flipWinding);
+            pushQuad(wPositions, wUvs, wIndices, ob0, ob1, ot1, ot0, [uu0, loY0], [uu1, loY1], [uu1, hiY1], [uu0, hiY0], !flipWinding);
             // Inner face
-            pushQuad(wPositions, wUvs, wIndices, it0, it1, ib1, ib0, [uu0, tY0], [uu1, tY1], [uu1, bY1], [uu0, bY0], !flipWinding);
+            pushQuad(wPositions, wUvs, wIndices, it0, it1, ib1, ib0, [uu0, hiY0], [uu1, hiY1], [uu1, loY1], [uu0, loY0], !flipWinding);
             // Bottom face
             pushQuad(wPositions, wUvs, wIndices, ib0, ib1, ob1, ob0, [uu0, 0], [uu1, 0], [uu1, curveWallThickness], [uu0, curveWallThickness], !flipWinding);
 
             if (i === 0) {
-              pushQuad(wPositions, wUvs, wIndices, ib0, ob0, ot0, it0, [0, bY0], [curveWallThickness, bY0], [curveWallThickness, tY0], [0, tY0], !flipWinding);
+              pushQuad(wPositions, wUvs, wIndices, ib0, ob0, ot0, it0, [0, loY0], [curveWallThickness, loY0], [curveWallThickness, hiY0], [0, hiY0], !flipWinding);
             }
             if (i === segCount - 1) {
-              pushQuad(wPositions, wUvs, wIndices, ob1, ib1, it1, ot1, [0, bY1], [curveWallThickness, bY1], [curveWallThickness, tY1], [0, tY1], !flipWinding);
+              pushQuad(wPositions, wUvs, wIndices, ob1, ib1, it1, ot1, [0, loY1], [curveWallThickness, loY1], [curveWallThickness, hiY1], [0, hiY1], !flipWinding);
             }
           }
         };
