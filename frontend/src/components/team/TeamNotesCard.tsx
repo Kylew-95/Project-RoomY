@@ -9,14 +9,24 @@ interface TeamNoteRow {
   team_id: string;
   author_id: string;
   author_email: string;
+  author_name?: string | null;
+  author_avatar_url?: string | null;
   body: string;
   created_at: string;
+}
+
+interface TeamProfileRow {
+  id: string;
+  full_name: string | null;
+  avatar_url: string | null;
 }
 
 interface TeamNotesCardProps {
   teamId: string | null;
   userId: string;
   userEmail: string;
+  userName?: string | null;
+  userAvatarUrl?: string | null;
 }
 
 function formatNoteTime(iso: string): string {
@@ -38,8 +48,9 @@ function formatNoteTime(iso: string): string {
   });
 }
 
-export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps) {
+export function TeamNotesCard({ teamId, userId, userEmail, userName, userAvatarUrl }: TeamNotesCardProps) {
   const [notes, setNotes] = useState<TeamNoteRow[]>([]);
+  const [profilesById, setProfilesById] = useState<Record<string, TeamProfileRow>>({});
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -58,21 +69,30 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
     setLoading(true);
     setError(null);
 
-    void supabase
-      .from("team_notes")
-      .select("id, team_id, author_id, author_email, body, created_at")
-      .eq("team_id", teamId)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data, error: err }) => {
-        if (cancelled) return;
-        if (err) {
-          setError(err.message);
-        } else {
-          setNotes((data || []) as TeamNoteRow[]);
+    void Promise.all([
+      supabase
+        .from("team_notes")
+        .select("id, team_id, author_id, author_email, author_name, author_avatar_url, body, created_at")
+        .eq("team_id", teamId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase.rpc("get_team_profiles", { p_team_id: teamId }),
+    ]).then(([notesRes, profilesRes]) => {
+      if (cancelled) return;
+      if (notesRes.error) {
+        setError(notesRes.error.message);
+      } else {
+        setNotes((notesRes.data || []) as TeamNoteRow[]);
+      }
+      if (!profilesRes.error && Array.isArray(profilesRes.data)) {
+        const map: Record<string, TeamProfileRow> = {};
+        for (const p of profilesRes.data as TeamProfileRow[]) {
+          map[p.id] = p;
         }
-        setLoading(false);
-      });
+        setProfilesById(map);
+      }
+      setLoading(false);
+    });
 
     const channel = supabase
       .channel(`team-notes-${teamId}`)
@@ -136,9 +156,11 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
           team_id: teamId,
           author_id: userId,
           author_email: userEmail,
+          author_name: userName || null,
+          author_avatar_url: userAvatarUrl || null,
           body: trimmed,
         })
-        .select("id, team_id, author_id, author_email, body, created_at")
+        .select("id, team_id, author_id, author_email, author_name, author_avatar_url, body, created_at")
         .single();
       if (insErr) throw insErr;
       setDraft("");
@@ -162,7 +184,7 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
       .from("team_notes")
       .update({ body: trimmed })
       .eq("id", id)
-      .select("id, team_id, author_id, author_email, body, created_at")
+      .select("id, team_id, author_id, author_email, author_name, author_avatar_url, body, created_at")
       .single();
     setSavingEdit(false);
     if (updErr) {
@@ -245,21 +267,33 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
           </div>
         ) : (
           notes.map((note) => {
-            const namePart = note.author_email.split("@")[0] || note.author_email;
-            const initials = namePart.slice(0, 2).toUpperCase();
+            const prof = profilesById[note.author_id];
+            const displayName =
+              prof?.full_name || note.author_name || (note.author_id === userId ? userName : null) || note.author_email;
+            const avatarUrl =
+              prof?.avatar_url || note.author_avatar_url || (note.author_id === userId ? userAvatarUrl : null) || null;
+            const initials = (displayName || "M").slice(0, 2).toUpperCase();
             const isMine = note.author_id === userId;
             return (
               <div
                 key={note.id}
                 className="group flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-[#141414] px-3.5 py-2.5"
               >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[10px] font-bold text-[#7ee85a]">
-                    {initials}
-                  </span>
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={displayName}
+                      className="mt-0.5 h-7 w-7 shrink-0 rounded-full border border-white/15 object-cover"
+                    />
+                  ) : (
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[10px] font-bold text-[#7ee85a]">
+                      {initials}
+                    </span>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
-                      <span className="text-xs font-semibold text-white">{namePart}</span>
+                      <span className="text-xs font-semibold text-white">{displayName}</span>
                       <span className="text-[10px] text-white/40">{formatNoteTime(note.created_at)}</span>
                     </div>
                     {editingId === note.id ? (

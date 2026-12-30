@@ -148,6 +148,9 @@ export const TeamWorkspaceCard = React.memo(function TeamWorkspaceCard() {
   const [loading, setLoading] = useState(!cached);
   const [team, setTeam] = useState<TeamRow | null>(cached?.team ?? null);
   const [members, setMembers] = useState<TeamMemberRow[]>(cached?.members ?? []);
+  const [profilesById, setProfilesById] = useState<
+    Record<string, { id: string; full_name: string | null; avatar_url: string | null }>
+  >({});
   const [logs, setLogs] = useState<AuditLogRow[]>(cached?.logs ?? []);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -217,7 +220,7 @@ export const TeamWorkspaceCard = React.memo(function TeamWorkspaceCard() {
         // ignore storage errors
       }
 
-      const [{ data: mRows }, { data: aRows }] = await Promise.all([
+      const [{ data: mRows }, { data: aRows }, { data: pRows }] = await Promise.all([
         sb
           .from("team_members")
           .select("id, team_id, user_id, invited_email, role, status, blocked_reinvite, expires_at, joined_at, created_at")
@@ -230,11 +233,19 @@ export const TeamWorkspaceCard = React.memo(function TeamWorkspaceCard() {
           .eq("team_id", activeTeam.id)
           .order("created_at", { ascending: false })
           .limit(10),
+        sb.rpc("get_team_profiles", { p_team_id: activeTeam.id }),
       ]);
       const nextMembers = (mRows as TeamMemberRow[]) || [];
       const nextLogs = (aRows as AuditLogRow[]) || [];
+      const nextProfiles: Record<string, { id: string; full_name: string | null; avatar_url: string | null }> = {};
+      if (Array.isArray(pRows)) {
+        for (const p of pRows as { id: string; full_name: string | null; avatar_url: string | null }[]) {
+          nextProfiles[p.id] = p;
+        }
+      }
       setMembers(nextMembers);
       setLogs(nextLogs);
+      setProfilesById(nextProfiles);
       teamSnapshotCache.set(user.id, { team: activeTeam, members: nextMembers, logs: nextLogs });
     } finally {
       setLoading(false);
@@ -622,20 +633,40 @@ export const TeamWorkspaceCard = React.memo(function TeamWorkspaceCard() {
                 m.status === "accepted" &&
                 m.role !== "owner" &&
                 (isOwner || (myRole === "admin" && m.role !== "admin"));
+              const prof = m.user_id ? profilesById[m.user_id] : undefined;
+              const isSelf = m.user_id === user?.id;
+              const displayName =
+                prof?.full_name || (isSelf ? user?.full_name : null) || m.invited_email;
+              const avatarUrl =
+                prof?.avatar_url || (isSelf ? user?.avatar_url : null) || null;
+              const initials = (displayName || "M").slice(0, 2).toUpperCase();
               return (
                 <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-white">
-                      {m.invited_email}
-                      {m.user_id === user?.id && (
-                        <span className="ml-1.5 text-[10px] text-white/45">(you)</span>
-                      )}
-                    </p>
-                    <p className="text-[11px] text-white/45">
-                      {m.status === "pending"
-                        ? `Pending invite · expires ${new Date(m.expires_at).toLocaleDateString()}`
-                        : "Active member"}
-                    </p>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={displayName}
+                        className="h-8 w-8 shrink-0 rounded-full border border-white/15 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[10px] font-bold text-[#7ee85a]">
+                        {initials}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-white">
+                        {displayName}
+                        {isSelf && (
+                          <span className="ml-1.5 text-[10px] text-white/45">(you)</span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-white/45">
+                        {m.status === "pending"
+                          ? `Pending invite · expires ${new Date(m.expires_at).toLocaleDateString()}`
+                          : "Active member"}
+                      </p>
+                    </div>
                   </div>
                   <div className="flex items-center gap-2">
                     <span

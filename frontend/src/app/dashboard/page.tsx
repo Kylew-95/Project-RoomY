@@ -1338,6 +1338,8 @@ export default function DashboardPage() {
                 teamId={activeTeamId}
                 userId={user.id}
                 userEmail={user.email || ""}
+                userName={user.full_name}
+                userAvatarUrl={user.avatar_url}
               />
             ) : (
               <section className="flex flex-col justify-between gap-5 rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">

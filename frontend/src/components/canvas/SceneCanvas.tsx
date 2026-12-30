@@ -345,12 +345,12 @@ export function SceneCanvas({
         <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.08, far: 300 }}
+        camera={{ position: [6.5, 5.2, 6.5], fov: 45, near: 0.25, far: 140 }}
         gl={{
           antialias: true,
           powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.08,
+          toneMappingExposure: 0.96,
         }}
         onCreated={({ gl }) => {
           const dom = gl.domElement;
@@ -366,25 +366,25 @@ export function SceneCanvas({
       >
         <color attach="background" args={["#f4f1ec"]} />
         {/* Soft 3-point warm interior lighting rig */}
-        <hemisphereLight args={["#fff8ef", "#d6cbb8", 0.65]} />
-        <ambientLight intensity={0.22} />
+        <hemisphereLight args={["#fffaf2", "#d6cbb8", 0.5]} />
+        <ambientLight intensity={0.28} />
         <directionalLight
           position={[8, 13, 6]}
-          intensity={1.55}
-          color="#fff2de"
+          intensity={1.25}
+          color="#fff4e6"
           castShadow
           shadow-mapSize={[2048, 2048]}
           shadow-camera-left={-12}
           shadow-camera-right={12}
           shadow-camera-top={12}
           shadow-camera-bottom={-12}
-          shadow-bias={-0.0003}
-          shadow-normalBias={0.02}
+          shadow-bias={-0.0005}
+          shadow-normalBias={0.03}
           shadow-radius={3}
         />
-        <directionalLight position={[-7, 8, -6]} intensity={0.45} color="#dbeafe" />
+        <directionalLight position={[-7, 8, -6]} intensity={0.22} color="#dbeafe" />
 
-        <Environment preset="apartment" environmentIntensity={0.85} />
+        <Environment preset="apartment" environmentIntensity={0.5} />
         <CameraController />
         <WalkControls />
         <SceneExporterHandle onRegisterExport={onRegisterExport} />

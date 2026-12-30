@@ -974,12 +974,13 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       {isSelected && (
         <>
           <lineSegments
-            position={[centerX, elevY - thickness / 2 + 0.008, centerZ]}
+            position={[centerX, elevY - thickness / 2 + 0.012, centerZ]}
             rotation={[0, slabRotYRad, 0]}
             scale={[slabScaleX, 1, 1]}
             geometry={edgesGeo}
+            renderOrder={20}
           >
-            <lineBasicMaterial color="#7ee85a" />
+            <lineBasicMaterial color="#7ee85a" depthTest={false} transparent opacity={0.95} />
           </lineSegments>
           {!isCurvedFloor && corners.map(([cx, cz], idx) => (
             <mesh
