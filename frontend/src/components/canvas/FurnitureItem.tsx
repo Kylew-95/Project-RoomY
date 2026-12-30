@@ -758,10 +758,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                   roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
                                   roughness={0.85}
                                   metalness={0.02}
-                                  side={THREE.DoubleSide}
-                                  polygonOffset
-                                  polygonOffsetFactor={-4}
-                                  polygonOffsetUnits={-4}
+                                  side={THREE.FrontSide}
                                 />
                               </mesh>
                             )}
@@ -1022,10 +1019,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                   roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
                                   roughness={0.85}
                                   metalness={0.02}
-                                  side={THREE.DoubleSide}
-                                  polygonOffset
-                                  polygonOffsetFactor={-4}
-                                  polygonOffsetUnits={-4}
+                                  side={THREE.FrontSide}
                                 />
                               </mesh>
                             )}
@@ -1087,10 +1081,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                   roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
                                   roughness={0.85}
                                   metalness={0.02}
-                                  side={THREE.DoubleSide}
-                                  polygonOffset
-                                  polygonOffsetFactor={-4}
-                                  polygonOffsetUnits={-4}
+                                  side={THREE.FrontSide}
                                 />
                               </mesh>
                             )}
@@ -1143,10 +1134,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                   roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
                                   roughness={0.85}
                                   metalness={0.02}
-                                  side={THREE.DoubleSide}
-                                  polygonOffset
-                                  polygonOffsetFactor={-4}
-                                  polygonOffsetUnits={-4}
+                                  side={THREE.FrontSide}
                                 />
                               </mesh>
                             )}
