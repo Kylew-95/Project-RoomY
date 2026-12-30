@@ -105,7 +105,10 @@ function LoadedGlb({
         setRawModel({ scene: clone, size, center, minY: box.min.y });
       },
       undefined,
-      () => setRawModel(null)
+      (err) => {
+        console.error(`[RoomY] Failed to load GLB ${resolved}:`, err);
+        setRawModel(null);
+      }
     );
     return () => {
       cancelled = true;
