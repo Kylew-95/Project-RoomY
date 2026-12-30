@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Loader2, MessageSquare, Send, Trash2 } from "lucide-react";
+import { Check, Loader2, MessageSquare, Pencil, Send, Trash2, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 interface TeamNoteRow {
@@ -43,6 +43,9 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,6 +87,19 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
         (payload) => {
           const row = payload.new as TeamNoteRow;
           setNotes((prev) => (prev.some((n) => n.id === row.id) ? prev : [row, ...prev]));
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "team_notes",
+          filter: `team_id=eq.${teamId}`,
+        },
+        (payload) => {
+          const row = payload.new as TeamNoteRow;
+          setNotes((prev) => prev.map((n) => (n.id === row.id ? row : n)));
         }
       )
       .on(
@@ -135,6 +151,30 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
     } finally {
       setSending(false);
     }
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    const trimmed = editDraft.trim();
+    if (!trimmed || !supabase || savingEdit) return;
+    setSavingEdit(true);
+    setError(null);
+    const { data, error: updErr } = await supabase
+      .from("team_notes")
+      .update({ body: trimmed })
+      .eq("id", id)
+      .select("id, team_id, author_id, author_email, body, created_at")
+      .single();
+    setSavingEdit(false);
+    if (updErr) {
+      setError(updErr.message);
+      return;
+    }
+    if (data) {
+      const row = data as TeamNoteRow;
+      setNotes((prev) => prev.map((n) => (n.id === row.id ? row : n)));
+    }
+    setEditingId(null);
+    setEditDraft("");
   };
 
   const handleDelete = async (id: string) => {
@@ -217,26 +257,77 @@ export function TeamNotesCard({ teamId, userId, userEmail }: TeamNotesCardProps)
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[10px] font-bold text-[#7ee85a]">
                     {initials}
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <span className="text-xs font-semibold text-white">{namePart}</span>
                       <span className="text-[10px] text-white/40">{formatNoteTime(note.created_at)}</span>
                     </div>
-                    <p className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-white/80">
-                      {note.body}
-                    </p>
+                    {editingId === note.id ? (
+                      <div className="mt-1.5 flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={editDraft}
+                          onChange={(e) => setEditDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void handleSaveEdit(note.id);
+                            } else if (e.key === "Escape") {
+                              setEditingId(null);
+                            }
+                          }}
+                          autoFocus
+                          className="flex-1 rounded border border-white/20 bg-black/50 px-2 py-1 text-xs text-white focus:border-[#7ee85a]/60 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveEdit(note.id)}
+                          disabled={savingEdit || !editDraft.trim()}
+                          className="rounded bg-[#7ee85a] p-1 text-[#000001] hover:bg-[#94f073] disabled:opacity-40"
+                          title="Save"
+                        >
+                          <Check className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded border border-white/15 p-1 text-white/60 hover:bg-white/10"
+                          title="Cancel"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-white/80">
+                        {note.body}
+                      </p>
+                    )}
                   </div>
                 </div>
-                {isMine && (
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(note.id)}
-                    className="shrink-0 rounded p-1 text-white/30 opacity-0 transition hover:bg-white/10 hover:text-rose-400 group-hover:opacity-100"
-                    title="Delete note"
-                    aria-label="Delete note"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                {isMine && editingId !== note.id && (
+                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(note.id);
+                        setEditDraft(note.body);
+                      }}
+                      className="rounded p-1 text-white/30 hover:bg-white/10 hover:text-[#7ee85a]"
+                      title="Edit note"
+                      aria-label="Edit note"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete(note.id)}
+                      className="rounded p-1 text-white/30 hover:bg-white/10 hover:text-rose-400"
+                      title="Delete note"
+                      aria-label="Delete note"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             );

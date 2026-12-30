@@ -63,6 +63,7 @@ export function MaterialMapsModal({
   const [skippedFiles, setSkippedFiles] = useState<string[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,9 +131,11 @@ export function MaterialMapsModal({
     }
 
     setSaving(true);
+    setUploadStatus(null);
     setError(null);
     try {
       if (!supabase) throw new Error("Storage is not configured.");
+      const client = supabase;
       const materialFolder = material?.id || crypto.randomUUID();
       const finalUrls: Record<string, string | null> = {
         albedo_url: existingUrls.albedo ?? null,
@@ -142,30 +145,39 @@ export function MaterialMapsModal({
         ao_url: existingUrls.ao ?? null,
       };
 
-      for (const meta of PBR_SLOTS) {
-        const file = pendingFiles[meta.slot];
-        if (!file) continue;
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        // Storage RLS requires the FIRST folder segment to be auth.uid()
-        const path = `${userId}/materials/${materialFolder}/${Date.now()}_${meta.slot}_${safeName}`;
-        const { error: upErr } = await supabase.storage
-          .from("room-media")
-          .upload(path, file, {
-            cacheControl: "31536000",
-            upsert: true,
-            contentType: file.type || "image/png",
-          });
-        if (upErr) throw upErr;
-        const { data: signed, error: signErr } = await supabase.storage
-          .from("room-media")
-          .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
-        if (signErr || !signed?.signedUrl) {
-          const { data: pub } = supabase.storage.from("room-media").getPublicUrl(path);
-          finalUrls[meta.dbColumn] = pub.publicUrl;
-        } else {
-          finalUrls[meta.dbColumn] = signed.signedUrl;
-        }
+      const toUpload = PBR_SLOTS.filter((meta) => Boolean(pendingFiles[meta.slot]));
+      if (toUpload.length > 0) {
+        let done = 0;
+        setUploadStatus(`Uploading 0/${toUpload.length} maps…`);
+        await Promise.all(
+          toUpload.map(async (meta) => {
+            const file = pendingFiles[meta.slot]!;
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+            // Storage RLS requires the FIRST folder segment to be auth.uid()
+            const path = `${userId}/materials/${materialFolder}/${Date.now()}_${meta.slot}_${safeName}`;
+            const { error: upErr } = await client.storage
+              .from("room-media")
+              .upload(path, file, {
+                cacheControl: "31536000",
+                upsert: true,
+                contentType: file.type || "image/png",
+              });
+            if (upErr) throw upErr;
+            const { data: signed, error: signErr } = await client.storage
+              .from("room-media")
+              .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+            if (signErr || !signed?.signedUrl) {
+              const { data: pub } = client.storage.from("room-media").getPublicUrl(path);
+              finalUrls[meta.dbColumn] = pub.publicUrl;
+            } else {
+              finalUrls[meta.dbColumn] = signed.signedUrl;
+            }
+            done += 1;
+            setUploadStatus(`Uploading ${done}/${toUpload.length} maps…`);
+          })
+        );
       }
+      setUploadStatus("Saving material…");
 
       if (material) {
         const { data, error: dbErr } = await supabase
@@ -209,6 +221,7 @@ export function MaterialMapsModal({
       setError(err instanceof Error ? err.message : "Failed to save PBR material.");
     } finally {
       setSaving(false);
+      setUploadStatus(null);
     }
   };
 
@@ -519,7 +532,7 @@ export function MaterialMapsModal({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#7ee85a] px-4 py-2 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {material ? "Save Changes" : "Save Material"}
+              {saving && uploadStatus ? uploadStatus : material ? "Save Changes" : "Save Material"}
             </button>
           </div>
         </div>

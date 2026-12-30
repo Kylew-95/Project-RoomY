@@ -163,6 +163,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const noiseMap = useMemo(() => getVariationNoiseMap(), []);
   const stairVar = item.stair_texture_transform?.variation ?? 0;
   const stairBottomVar = item.stair_bottom_texture_transform?.variation ?? 0;
+  const hasStairBottom = Boolean(item.stair_bottom_color || item.stair_bottom_texture_url);
   const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
@@ -741,6 +742,29 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 />
                               )}
                             </mesh>
+                            {hasStairBottom && (
+                              <mesh
+                                position={[0, -0.002, z]}
+                                rotation={[Math.PI / 2, 0, -rotExtra]}
+                                raycast={() => {}}
+                              >
+                                <planeGeometry args={[Math.max(0.2, item.width_m * wScale), segD]} />
+                                <meshStandardMaterial
+                                  key={`sbot-${stairBottomTex?.uuid || "no-tex"}-${stairBottomVar > 0 ? "v1" : "v0"}`}
+                                  color={item.stair_bottom_color || "#f5f5f4"}
+                                  map={stairBottomTex || undefined}
+                                  bumpMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairBottomVar}
+                                  roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={0.85}
+                                  metalness={0.02}
+                                  side={THREE.DoubleSide}
+                                  polygonOffset
+                                  polygonOffsetFactor={-4}
+                                  polygonOffsetUnits={-4}
+                                />
+                              </mesh>
+                            )}
                             {sideRails.map((sr, rIdx) => (
                               <mesh key={rIdx} position={[sr.x, h + railH / 2, z]} castShadow>
                                 <cylinderGeometry args={[0.014, 0.014, railH, 8]} />
@@ -952,6 +976,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
                           {customCorners && customCorners.length === 4 ? (
+                            <>
                             <mesh
                               key={`custom-${idx}-${treadThickness.toFixed(3)}`}
                               position={[0, 0, 0]}
@@ -981,7 +1006,32 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 />
                               )}
                             </mesh>
+                            {hasStairBottom && (
+                              <mesh
+                                key={`custom-bot-${idx}-${treadThickness.toFixed(3)}`}
+                                position={[0, -treadThickness / 2 - 0.002, 0]}
+                                geometry={makeCustomTreadGeo(customCorners, 0.004)}
+                                raycast={() => {}}
+                              >
+                                <meshStandardMaterial
+                                  key={`cbot-${stairBottomTex?.uuid || "no-tex"}-${stairBottomVar > 0 ? "v1" : "v0"}`}
+                                  color={item.stair_bottom_color || "#f5f5f4"}
+                                  map={stairBottomTex || undefined}
+                                  bumpMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairBottomVar}
+                                  roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={0.85}
+                                  metalness={0.02}
+                                  side={THREE.DoubleSide}
+                                  polygonOffset
+                                  polygonOffsetFactor={-4}
+                                  polygonOffsetUnits={-4}
+                                />
+                              </mesh>
+                            )}
+                            </>
                           ) : useCurvedWedge ? (
+                            <>
                             <mesh
                               key={`wedge-${idx}-${innerRadius.toFixed(2)}-${effLen.toFixed(2)}-${wedgeHalfAngle.toFixed(3)}-${treadThickness.toFixed(3)}`}
                               position={[0, 0, 0]}
@@ -1016,7 +1066,37 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 />
                               )}
                             </mesh>
+                            {hasStairBottom && (
+                              <mesh
+                                key={`wedge-bot-${idx}-${innerRadius.toFixed(2)}-${effLen.toFixed(2)}-${wedgeHalfAngle.toFixed(3)}-${treadThickness.toFixed(3)}`}
+                                position={[0, -treadThickness / 2 - 0.002, 0]}
+                                geometry={makeCurvedWedgeGeo(
+                                  Math.max(0.02, innerRadius - lenInner),
+                                  Math.max(0.1, innerRadius - lenInner + effLen),
+                                  wedgeHalfAngle,
+                                  0.004
+                                )}
+                                raycast={() => {}}
+                              >
+                                <meshStandardMaterial
+                                  key={`wbot-${stairBottomTex?.uuid || "no-tex"}-${stairBottomVar > 0 ? "v1" : "v0"}`}
+                                  color={item.stair_bottom_color || "#f5f5f4"}
+                                  map={stairBottomTex || undefined}
+                                  bumpMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairBottomVar}
+                                  roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={0.85}
+                                  metalness={0.02}
+                                  side={THREE.DoubleSide}
+                                  polygonOffset
+                                  polygonOffsetFactor={-4}
+                                  polygonOffsetUnits={-4}
+                                />
+                              </mesh>
+                            )}
+                            </>
                           ) : (
+                            <>
                             <mesh
                               key={`box-${idx}`}
                               position={[innerRadius - lenInner + effLen / 2, 0, 0]}
@@ -1046,6 +1126,31 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 />
                               )}
                             </mesh>
+                            {hasStairBottom && (
+                              <mesh
+                                key={`box-bot-${idx}`}
+                                position={[innerRadius - lenInner + effLen / 2, -treadThickness / 2 - 0.002, 0]}
+                                rotation={[Math.PI / 2, 0, 0]}
+                                raycast={() => {}}
+                              >
+                                <planeGeometry args={[effLen, effW]} />
+                                <meshStandardMaterial
+                                  key={`bbot-${stairBottomTex?.uuid || "no-tex"}-${stairBottomVar > 0 ? "v1" : "v0"}`}
+                                  color={item.stair_bottom_color || "#f5f5f4"}
+                                  map={stairBottomTex || undefined}
+                                  bumpMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairBottomVar}
+                                  roughnessMap={stairBottomVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={0.85}
+                                  metalness={0.02}
+                                  side={THREE.DoubleSide}
+                                  polygonOffset
+                                  polygonOffsetFactor={-4}
+                                  polygonOffsetUnits={-4}
+                                />
+                              </mesh>
+                            )}
+                            </>
                           )}
                           {showHandles &&
                             renderCornerHandles(activeCorners, isTop ? "top" : "bottom", y, angle + rotExtra)}

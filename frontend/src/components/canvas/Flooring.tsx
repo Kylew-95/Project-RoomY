@@ -949,7 +949,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       {hasCustomBottom && (
         <mesh
           geometry={bottomCapGeo}
-          position={[centerX, elevY - thickness - 0.002, centerZ]}
+          position={[centerX, isCurvedFloor ? elevY - thickness / 2 - 0.001 : elevY - thickness - 0.003, centerZ]}
           rotation={[0, slabRotYRad, 0]}
           scale={[slabScaleX, 1, 1]}
           receiveShadow
@@ -965,6 +965,9 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
             roughness={0.85}
             metalness={0.02}
             side={THREE.DoubleSide}
+            polygonOffset
+            polygonOffsetFactor={-4}
+            polygonOffsetUnits={-4}
           />
         </mesh>
       )}
