@@ -5,10 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CreditCard,
-  FolderKanban,
   LayoutDashboard,
   LogOut,
-  Settings,
   User as UserIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/layout/AuthProvider";
@@ -108,14 +106,6 @@ export function ProfileMenu() {
               View Profile
             </Link>
             <Link
-              href="/profile"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-sm text-white/85 transition hover:border-[#7ee85a]/30 hover:bg-[#7ee85a]/10 hover:text-[#7ee85a]"
-            >
-              <Settings className="h-4 w-4 opacity-80" />
-              Settings
-            </Link>
-            <Link
               href="/billing"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/85 transition hover:bg-[#7ee85a]/10 hover:text-[#7ee85a]"
@@ -136,14 +126,6 @@ export function ProfileMenu() {
             >
               <LayoutDashboard className="h-4 w-4 opacity-80" />
               Dashboard
-            </Link>
-            <Link
-              href="/dashboard"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-white/85 transition hover:bg-white/5 hover:text-white"
-            >
-              <FolderKanban className="h-4 w-4 opacity-80" />
-              Projects
             </Link>
           </div>
 

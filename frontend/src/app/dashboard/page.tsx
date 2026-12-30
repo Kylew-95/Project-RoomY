@@ -19,11 +19,13 @@ import {
   Sofa,
   Sparkles,
   Trash2,
+  Users,
 } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
 import { PendingTeamInvitesBanner } from "@/components/team/PendingTeamInvitesBanner";
+import { TeamWorkspaceCard } from "@/components/team/TeamWorkspaceCard";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { Download, Pencil, RotateCcw, X } from "lucide-react";
@@ -38,13 +40,14 @@ interface DashboardProject {
   updated_at: string;
 }
 
-type ActiveTab = "dashboard" | "projects" | "assets" | "materials";
+type ActiveTab = "dashboard" | "projects" | "assets" | "materials" | "team";
 
 const SIDEBAR_TABS: { key: ActiveTab; icon: typeof LayoutDashboard; label: string }[] = [
   { key: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { key: "projects", icon: FolderKanban, label: "Projects" },
   { key: "assets", icon: Sofa, label: "Assets" },
   { key: "materials", icon: Layers, label: "Materials" },
+  { key: "team", icon: Users, label: "Team" },
 ];
 
 const WORKFLOW_STEPS = [
@@ -108,6 +111,24 @@ export default function DashboardPage() {
   const [assetCategoryFilter, setAssetCategoryFilter] = useState<string>("all");
   const [materialPatternFilter, setMaterialPatternFilter] = useState<string>("all");
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
+  const [hasTeamAccess, setHasTeamAccess] = useState(false);
+
+  useEffect(() => {
+    const checkTeamAccess = async () => {
+      if (!user) {
+        setHasTeamAccess(false);
+        return;
+      }
+      if (user.plan === "team" || user.plan === "team_plus") {
+        setHasTeamAccess(true);
+        return;
+      }
+      if (!supabase) return;
+      const { data } = await supabase.from("teams").select("id").limit(1);
+      setHasTeamAccess(Boolean(data && data.length > 0));
+    };
+    void checkTeamAccess();
+  }, [user]);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
@@ -486,7 +507,7 @@ export default function DashboardPage() {
             ROOMY
           </Link>
           <nav className="mt-8 space-y-1">
-            {SIDEBAR_TABS.map(({ key, icon: Icon, label }) => {
+            {SIDEBAR_TABS.filter((tab) => tab.key !== "team" || hasTeamAccess).map(({ key, icon: Icon, label }) => {
               const isActive = activeTab === key;
               return (
                 <button
@@ -592,6 +613,18 @@ export default function DashboardPage() {
             </div>
           )}
 
+          {activeTab === "team" && (
+            <section className="space-y-5">
+              <div>
+                <h1 className="text-2xl font-semibold">Team</h1>
+                <p className="text-sm text-white/50">
+                  Manage your company workspace, seats, invites, roles, and activity.
+                </p>
+              </div>
+              <TeamWorkspaceCard />
+            </section>
+          )}
+
           {activeTab === "projects" && (
             <section className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -688,7 +721,7 @@ export default function DashboardPage() {
             <section className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-semibold">Furniture &amp; Assets</h1>
+                  <h1 className="text-2xl font-semibold">Assets &amp; 3D Materials</h1>
                   <p className="text-sm text-white/50">Reusable .glb items and scraped product specs saved to your library.</p>
                 </div>
                 <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-white/15 bg-[#121212] px-4 text-xs font-medium text-white hover:border-[#7ee85a]/60 hover:text-[#7ee85a]">
@@ -706,6 +739,22 @@ export default function DashboardPage() {
                   />
                 </label>
               </div>
+              {hasTeamAccess && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7ee85a]/30 bg-[#7ee85a]/5 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Users className="h-4 w-4 text-[#7ee85a]" />
+                    <div>
+                      <p className="text-xs font-semibold text-white">Shared Team Assets</p>
+                      <p className="text-[11px] text-white/55">
+                        Assets shared with your team appear here separately from your personal uploads.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                    Team Library
+                  </span>
+                </div>
+              )}
               <AssetConverterCard
                 userPlan={user?.plan}
                 onSaveToAssets={async (convertedFile) => {
@@ -971,9 +1020,25 @@ export default function DashboardPage() {
           {activeTab === "materials" && (
             <section className="space-y-5">
               <div>
-                <h1 className="text-2xl font-semibold">Flooring &amp; Materials</h1>
+                <h1 className="text-2xl font-semibold">Materials</h1>
                 <p className="text-sm text-white/50">Saved seamless PBR flooring swatches ready to drop into any room.</p>
               </div>
+              {hasTeamAccess && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7ee85a]/30 bg-[#7ee85a]/5 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Users className="h-4 w-4 text-[#7ee85a]" />
+                    <div>
+                      <p className="text-xs font-semibold text-white">Shared Team Materials</p>
+                      <p className="text-[11px] text-white/55">
+                        Materials shared with your team appear here separately from your personal uploads.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                    Team Library
+                  </span>
+                </div>
+              )}
               {materials.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
                   <Layers className="mx-auto h-7 w-7 text-white/30" />

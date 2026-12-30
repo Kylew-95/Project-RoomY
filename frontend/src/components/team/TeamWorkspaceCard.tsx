@@ -333,6 +333,47 @@ export function TeamWorkspaceCard() {
             )}
           </div>
 
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-white/45">Active Members</p>
+              <p className="mt-1 text-xl font-semibold text-white">{acceptedCount}</p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-white/45">Pending Invites</p>
+              <p className="mt-1 text-xl font-semibold text-amber-200">{pendingCount}</p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-white/45">Available Seats</p>
+              <p className="mt-1 text-xl font-semibold text-[#7ee85a]">
+                {Math.max(0, team.seat_limit - usedSeats)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-white/45">Seat Utilization</p>
+              <p className="mt-1 text-xl font-semibold text-white">
+                {team.seat_limit > 0 ? Math.round((usedSeats / team.seat_limit) * 100) : 0}%
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              "Shared Team Projects",
+              "Role-Based Permissions",
+              "Seat Invites & Offboarding",
+              "Shared Team Library",
+              "Activity Audit Log",
+              ...(team.plan === "team_plus" ? ["BYOK AI Keys (Claude / OpenAI / Gemini)", "Priority Dedicated Support"] : []),
+            ].map((perk) => (
+              <span
+                key={perk}
+                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/70"
+              >
+                {perk}
+              </span>
+            ))}
+          </div>
+
           {isAdmin && (
             <form onSubmit={handleInvite} className="space-y-2">
               <label className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
