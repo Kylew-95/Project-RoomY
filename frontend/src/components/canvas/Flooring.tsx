@@ -194,7 +194,9 @@ function usePbrTextures(flooring: FlooringConfig | null) {
     albedo: THREE.Texture | null;
     normal: THREE.Texture | null;
     roughness: THREE.Texture | null;
-  }>({ albedo: null, normal: null, roughness: null });
+    displacement: THREE.Texture | null;
+    ao: THREE.Texture | null;
+  }>({ albedo: null, normal: null, roughness: null, displacement: null, ao: null });
 
   const patternTexture = useMemo(() => {
     if (!flooring || typeof document === "undefined") return null;
@@ -211,7 +213,7 @@ function usePbrTextures(flooring: FlooringConfig | null) {
 
   useEffect(() => {
     if (!flooring?.albedo_url) {
-      setMaps({ albedo: null, normal: null, roughness: null });
+      setMaps({ albedo: null, normal: null, roughness: null, displacement: null, ao: null });
       return;
     }
     const loader = new THREE.TextureLoader();
@@ -239,19 +241,29 @@ function usePbrTextures(flooring: FlooringConfig | null) {
       loadTex(flooring.albedo_url, true),
       loadTex(flooring.normal_url, false),
       loadTex(flooring.roughness_url, false),
-    ]).then(([albedo, normal, roughness]) => {
-      if (!cancelled) setMaps({ albedo, normal, roughness });
+      loadTex(flooring.displacement_url, false),
+      loadTex(flooring.ao_url, false),
+    ]).then(([albedo, normal, roughness, displacement, ao]) => {
+      if (!cancelled) setMaps({ albedo, normal, roughness, displacement, ao });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [flooring?.albedo_url, flooring?.normal_url, flooring?.roughness_url]);
+  }, [
+    flooring?.albedo_url,
+    flooring?.normal_url,
+    flooring?.roughness_url,
+    flooring?.displacement_url,
+    flooring?.ao_url,
+  ]);
 
   return {
     albedo: maps.albedo || patternTexture,
     normal: maps.normal,
     roughness: maps.roughness,
+    displacement: maps.displacement,
+    ao: maps.ao,
   };
 }
 
@@ -263,7 +275,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const select = useSceneStore((s) => s.select);
   const commitHistory = useSceneStore((s) => s.commitHistory);
   const setDraggingObject = useSceneStore((s) => s.setDraggingObject);
-  const { albedo, normal, roughness } = usePbrTextures(floor);
+  const { albedo, normal, roughness, displacement, ao } = usePbrTextures(floor);
   const topTex = useMappedTexture(floor.albedo_url, floor.top_texture_transform);
   const topVar = floor.top_texture_transform?.variation ?? 0;
   const bottomTex = useMappedTexture(floor.bottom_texture_url, floor.bottom_texture_transform);
@@ -301,14 +313,14 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     const repeatX = width / Math.max(0.25, floor.plank_length_m);
     const repeatY = depth / Math.max(0.25, floor.plank_width_m * 4);
     const rotRad = (floor.rotation_deg * Math.PI) / 180;
-    [albedo, normal, roughness].forEach((tex) => {
+    [albedo, normal, roughness, displacement, ao].forEach((tex) => {
       if (!tex) return;
       tex.repeat.set(repeatX, repeatY);
       tex.rotation = rotRad;
       tex.center.set(0.5, 0.5);
       tex.needsUpdate = true;
     });
-  }, [albedo, normal, roughness, width, depth, floor.plank_length_m, floor.plank_width_m, floor.rotation_deg]);
+  }, [albedo, normal, roughness, displacement, ao, width, depth, floor.plank_length_m, floor.plank_width_m, floor.rotation_deg]);
 
   // Capture-phase listener guarantees right-click drag / corner resize intercepts BEFORE OrbitControls pan!
   useEffect(() => {
@@ -597,6 +609,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const curveInnerR = Math.max(0.1, floor.curve_inner_radius_m ?? 2.0);
   const curveWidth = Math.max(0.2, floor.curve_width_m ?? 3.0);
   const curveLead = Math.max(0, floor.curve_lead_m ?? 0);
+  const curveTail = Math.max(0, floor.curve_tail_m ?? 0);
+  const curveEase = floor.curve_ease ?? "ease_in_out";
   const curveRise = floor.curve_rise_m ?? 0;
   const slabRotYRad = ((floor.rotation_y_deg ?? 0) * Math.PI) / 180;
   const slabScaleX = floor.flip_h ? -1 : 1;
@@ -612,11 +626,24 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       const midR = (rIn + rOut) / 2;
       const totalArcLen = Math.max(0.2, Math.abs(totalRad) * midR);
       const leadLen = Math.max(0, curveLead);
-      const totalLen = Math.max(0.2, leadLen + totalArcLen);
+      const tailLen = Math.max(0, curveTail);
+      const totalLen = Math.max(0.2, leadLen + totalArcLen + tailLen);
       const flipWinding = totalRad < 0;
       const leadDir = flipWinding ? 1 : -1;
+      const forwardSign = flipWinding ? -1 : 1;
 
-      // Build continuous slices: optional straight lead-in followed seamlessly by the circular arc
+      const applyEase = (t: number) => {
+        const c = Math.max(0, Math.min(1, t));
+        if (curveEase === "ease_in_out") {
+          return c * c * (3 - 2 * c);
+        }
+        if (curveEase === "ease_out") {
+          return 1 - Math.pow(1 - c, 3);
+        }
+        return c;
+      };
+
+      // Build continuous slices: optional straight lead-in + circular arc + optional straight lead-out
       const slices: { ix: number; iz: number; ox: number; oz: number; dist: number }[] = [];
       if (leadLen > 0.01) {
         const leadSegs = Math.max(4, Math.min(48, Math.round(leadLen * 4)));
@@ -638,6 +665,28 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           oz: rOut * sa,
           dist: leadLen + at * totalArcLen,
         });
+      }
+      if (tailLen > 0.01) {
+        const tailSegs = Math.max(4, Math.min(48, Math.round(tailLen * 4)));
+        const cosE = Math.cos(totalRad);
+        const sinE = Math.sin(totalRad);
+        const tx = forwardSign * -sinE;
+        const tz = forwardSign * cosE;
+        const endIx = rIn * cosE;
+        const endIz = rIn * sinE;
+        const endOx = rOut * cosE;
+        const endOz = rOut * sinE;
+        for (let i = 1; i <= tailSegs; i++) {
+          const tt = i / tailSegs;
+          const stepDist = tt * tailLen;
+          slices.push({
+            ix: endIx + tx * stepDist,
+            iz: endIz + tz * stepDist,
+            ox: endOx + tx * stepDist,
+            oz: endOz + tz * stepDist,
+            dist: leadLen + totalArcLen + stepDist,
+          });
+        }
       }
 
       const positions: number[] = [];
@@ -680,9 +729,9 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
         const t0 = p0.dist / totalLen;
         const t1 = p1.dist / totalLen;
 
-        const yT0 = t0 * effectiveRise + yOffset;
+        const yT0 = applyEase(t0) * effectiveRise + yOffset;
         const yB0 = yT0 - thickness;
-        const yT1 = t1 * effectiveRise + yOffset;
+        const yT1 = applyEase(t1) * effectiveRise + yOffset;
         const yB1 = yT1 - thickness;
 
         const it0: [number, number, number] = [p0.ix, yT0, p0.iz];
@@ -843,6 +892,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     curveInnerR,
     curveWidth,
     curveLead,
+    curveTail,
+    curveEase,
     effectiveRise,
     floor.cutouts,
     floor.corner_radius_m,
@@ -883,8 +934,10 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           map={topTex || albedo || undefined}
           normalMap={normal || undefined}
           roughnessMap={topVar > 0 && noiseMap ? noiseMap : roughness || undefined}
-          bumpMap={topVar > 0 && noiseMap ? noiseMap : undefined}
-          bumpScale={0.09 * topVar}
+          bumpMap={topVar > 0 && noiseMap ? noiseMap : displacement || undefined}
+          bumpScale={topVar > 0 ? 0.09 * topVar : displacement ? 0.06 : 0}
+          aoMap={ao || undefined}
+          aoMapIntensity={ao ? 0.65 : 0}
           color={floor.albedo_url ? floor.base_color : (albedo ? "#ffffff" : floor.base_color)}
           roughness={floor.roughness ?? 0.65}
           metalness={floor.metalness ?? 0.0}

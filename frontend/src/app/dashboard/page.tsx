@@ -24,6 +24,7 @@ import {
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
+import { MaterialMapsModal, type DashboardMaterialRow } from "@/components/ui/MaterialMapsModal";
 import { PendingTeamInvitesBanner } from "@/components/team/PendingTeamInvitesBanner";
 import { ProjectSharePopover } from "@/components/team/ProjectSharePopover";
 import { TeamWorkspaceCard } from "@/components/team/TeamWorkspaceCard";
@@ -95,9 +96,13 @@ export default function DashboardPage() {
   const [assets, setAssets] = useState<
     { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string; model_url?: string | null; image_url?: string | null }[]
   >([]);
-  const [materials, setMaterials] = useState<
-    { id: string; name: string; pattern: string; base_color: string; albedo_url?: string | null }[]
+  const [materials, setMaterials] = useState<DashboardMaterialRow[]>([]);
+  const [materialModalOpen, setMaterialModalOpen] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState<DashboardMaterialRow | null>(null);
+  const [teamRoster, setTeamRoster] = useState<
+    { id: string; invited_email: string; role: string; status: string }[]
   >([]);
+  const [teamNotes, setTeamNotes] = useState("");
   const [loading, setLoading] = useState(true);
   const [assetSizes, setAssetSizes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -148,6 +153,21 @@ export default function DashboardPage() {
       const allowed = Boolean(firstId) || user.plan === "team" || user.plan === "team_plus";
       setActiveTeamId(firstId);
       setHasTeamAccess(allowed);
+      if (firstId) {
+        void supabase
+          .from("team_members")
+          .select("id, invited_email, role, status")
+          .eq("team_id", firstId)
+          .order("created_at", { ascending: true })
+          .then(({ data: rows }) => {
+            if (rows) setTeamRoster(rows);
+          });
+      }
+      if (typeof window !== "undefined") {
+        try {
+          setTeamNotes(window.localStorage.getItem(`roomy_team_notes_${firstId || "default"}`) || "");
+        } catch {}
+      }
       try {
         if (allowed) sessionStorage.setItem(cacheKey, "1");
         else sessionStorage.removeItem(cacheKey);
@@ -179,7 +199,7 @@ export default function DashboardPage() {
           .order("created_at", { ascending: false }),
         supabase
           .from("flooring_materials")
-          .select("id, name, pattern, base_color, albedo_url")
+          .select("id, name, pattern, base_color, albedo_url, normal_url, roughness_url, displacement_url, ao_url")
           .order("created_at", { ascending: false }),
       ]);
 
@@ -1086,9 +1106,24 @@ export default function DashboardPage() {
 
           {activeTab === "materials" && (
             <section className="space-y-5">
-              <div>
-                <h1 className="text-2xl font-semibold">Materials &amp; Textures</h1>
-                <p className="text-sm text-white/50">Saved seamless PBR flooring swatches ready to drop into any room.</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h1 className="text-2xl font-semibold">Materials &amp; Textures</h1>
+                  <p className="text-sm text-white/50">
+                    Upload PBR .zip packs or click any swatch to edit its Color, Normal, Roughness, Displacement &amp; AO maps.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingMaterial(null);
+                    setMaterialModalOpen(true);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#7ee85a] px-3.5 text-xs font-semibold text-[#000001] transition hover:bg-[#94f073]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Upload PBR Material (.zip)
+                </button>
               </div>
               {hasTeamAccess && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7ee85a]/30 bg-[#7ee85a]/5 px-4 py-3">
@@ -1142,40 +1177,70 @@ export default function DashboardPage() {
                         </div>
                       )}
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {shown.map((m) => (
-                          <div
-                            key={m.id}
-                            className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4"
-                          >
-                            <div className="flex min-w-0 items-center gap-3">
-                              {m.albedo_url ? (
-                                <img
-                                  src={m.albedo_url}
-                                  alt={m.name}
-                                  className="h-10 w-10 shrink-0 rounded-md border border-white/15 object-cover"
-                                />
-                              ) : (
-                                <span
-                                  className="h-10 w-10 shrink-0 rounded-md border border-white/15"
-                                  style={{ backgroundColor: m.base_color }}
-                                />
-                              )}
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold">{m.name}</p>
-                                <p className="text-xs capitalize text-white/50">{m.pattern}</p>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteMaterial(m)}
-                              className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
-                              title="Delete material and image"
-                              aria-label="Delete material and image"
+                        {shown.map((m) => {
+                          const mapBadges = [
+                            m.albedo_url ? "Color" : null,
+                            m.normal_url ? "Normal" : null,
+                            m.roughness_url ? "Rough" : null,
+                            m.displacement_url ? "Disp" : null,
+                            m.ao_url ? "AO" : null,
+                          ].filter(Boolean) as string[];
+                          return (
+                            <div
+                              key={m.id}
+                              onClick={() => {
+                                setEditingMaterial(m);
+                                setMaterialModalOpen(true);
+                              }}
+                              className="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 transition hover:border-[#7ee85a]/50 hover:bg-[#141414]"
                             >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        ))}
+                              <div className="flex min-w-0 items-center gap-3">
+                                {m.albedo_url ? (
+                                  <img
+                                    src={m.albedo_url}
+                                    alt={m.name}
+                                    className="h-11 w-11 shrink-0 rounded-md border border-white/15 object-cover"
+                                  />
+                                ) : (
+                                  <span
+                                    className="h-11 w-11 shrink-0 rounded-md border border-white/15"
+                                    style={{ backgroundColor: m.base_color }}
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold group-hover:text-[#7ee85a]">
+                                    {m.name}
+                                  </p>
+                                  <p className="text-[11px] capitalize text-white/50">{m.pattern}</p>
+                                  {mapBadges.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                      {mapBadges.map((b) => (
+                                        <span
+                                          key={b}
+                                          className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-medium text-white/60"
+                                        >
+                                          {b}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleDeleteMaterial(m);
+                                }}
+                                className="shrink-0 rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                                title="Delete material and image"
+                                aria-label="Delete material and image"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -1287,59 +1352,140 @@ export default function DashboardPage() {
             </form>
           )}
 
-          {/* Bottom 2-column split: Progress timeline + Saved rooms list */}
+          {/* Bottom 2-column split: Team overview/notes (or Active room summary) + Saved rooms list */}
           <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
-            {/* Progress checklist */}
-            <section className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
-                <div>
-                  <p className="text-xs text-white/50">
-                    {activeProject ? "Active room progress" : "Studio workflow"}
-                  </p>
+            {hasTeamAccess ? (
+              <section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <p className="text-xs text-white/50">Team workspace</p>
+                    <h2 className="mt-1 text-lg font-semibold">
+                      Team Overview · {teamRoster.filter((m) => m.status === "accepted").length}{" "}
+                      {teamRoster.filter((m) => m.status === "accepted").length === 1 ? "member" : "members"}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTeamVisited(true);
+                      startTransition(() => setActiveTab("team"));
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 px-3 text-[11px] font-medium text-white/80 hover:bg-white/10"
+                  >
+                    Manage Team
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {teamRoster.length === 0 ? (
+                  <p className="text-xs text-white/45">No team members found yet. Invite teammates from the Team tab.</p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {teamRoster.slice(0, 6).map((member) => {
+                      const label = member.invited_email || "Member";
+                      const initials = label.slice(0, 2).toUpperCase();
+                      return (
+                        <div
+                          key={member.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#141414] px-3 py-2"
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[10px] font-bold text-[#7ee85a]">
+                              {initials}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-white">{label}</p>
+                              <p className="text-[10px] capitalize text-white/45">
+                                {member.role} · {member.status}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="space-y-1.5 border-t border-white/10 pt-4">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="dashboard-team-notes" className="text-xs font-semibold text-white">
+                      Team Notes
+                    </label>
+                    <span className="text-[10px] text-white/40">Auto-saved locally</span>
+                  </div>
+                  <textarea
+                    id="dashboard-team-notes"
+                    rows={3}
+                    value={teamNotes}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setTeamNotes(next);
+                      if (typeof window !== "undefined") {
+                        try {
+                          window.localStorage.setItem(
+                            `roomy_team_notes_${activeTeamId || "default"}`,
+                            next
+                          );
+                        } catch {}
+                      }
+                    }}
+                    placeholder="Jot down room specs, client feedback, or driveway measurements for this workspace..."
+                    className="w-full resize-none rounded-lg border border-white/10 bg-[#141414] px-3 py-2 text-xs leading-relaxed text-white placeholder:text-white/30 focus:border-[#7ee85a]/50 focus:outline-none"
+                  />
+                </div>
+              </section>
+            ) : (
+              <section className="flex flex-col justify-between gap-5 rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
+                <div className="border-b border-white/10 pb-4">
+                  <p className="text-xs text-white/50">Active room summary</p>
                   <h2 className="mt-1 text-lg font-semibold">
-                    {activeProject ? activeProject.name : "Create a room to start tracking"}
+                    {activeProject ? activeProject.name : "No room created yet"}
                   </h2>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="h-2 w-28 overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-[#7ee85a] transition-all"
-                      style={{ width: `${activeProject?.completion_pct ?? 0}%` }}
-                    />
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-white/10 bg-[#141414] p-3.5">
+                    <p className="text-[11px] text-white/45">Saved Rooms</p>
+                    <p className="mt-1 text-xl font-semibold text-white">{projects.length}</p>
                   </div>
-                  <span className="font-mono text-xs text-white/70">
-                    {activeProject?.completion_pct ?? 0}%
-                  </span>
+                  <div className="rounded-xl border border-white/10 bg-[#141414] p-3.5">
+                    <p className="text-[11px] text-white/45">Assets</p>
+                    <p className="mt-1 text-xl font-semibold text-white">{assets.length}</p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-[#141414] p-3.5">
+                    <p className="text-[11px] text-white/45">Materials</p>
+                    <p className="mt-1 text-xl font-semibold text-white">{materials.length}</p>
+                  </div>
                 </div>
-              </div>
-
-              <div className="mt-6 space-y-5">
-                {WORKFLOW_STEPS.map(({ key, icon: Icon, title, desc }, idx) => {
-                  const done = Boolean(activeProject && idx < activeStepIndex);
-                  const current = Boolean(activeProject && idx === activeStepIndex);
-                  return (
-                    <div key={key} className="grid grid-cols-[auto_1fr] gap-4 sm:grid-cols-[auto_1fr_1fr]">
-                      <div className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#151515]">
-                        <Icon className="h-4 w-4 text-white/80" />
-                        {done && (
-                          <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#7ee85a] text-[#000001]">
-                            <Check className="h-2.5 w-2.5 stroke-[3]" />
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center">
-                        <span className={`text-sm font-medium ${current ? "text-[#7ee85a]" : "text-white"}`}>
-                          {title}
-                        </span>
-                      </div>
-                      <p className="col-start-2 text-xs leading-relaxed text-white/50 sm:col-start-3 sm:self-center">
-                        {desc}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <p className="text-xs text-white/50">
+                    {activeProject
+                      ? `Last updated ${new Date(activeProject.updated_at).toLocaleDateString("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                        })}`
+                      : "Create your first room to launch the 3D studio."}
+                  </p>
+                  {activeProject ? (
+                    <Link
+                      href={`/studio/${activeProject.id}`}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073]"
+                    >
+                      Open Studio
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowCreate(true)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      New Blank Room
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Saved rooms list */}
             <section className="rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
@@ -1409,6 +1555,22 @@ export default function DashboardPage() {
           )}
         </main>
       </div>
+      {materialModalOpen && user?.id && (
+        <MaterialMapsModal
+          material={editingMaterial}
+          userId={user.id}
+          activeTeamId={activeTeamId}
+          onClose={() => {
+            setMaterialModalOpen(false);
+            setEditingMaterial(null);
+          }}
+          onSaved={(saved, isNew) => {
+            setMaterials((prev) =>
+              isNew ? [saved, ...prev] : prev.map((m) => (m.id === saved.id ? saved : m))
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

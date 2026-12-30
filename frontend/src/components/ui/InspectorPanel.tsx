@@ -3576,54 +3576,159 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     </label>
                   </div>
 
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between">
-                      <span className={CTRL_LABEL}>Straight Lead-In</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className={CTRL_LABEL}>{(activeFloor.curve_lead_m ?? 0).toFixed(2)}m</span>
-                        {(activeFloor.curve_lead_m ?? 0) > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => updateActiveFloor({ curve_lead_m: 0 })}
-                            className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
-                          >
-                            None
-                          </button>
-                        )}
+                  <div className="space-y-1.5">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between">
+                        <span className={CTRL_LABEL}>Straight Lead-In</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={CTRL_LABEL}>{(activeFloor.curve_lead_m ?? 0).toFixed(2)}m</span>
+                          {(activeFloor.curve_lead_m ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => updateActiveFloor({ curve_lead_m: 0 })}
+                              className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
+                            >
+                              None
+                            </button>
+                          )}
+                        </div>
                       </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={16}
+                        step={0.05}
+                        value={activeFloor.curve_lead_m ?? 0}
+                        onChange={(e) => updateActiveFloor({ curve_lead_m: Number(e.target.value) })}
+                        className="w-full accent-[#7ee85a]"
+                      />
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={16}
-                      step={0.05}
-                      value={activeFloor.curve_lead_m ?? 0}
-                      onChange={(e) => updateActiveFloor({ curve_lead_m: Number(e.target.value) })}
-                      className="w-full accent-[#7ee85a]"
-                    />
+
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-between">
+                        <span className={CTRL_LABEL}>Straight Lead-Out</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className={CTRL_LABEL}>{(activeFloor.curve_tail_m ?? 0).toFixed(2)}m</span>
+                          {(activeFloor.curve_tail_m ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => updateActiveFloor({ curve_tail_m: 0 })}
+                              className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
+                            >
+                              None
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={16}
+                        step={0.05}
+                        value={activeFloor.curve_tail_m ?? 0}
+                        onChange={(e) => updateActiveFloor({ curve_tail_m: Number(e.target.value) })}
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  {allFloors.length > 1 && (
+                    <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2">
+                      <label className="block space-y-0.5">
+                        <span className={CTRL_LABEL}>Start Floor / Level</span>
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const target = allFloors.find((f) => f.id === e.target.value);
+                            if (!target) return;
+                            const nextY = Number((target.y ?? 0).toFixed(3));
+                            updateActiveFloor({ y: nextY });
+                          }}
+                          className="w-full rounded border border-white/15 bg-black/40 px-1.5 py-1 text-[10px] text-foreground"
+                        >
+                          <option value="">Snap start ({(activeFloor.y ?? 0).toFixed(2)}m)</option>
+                          {allFloors
+                            .filter((f) => f.id !== activeFloor.id)
+                            .map((f, idx) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name || `Floor ${idx + 1}`} ({(f.y ?? 0).toFixed(2)}m)
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                      <label className="block space-y-0.5">
+                        <span className={CTRL_LABEL}>Connect To Floor</span>
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const target = allFloors.find((f) => f.id === e.target.value);
+                            if (!target) return;
+                            const startY = activeFloor.y ?? 0;
+                            const diff = Number(((target.y ?? 0) - startY).toFixed(3));
+                            updateActiveFloor({ curve_rise_m: diff, flip_v: false });
+                          }}
+                          className="w-full rounded border border-white/15 bg-black/40 px-1.5 py-1 text-[10px] text-foreground"
+                        >
+                          <option value="">
+                            Pick target ({((activeFloor.y ?? 0) + (activeFloor.curve_rise_m ?? 0)).toFixed(2)}m)
+                          </option>
+                          {allFloors
+                            .filter((f) => f.id !== activeFloor.id)
+                            .map((f, idx) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name || `Floor ${idx + 1}`} ({(f.y ?? 0).toFixed(2)}m)
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-1.5">
                     <label className="block space-y-0.5">
-                      <span className={CTRL_LABEL}>Base Elevation (m)</span>
+                      <span className={CTRL_LABEL}>Start Y (m)</span>
                       <input
                         type="number"
-                        step={0.01}
+                        step={0.05}
                         value={Number((activeFloor.y ?? 0).toFixed(3))}
-                        onChange={(e) => updateActiveFloor({ y: Number(e.target.value) || 0 })}
-                        className="w-full rounded border border-white/15 bg-black/40 px-2 py-1 text-[11px] text-foreground"
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) updateActiveFloor({ y: v });
+                        }}
+                        className="w-full rounded border border-white/15 bg-black/40 px-1.5 py-1 text-[11px] text-foreground"
                       />
                     </label>
                     <label className="block space-y-0.5">
-                      <span className={CTRL_LABEL}>Rise / Drop (m)</span>
+                      <span className={CTRL_LABEL}>Rise / Drop</span>
                       <input
                         type="number"
-                        step={0.01}
+                        step={0.05}
                         min={-12}
                         max={12}
                         value={Number((activeFloor.curve_rise_m ?? 0).toFixed(3))}
-                        onChange={(e) => updateActiveFloor({ curve_rise_m: Number(e.target.value) || 0 })}
-                        className="w-full rounded border border-white/15 bg-black/40 px-2 py-1 text-[11px] text-foreground"
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) updateActiveFloor({ curve_rise_m: v, flip_v: false });
+                        }}
+                        className="w-full rounded border border-white/15 bg-black/40 px-1.5 py-1 text-[11px] text-foreground"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <span className={CTRL_LABEL}>End Y (m)</span>
+                      <input
+                        type="number"
+                        step={0.05}
+                        value={Number(((activeFloor.y ?? 0) + (activeFloor.curve_rise_m ?? 0)).toFixed(3))}
+                        onChange={(e) => {
+                          const v = parseFloat(e.target.value);
+                          if (!Number.isNaN(v)) {
+                            updateActiveFloor({
+                              curve_rise_m: Number((v - (activeFloor.y ?? 0)).toFixed(3)),
+                              flip_v: false,
+                            });
+                          }
+                        }}
+                        className="w-full rounded border border-white/15 bg-black/40 px-1.5 py-1 text-[11px] text-foreground"
                       />
                     </label>
                   </div>
@@ -3636,7 +3741,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         {(activeFloor.curve_rise_m ?? 0) !== 0 && (
                           <button
                             type="button"
-                            onClick={() => updateActiveFloor({ curve_rise_m: 0 })}
+                            onClick={() => updateActiveFloor({ curve_rise_m: 0, flip_v: false })}
                             className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
                           >
                             Flat
@@ -3650,9 +3755,38 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       max={6}
                       step={0.05}
                       value={activeFloor.curve_rise_m ?? 0}
-                      onChange={(e) => updateActiveFloor({ curve_rise_m: Number(e.target.value) })}
+                      onChange={(e) => updateActiveFloor({ curve_rise_m: Number(e.target.value), flip_v: false })}
                       className="w-full accent-[#7ee85a]"
                     />
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className={`block ${CTRL_LABEL}`}>Slope Ease</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(
+                        [
+                          { id: "linear", label: "Linear" },
+                          { id: "ease_in_out", label: "Ease In/Out" },
+                          { id: "ease_out", label: "Ease Out" },
+                        ] as const
+                      ).map((opt) => {
+                        const isActive = (activeFloor.curve_ease ?? "ease_in_out") === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateActiveFloor({ curve_ease: opt.id })}
+                            className={`rounded border px-1.5 py-1 text-[9px] ${
+                              isActive
+                                ? "border-[#7ee85a] bg-[#7ee85a]/15 font-medium text-[#7ee85a]"
+                                : "border-white/10 text-muted-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="space-y-1.5 border-t border-white/10 pt-2">
@@ -3711,7 +3845,8 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                         type="button"
                         onClick={() =>
                           updateActiveFloor({
-                            flip_v: !activeFloor.flip_v,
+                            curve_rise_m: -Number(((activeFloor.curve_rise_m ?? 0) * (activeFloor.flip_v ? -1 : 1)).toFixed(3)),
+                            flip_v: false,
                           })
                         }
                         className={`rounded border px-1 py-0.5 text-[9px] ${

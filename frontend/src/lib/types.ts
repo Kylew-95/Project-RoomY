@@ -193,6 +193,8 @@ export interface FlooringConfig {
   albedo_url?: string | null;
   normal_url?: string | null;
   roughness_url?: string | null;
+  displacement_url?: string | null;
+  ao_url?: string | null;
   roughness: number;
   metalness: number;
   // Optional manual transform (when unset, flooring defaults to 8×8 at y=0)
@@ -217,6 +219,10 @@ export interface FlooringConfig {
   curve_width_m?: number;
   /** Straight run-in length in meters before the curved arc starts (ideal for sloped driveways). */
   curve_lead_m?: number;
+  /** Straight run-out length in meters after the curved arc ends (straightens the exit). */
+  curve_tail_m?: number;
+  /** Vertical slope easing profile along the curved/spiral floor. */
+  curve_ease?: "linear" | "ease_in_out" | "ease_out";
   /** Vertical rise in meters from start to end of curved/spiral floor (0 = flat arc, >0 = spiral ramp). */
   curve_rise_m?: number;
   /** Optional 3D rotation of the floor slab around the Y axis in degrees. */
