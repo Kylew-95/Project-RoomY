@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { LogOut, Shield, Trash2, UserPlus, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { TeamAiKeysSection } from "@/components/team/TeamAiKeysSection";
 
 interface TeamRow {
   id: string;
@@ -50,6 +51,8 @@ const ACTION_LABELS: Record<string, string> = {
   member_left: "Left team",
   member_removed: "Removed",
   ownership_transferred: "Transferred ownership to",
+  ai_key_updated: "Updated AI API key",
+  ai_key_removed: "Removed AI API key",
 };
 
 export function TeamWorkspaceCard() {
@@ -333,7 +336,7 @@ export function TeamWorkspaceCard() {
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
               <p className="text-[10px] uppercase tracking-wider text-white/45">Active Members</p>
               <p className="mt-1 text-xl font-semibold text-white">{acceptedCount}</p>
@@ -354,6 +357,12 @@ export function TeamWorkspaceCard() {
                 {team.seat_limit > 0 ? Math.round((usedSeats / team.seat_limit) * 100) : 0}%
               </p>
             </div>
+            <div className="rounded-lg border border-[#7ee85a]/25 bg-[#7ee85a]/5 px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider text-[#7ee85a]/80">Pooled AI Credits</p>
+              <p className="mt-1 text-xl font-semibold text-[#7ee85a]">
+                {team.plan === "team_plus" ? "100" : "—"}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
@@ -362,6 +371,8 @@ export function TeamWorkspaceCard() {
               "Role-Based Permissions",
               "Seat Invites & Offboarding",
               "Shared Team Library",
+              "Version History & Checkpoints",
+              "Reusable Room Templates",
               "Activity Audit Log",
               ...(team.plan === "team_plus" ? ["BYOK AI Keys (Claude / OpenAI / Gemini)", "Priority Dedicated Support"] : []),
             ].map((perk) => (
@@ -482,6 +493,8 @@ export function TeamWorkspaceCard() {
               })}
             </div>
           </div>
+
+          {isOwner && team.plan === "team_plus" && <TeamAiKeysSection teamId={team.id} />}
 
           {isAdmin && logs.length > 0 && (
             <div className="space-y-1.5 border-t border-white/10 pt-3">

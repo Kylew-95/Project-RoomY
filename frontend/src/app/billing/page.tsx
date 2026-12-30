@@ -208,7 +208,7 @@ export default function BillingPage() {
             <h1 className="mt-1 text-3xl font-semibold tracking-tight">Subscription &amp; Plans</h1>
             <p className="mt-1 text-sm text-white/55">
               Current plan:{" "}
-              <span className="font-medium capitalize text-white">{user?.plan || "free"}</span> · Status:{" "}
+              <span className="font-medium capitalize text-white">{(user?.plan || "free").replace(/_/g, " ")}</span> · Status:{" "}
               <span className="capitalize text-white/80">{user?.subscription_status || "inactive"}</span>
             </p>
           </div>

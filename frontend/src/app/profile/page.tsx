@@ -171,7 +171,7 @@ export default function ProfilePage() {
             <h2 className="text-lg font-semibold">Subscription &amp; Billing</h2>
           </div>
           <p className="text-xs text-white/60">
-            Current plan: <span className="font-medium capitalize text-white">{user?.plan || "free"}</span>{" "}
+            Current plan: <span className="font-medium capitalize text-white">{(user?.plan || "free").replace(/_/g, " ")}</span>{" "}
             · Status: <span className="capitalize text-white/80">{user?.subscription_status || "inactive"}</span>
           </p>
           <div className="flex flex-wrap gap-3">

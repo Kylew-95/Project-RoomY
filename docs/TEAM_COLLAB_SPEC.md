@@ -21,8 +21,10 @@ Project RoomY's team model is **company-funded, individual-identity**:
 | Shared Team Library (materials & 3D assets) | — | Yes | Yes |
 | Live Presence, Camera Follow & Co-Editing | — | Yes | Yes |
 | 3D Pinned Comments & Version History | — | Yes | Yes |
+| Reusable Room Templates | — | Yes | Yes |
+| Pooled Bonus AI Credits | — | — | 100 pooled credits |
 | Cross-Team Project Sharing | — | Optional | Yes |
-| Shared BYOK AI Keys (Claude / OpenAI / Gemini) | — | — | Yes |
+| Shared BYOK AI Keys (Claude / OpenAI / Gemini, Owner-only) | — | — | Yes |
 
 ---
 
