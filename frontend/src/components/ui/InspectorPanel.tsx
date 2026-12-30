@@ -3789,6 +3789,109 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                     </div>
                   </div>
 
+                  <div className="space-y-2 border-t border-white/10 pt-2">
+                    <span className={`block ${CTRL_LABEL}`}>Retaining / Side Walls</span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(
+                        [
+                          { id: "none", label: "None" },
+                          { id: "inner", label: "Inner" },
+                          { id: "outer", label: "Outer" },
+                          { id: "both", label: "Both" },
+                        ] as const
+                      ).map((opt) => {
+                        const isActive = (activeFloor.curve_walls ?? "none") === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateActiveFloor({ curve_walls: opt.id })}
+                            className={`rounded border px-1 py-1 text-[9px] ${
+                              isActive
+                                ? "border-[#7ee85a] bg-[#7ee85a]/15 font-medium text-[#7ee85a]"
+                                : "border-white/10 text-muted-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {(activeFloor.curve_walls ?? "none") !== "none" && (
+                      <div className="space-y-2 pt-0.5">
+                        <div className="grid grid-cols-2 gap-1">
+                          {(
+                            [
+                              { id: "level_top", label: "Level Top (Retaining)" },
+                              { id: "follow", label: "Follow Slope" },
+                            ] as const
+                          ).map((opt) => {
+                            const isActive = (activeFloor.curve_wall_mode ?? "level_top") === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => updateActiveFloor({ curve_wall_mode: opt.id })}
+                                className={`rounded border px-1.5 py-1 text-[9px] ${
+                                  isActive
+                                    ? "border-[#7ee85a] bg-[#7ee85a]/15 font-medium text-[#7ee85a]"
+                                    : "border-white/10 text-muted-foreground hover:bg-secondary"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                          <label className="block space-y-0.5">
+                            <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                              <span>Height</span>
+                              <span>{(activeFloor.curve_wall_height_m ?? 1.0).toFixed(2)}m</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0.15}
+                              max={4}
+                              step={0.05}
+                              value={activeFloor.curve_wall_height_m ?? 1.0}
+                              onChange={(e) =>
+                                updateActiveFloor({ curve_wall_height_m: Number(e.target.value) })
+                              }
+                              className="w-full accent-[#7ee85a]"
+                            />
+                          </label>
+                          <label className="block space-y-0.5">
+                            <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                              <span>Thick</span>
+                              <span>{(activeFloor.curve_wall_thickness_m ?? 0.18).toFixed(2)}m</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={0.06}
+                              max={0.6}
+                              step={0.02}
+                              value={activeFloor.curve_wall_thickness_m ?? 0.18}
+                              onChange={(e) =>
+                                updateActiveFloor({ curve_wall_thickness_m: Number(e.target.value) })
+                              }
+                              className="w-full accent-[#7ee85a]"
+                            />
+                          </label>
+                          <input
+                            type="color"
+                            value={activeFloor.curve_wall_color || "#8f857b"}
+                            onChange={(e) => updateActiveFloor({ curve_wall_color: e.target.value })}
+                            className="h-6 w-7 cursor-pointer rounded border border-white/15 bg-black/40 p-0.5"
+                            title="Wall color"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <div className="space-y-1.5 border-t border-white/10 pt-2">
                     <div className="flex items-center justify-between">
                       <span className={CTRL_LABEL}>Rotate Floor</span>

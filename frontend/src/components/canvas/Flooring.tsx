@@ -390,8 +390,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
               const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
               const { grid: gridOn, walls: wallsOn } = useSceneStore.getState().snapSettings;
               const sceneWalls = useSceneStore.getState().scene.walls;
-              const rawX = Math.max(-25, Math.min(25, hitPoint.x));
-              const rawZ = Math.max(-25, Math.min(25, hitPoint.z));
+              const rawX = hitPoint.x;
+              const rawZ = hitPoint.z;
               let cx = gridOn && !bypass ? snapToGrid(rawX) : rawX;
               let cz = gridOn && !bypass ? snapToGrid(rawZ) : rawZ;
 
@@ -505,8 +505,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       const onMove = (moveEv: PointerEvent) => {
         if (!dragRef.current.active) return;
         if (!projectClientToSlab(moveEv.clientX, moveEv.clientY)) return;
-        const nx = Math.max(-25, Math.min(25, hitPoint.x + dragRef.current.offsetX));
-        const nz = Math.max(-25, Math.min(25, hitPoint.z + dragRef.current.offsetZ));
+        const nx = hitPoint.x + dragRef.current.offsetX;
+        const nz = hitPoint.z + dragRef.current.offsetZ;
         const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
         const { grid: gridOn, walls: wallsOn } = useSceneStore.getState().snapSettings;
         const sceneWalls = useSceneStore.getState().scene.walls;
@@ -612,11 +612,20 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const curveTail = Math.max(0, floor.curve_tail_m ?? 0);
   const curveEase = floor.curve_ease ?? "ease_in_out";
   const curveRise = floor.curve_rise_m ?? 0;
+  const curveWalls = floor.curve_walls ?? "none";
+  const curveWallMode = floor.curve_wall_mode ?? "level_top";
+  const curveWallHeight = Math.max(0.15, floor.curve_wall_height_m ?? 1.0);
+  const curveWallThickness = Math.max(0.06, floor.curve_wall_thickness_m ?? 0.18);
+  const curveWallColor = floor.curve_wall_color || "#8f857b";
   const slabRotYRad = ((floor.rotation_y_deg ?? 0) * Math.PI) / 180;
   const slabScaleX = floor.flip_h ? -1 : 1;
   const effectiveRise = floor.flip_v ? -curveRise : curveRise;
 
-  const { boxGeo, bottomCapGeo } = useMemo<{ boxGeo: THREE.BufferGeometry; bottomCapGeo: THREE.BufferGeometry }>(() => {
+  const { boxGeo, bottomCapGeo, sideWallGeo } = useMemo<{
+    boxGeo: THREE.BufferGeometry;
+    bottomCapGeo: THREE.BufferGeometry;
+    sideWallGeo: THREE.BufferGeometry | null;
+  }>(() => {
     if (isCurvedFloor) {
       const clampedDeg = Math.abs(curveDeg) < 1 ? 1 : Math.max(-360, Math.min(360, curveDeg));
       const totalRad = (clampedDeg * Math.PI) / 180;
@@ -782,7 +791,90 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       capGeo.setIndex(bIndices);
       capGeo.computeVertexNormals();
 
-      return { boxGeo: geo, bottomCapGeo: capGeo };
+      // Build matching curved retaining/side walls from the exact same slices array
+      let builtWallGeo: THREE.BufferGeometry | null = null;
+      if (curveWalls !== "none") {
+        const wPositions: number[] = [];
+        const wUvs: number[] = [];
+        const wIndices: number[] = [];
+        const maxWallTopY = Math.max(0, effectiveRise) + yOffset + curveWallHeight;
+
+        const addWallRibbon = (side: "inner" | "outer") => {
+          for (let i = 0; i < segCount; i++) {
+            const p0 = slices[i];
+            const p1 = slices[i + 1];
+            const t0 = p0.dist / totalLen;
+            const t1 = p1.dist / totalLen;
+            const bY0 = applyEase(t0) * effectiveRise + yOffset;
+            const bY1 = applyEase(t1) * effectiveRise + yOffset;
+            const tY0 = curveWallMode === "level_top" ? maxWallTopY : bY0 + curveWallHeight;
+            const tY1 = curveWallMode === "level_top" ? maxWallTopY : bY1 + curveWallHeight;
+
+            const n0x = p0.ox - p0.ix;
+            const n0z = p0.oz - p0.iz;
+            const n0l = Math.hypot(n0x, n0z) || 1;
+            const u0x = n0x / n0l;
+            const u0z = n0z / n0l;
+
+            const n1x = p1.ox - p1.ix;
+            const n1z = p1.oz - p1.iz;
+            const n1l = Math.hypot(n1x, n1z) || 1;
+            const u1x = n1x / n1l;
+            const u1z = n1z / n1l;
+
+            // Inner edge of wall ribbon & outer edge of wall ribbon
+            const a0x = side === "outer" ? p0.ox : p0.ix - u0x * curveWallThickness;
+            const a0z = side === "outer" ? p0.oz : p0.iz - u0z * curveWallThickness;
+            const b0x = side === "outer" ? p0.ox + u0x * curveWallThickness : p0.ix;
+            const b0z = side === "outer" ? p0.oz + u0z * curveWallThickness : p0.iz;
+
+            const a1x = side === "outer" ? p1.ox : p1.ix - u1x * curveWallThickness;
+            const a1z = side === "outer" ? p1.oz : p1.iz - u1z * curveWallThickness;
+            const b1x = side === "outer" ? p1.ox + u1x * curveWallThickness : p1.ix;
+            const b1z = side === "outer" ? p1.oz + u1z * curveWallThickness : p1.iz;
+
+            const ib0: [number, number, number] = [a0x, bY0, a0z];
+            const ob0: [number, number, number] = [b0x, bY0, b0z];
+            const ot0: [number, number, number] = [b0x, tY0, b0z];
+            const it0: [number, number, number] = [a0x, tY0, a0z];
+
+            const ib1: [number, number, number] = [a1x, bY1, a1z];
+            const ob1: [number, number, number] = [b1x, bY1, b1z];
+            const ot1: [number, number, number] = [b1x, tY1, b1z];
+            const it1: [number, number, number] = [a1x, tY1, a1z];
+
+            const uu0 = p0.dist;
+            const uu1 = p1.dist;
+
+            // Top cap
+            pushQuad(wPositions, wUvs, wIndices, it0, ot0, ot1, it1, [uu0, 0], [uu0, curveWallThickness], [uu1, curveWallThickness], [uu1, 0], !flipWinding);
+            // Outer face
+            pushQuad(wPositions, wUvs, wIndices, ob0, ob1, ot1, ot0, [uu0, bY0], [uu1, bY1], [uu1, tY1], [uu0, tY0], !flipWinding);
+            // Inner face
+            pushQuad(wPositions, wUvs, wIndices, it0, it1, ib1, ib0, [uu0, tY0], [uu1, tY1], [uu1, bY1], [uu0, bY0], !flipWinding);
+            // Bottom face
+            pushQuad(wPositions, wUvs, wIndices, ib0, ib1, ob1, ob0, [uu0, 0], [uu1, 0], [uu1, curveWallThickness], [uu0, curveWallThickness], !flipWinding);
+
+            if (i === 0) {
+              pushQuad(wPositions, wUvs, wIndices, ib0, ob0, ot0, it0, [0, bY0], [curveWallThickness, bY0], [curveWallThickness, tY0], [0, tY0], !flipWinding);
+            }
+            if (i === segCount - 1) {
+              pushQuad(wPositions, wUvs, wIndices, ob1, ib1, it1, ot1, [0, bY1], [curveWallThickness, bY1], [curveWallThickness, tY1], [0, tY1], !flipWinding);
+            }
+          }
+        };
+
+        if (curveWalls === "inner" || curveWalls === "both") addWallRibbon("inner");
+        if (curveWalls === "outer" || curveWalls === "both") addWallRibbon("outer");
+
+        builtWallGeo = new THREE.BufferGeometry();
+        builtWallGeo.setAttribute("position", new THREE.Float32BufferAttribute(wPositions, 3));
+        builtWallGeo.setAttribute("uv", new THREE.Float32BufferAttribute(wUvs, 2));
+        builtWallGeo.setIndex(wIndices);
+        builtWallGeo.computeVertexNormals();
+      }
+
+      return { boxGeo: geo, bottomCapGeo: capGeo, sideWallGeo: builtWallGeo };
     }
 
     const cutouts = floor.cutouts || [];
@@ -800,6 +892,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
       return {
         boxGeo: new THREE.BoxGeometry(width, thickness, depth),
         bottomCapGeo: new THREE.PlaneGeometry(width, depth).rotateX(Math.PI / 2),
+        sideWallGeo: null,
       };
     }
     const hw = width / 2;
@@ -882,7 +975,7 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     }
     cUv.needsUpdate = true;
 
-    return { boxGeo: geo, bottomCapGeo: capGeo };
+    return { boxGeo: geo, bottomCapGeo: capGeo, sideWallGeo: null };
   }, [
     width,
     thickness,
@@ -894,6 +987,10 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     curveLead,
     curveTail,
     curveEase,
+    curveWalls,
+    curveWallMode,
+    curveWallHeight,
+    curveWallThickness,
     effectiveRise,
     floor.cutouts,
     floor.corner_radius_m,
@@ -906,9 +1003,10 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
     return () => {
       boxGeo.dispose();
       bottomCapGeo.dispose();
+      sideWallGeo?.dispose();
       edgesGeo.dispose();
     };
-  }, [boxGeo, bottomCapGeo, edgesGeo]);
+  }, [boxGeo, bottomCapGeo, sideWallGeo, edgesGeo]);
 
   return (
     <group>
@@ -966,6 +1064,26 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
             metalness={0.02}
             side={THREE.FrontSide}
           />
+        </mesh>
+      )}
+      {isCurvedFloor && sideWallGeo && (
+        <mesh
+          name={`flooring-wall-${floor.id}`}
+          geometry={sideWallGeo}
+          position={[centerX, elevY - thickness / 2 + 0.003, centerZ]}
+          rotation={[0, slabRotYRad, 0]}
+          scale={[slabScaleX, 1, 1]}
+          castShadow
+          receiveShadow
+          onClick={(e) => {
+            if (useSceneStore.getState().orbitMode) return;
+            e.stopPropagation();
+            if (e.delta <= 4) {
+              select(isSelected ? null : floor.id, isSelected ? null : "floor");
+            }
+          }}
+        >
+          <meshStandardMaterial color={curveWallColor} roughness={0.82} metalness={0.04} />
         </mesh>
       )}
       {isSelected && (

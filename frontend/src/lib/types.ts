@@ -225,6 +225,16 @@ export interface FlooringConfig {
   curve_ease?: "linear" | "ease_in_out" | "ease_out";
   /** Vertical rise in meters from start to end of curved/spiral floor (0 = flat arc, >0 = spiral ramp). */
   curve_rise_m?: number;
+  /** Optional retaining/side walls that follow the exact curved floor path & slope. */
+  curve_walls?: "none" | "inner" | "outer" | "both";
+  /** Wall top profile: "follow" keeps constant height along slope; "level_top" keeps top flat so wall deepens as ramp drops. */
+  curve_wall_mode?: "follow" | "level_top";
+  /** Height of curved floor side walls in meters (default 1.0). */
+  curve_wall_height_m?: number;
+  /** Thickness of curved floor side walls in meters (default 0.18). */
+  curve_wall_thickness_m?: number;
+  /** Color of curved floor side walls (default #e5e0d8). */
+  curve_wall_color?: string;
   /** Optional 3D rotation of the floor slab around the Y axis in degrees. */
   rotation_y_deg?: number;
   /** Mirror the floor slab horizontally across X. */

@@ -164,7 +164,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
   const stairVar = item.stair_texture_transform?.variation ?? 0;
   const stairBottomVar = item.stair_bottom_texture_transform?.variation ?? 0;
   const hasStairBottom = Boolean(item.stair_bottom_color || item.stair_bottom_texture_url);
-  const outOfBounds = useMemo(() => isOutsideRoomBounds(item, walls, allFloors), [item, walls, allFloors]);
+  const outOfBounds = false;
   const dragRef = useRef<{ active: boolean; offsetX: number; offsetZ: number }>({
     active: false,
     offsetX: 0,
@@ -214,8 +214,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
     const onMove = (moveEv: PointerEvent) => {
       if (!dragRef.current.active) return;
       if (!projectClientToFloor(moveEv.clientX, moveEv.clientY)) return;
-      const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
-      const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
+      const clampedX = hitPoint.x + dragRef.current.offsetX;
+      const clampedZ = hitPoint.z + dragRef.current.offsetZ;
       const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
       const state = useSceneStore.getState();
       const snapped = applyDragSnapping(

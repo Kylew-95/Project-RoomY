@@ -278,7 +278,9 @@ function HingedDoorLeaf({
 }
 
 function WallMesh({ wall }: { wall: Wall }) {
-  const { gl } = useThree();
+  const { gl, camera, controls } = useThree();
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const ndc = useMemo(() => new THREE.Vector2(), []);
   const selectedId = useSceneStore((s) => s.selectedId);
   const select = useSceneStore((s) => s.select);
   const allWalls = useSceneStore((s) => s.scene.walls);
@@ -327,14 +329,11 @@ function WallMesh({ wall }: { wall: Wall }) {
     if (e.button !== 2) return;
     e.stopPropagation();
     select(wall.id, "wall");
-    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
+    const wallElev = wall.y ?? 0;
+    const wallPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -wallElev);
     if (Math.abs(e.ray.direction.y) < 0.04) return;
+    if (!e.ray.intersectPlane(wallPlane, hitPoint)) return;
     commitHistory();
-    try {
-      (e.target as HTMLElement | null)?.setPointerCapture?.(e.pointerId);
-    } catch {
-      // Ignore if pointer capture isn't supported
-    }
     dragRef.current = {
       active: true,
       startX: hitPoint.x,
@@ -344,89 +343,157 @@ function WallMesh({ wall }: { wall: Wall }) {
       origX2: wall.x2,
       origZ2: wall.z2,
     };
+    const orbit = controls as { enabled?: boolean } | null;
+    if (orbit) orbit.enabled = false;
     setDraggingObject(true);
-    gl.domElement.style.cursor = "grabbing";
+    const dom = gl.domElement;
+    dom.style.cursor = "grabbing";
+
+    const onWinMove = (moveEv: PointerEvent) => {
+      if (!dragRef.current.active) return;
+      const rect = dom.getBoundingClientRect();
+      ndc.set(
+        ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+        -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(ndc, camera);
+      if (Math.abs(raycaster.ray.direction.y) < 0.04) return;
+      if (!raycaster.ray.intersectPlane(wallPlane, hitPoint)) return;
+      let dx = hitPoint.x - dragRef.current.startX;
+      let dz = hitPoint.z - dragRef.current.startZ;
+      const bypass = moveEv.shiftKey || moveEv.altKey || moveEv.ctrlKey;
+      if (snapGrid && !bypass) {
+        dx = snapToGrid(dx);
+        dz = snapToGrid(dz);
+      }
+
+      let nextX1 = dragRef.current.origX1 + dx;
+      let nextZ1 = dragRef.current.origZ1 + dz;
+      let nextX2 = dragRef.current.origX2 + dx;
+      let nextZ2 = dragRef.current.origZ2 + dz;
+
+      // Magnetic snapping to nearby wall corners AND floor edges/corners (0.22 m)
+      if (snapWalls && !bypass) {
+        const CORNER_SNAP_M = 0.22;
+        let bestDist = CORNER_SNAP_M;
+        let snapDx = 0;
+        let snapDz = 0;
+        const myPts = [
+          { x: nextX1, z: nextZ1 },
+          { x: nextX2, z: nextZ2 },
+        ];
+        const stateSnap = useSceneStore.getState().scene;
+        for (const other of stateSnap.walls) {
+          if (other.id === wall.id) continue;
+          const otherPts = [
+            { x: other.x1, z: other.z1 },
+            { x: other.x2, z: other.z2 },
+          ];
+          for (const mp of myPts) {
+            for (const op of otherPts) {
+              const dist = Math.hypot(op.x - mp.x, op.z - mp.z);
+              if (dist < bestDist) {
+                bestDist = dist;
+                snapDx = op.x - mp.x;
+                snapDz = op.z - mp.z;
+              }
+            }
+          }
+        }
+        const floorsNow = [
+          ...(stateSnap.flooring ? [stateSnap.flooring] : []),
+          ...(stateSnap.floorings || []),
+        ];
+        for (const fl of floorsNow) {
+          if (fl.hidden || fl.floor_shape === "curved") continue;
+          const fx = fl.x ?? 0;
+          const fz = fl.z ?? 0;
+          const hw = (fl.width_m ?? 8) / 2;
+          const hd = (fl.depth_m ?? 8) / 2;
+          const minX = fx - hw;
+          const maxX = fx + hw;
+          const minZ = fz - hd;
+          const maxZ = fz + hd;
+          for (const mp of myPts) {
+            // Floor corners
+            for (const [cx, cz] of [
+              [minX, minZ],
+              [maxX, minZ],
+              [maxX, maxZ],
+              [minX, maxZ],
+            ]) {
+              const dist = Math.hypot(cx - mp.x, cz - mp.z);
+              if (dist < bestDist) {
+                bestDist = dist;
+                snapDx = cx - mp.x;
+                snapDz = cz - mp.z;
+              }
+            }
+            // Floor X/Z edges when aligned along the perpendicular span
+            if (mp.z >= minZ - 0.3 && mp.z <= maxZ + 0.3) {
+              for (const ex of [minX, maxX]) {
+                const dist = Math.abs(ex - mp.x);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  snapDx = ex - mp.x;
+                  snapDz = 0;
+                }
+              }
+            }
+            if (mp.x >= minX - 0.3 && mp.x <= maxX + 0.3) {
+              for (const ez of [minZ, maxZ]) {
+                const dist = Math.abs(ez - mp.z);
+                if (dist < bestDist) {
+                  bestDist = dist;
+                  snapDx = 0;
+                  snapDz = ez - mp.z;
+                }
+              }
+            }
+          }
+        }
+        if (bestDist < CORNER_SNAP_M) {
+          nextX1 += snapDx;
+          nextZ1 += snapDz;
+          nextX2 += snapDx;
+          nextZ2 += snapDz;
+        }
+      }
+
+      const stateNow = useSceneStore.getState();
+      const curWall = stateNow.scene.walls.find((w) => w.id === wall.id);
+      const singleOnly = moveEv.altKey || moveEv.ctrlKey || moveEv.metaKey;
+      const parentGrp = !singleOnly
+        ? (stateNow.scene.groups || []).find((g) => g.memberIds.includes(wall.id))
+        : undefined;
+      if (parentGrp && curWall) {
+        stateNow.moveGroupLive(parentGrp.id, nextX1 - curWall.x1, nextZ1 - curWall.z1);
+      } else {
+        updateWall(wall.id, {
+          x1: nextX1,
+          z1: nextZ1,
+          x2: nextX2,
+          z2: nextZ2,
+        });
+      }
+    };
+
     const stopDrag = () => {
       dragRef.current.active = false;
+      if (orbit) orbit.enabled = true;
       setDraggingObject(false);
-      gl.domElement.style.cursor = "auto";
+      dom.style.cursor = "auto";
+      window.removeEventListener("pointermove", onWinMove);
       window.removeEventListener("pointerup", stopDrag);
       window.removeEventListener("pointercancel", stopDrag);
     };
+    window.addEventListener("pointermove", onWinMove);
     window.addEventListener("pointerup", stopDrag);
     window.addEventListener("pointercancel", stopDrag);
   };
 
-  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
-    if (!dragRef.current.active) return;
-    e.stopPropagation();
-    if (Math.abs(e.ray.direction.y) < 0.04) return;
-    if (!e.ray.intersectPlane(FLOOR_PLANE, hitPoint)) return;
-    const clampedX = Math.max(-12, Math.min(12, hitPoint.x));
-    const clampedZ = Math.max(-12, Math.min(12, hitPoint.z));
-    let dx = clampedX - dragRef.current.startX;
-    let dz = clampedZ - dragRef.current.startZ;
-    if (snapGrid && !e.shiftKey && !e.altKey) {
-      dx = snapToGrid(dx);
-      dz = snapToGrid(dz);
-    }
-
-    let nextX1 = dragRef.current.origX1 + dx;
-    let nextZ1 = dragRef.current.origZ1 + dz;
-    let nextX2 = dragRef.current.origX2 + dx;
-    let nextZ2 = dragRef.current.origZ2 + dz;
-
-    // Magnetic wall-to-wall corner snapping (0.22 m) to eliminate gaps
-    if (snapWalls && !e.shiftKey && !e.altKey) {
-      const CORNER_SNAP_M = 0.22;
-      let bestDist = CORNER_SNAP_M;
-      let snapDx = 0;
-      let snapDz = 0;
-      const myPts = [
-        { x: nextX1, z: nextZ1 },
-        { x: nextX2, z: nextZ2 },
-      ];
-      for (const other of allWalls) {
-        if (other.id === wall.id) continue;
-        const otherPts = [
-          { x: other.x1, z: other.z1 },
-          { x: other.x2, z: other.z2 },
-        ];
-        for (const mp of myPts) {
-          for (const op of otherPts) {
-            const dist = Math.hypot(op.x - mp.x, op.z - mp.z);
-            if (dist < bestDist) {
-              bestDist = dist;
-              snapDx = op.x - mp.x;
-              snapDz = op.z - mp.z;
-            }
-          }
-        }
-      }
-      if (bestDist < CORNER_SNAP_M) {
-        nextX1 += snapDx;
-        nextZ1 += snapDz;
-        nextX2 += snapDx;
-        nextZ2 += snapDz;
-      }
-    }
-
-    const stateNow = useSceneStore.getState();
-    const curWall = stateNow.scene.walls.find((w) => w.id === wall.id);
-    const singleOnly = e.altKey || e.ctrlKey || e.metaKey;
-    const parentGrp = !singleOnly
-      ? (stateNow.scene.groups || []).find((g) => g.memberIds.includes(wall.id))
-      : undefined;
-    if (parentGrp && curWall) {
-      stateNow.moveGroupLive(parentGrp.id, nextX1 - curWall.x1, nextZ1 - curWall.z1);
-    } else {
-      updateWall(wall.id, {
-        x1: nextX1,
-        z1: nextZ1,
-        x2: nextX2,
-        z2: nextZ2,
-      });
-    }
+  const handlePointerMove = () => {
+    // Handled via window pointermove inside handlePointerDown for smooth dragging on any level
   };
 
   const handlePointerUp = (e: ThreeEvent<PointerEvent>) => {
@@ -470,33 +537,35 @@ function WallMesh({ wall }: { wall: Wall }) {
     if (!isShapedWall) return null;
     const freq = Math.max(1, Math.min(12, Math.round(wall.wave_frequency ?? (wallShape === "wave" ? 2 : wallShape === "zigzag" ? 4 : 1))));
     const polySides = Math.max(3, Math.min(12, Math.round(wall.polygon_sides ?? 6)));
-    const segments =
+    const baseSegs =
       wallShape === "polygon"
         ? polySides
         : wallShape === "zigzag"
           ? freq * 2
           : Math.max(64, freq * 24);
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const lx = (t - 0.5) * length;
-      let lz = 0;
-      if (wallShape === "curve" || wallShape === "polygon") {
-        // Smooth quadratic arc (32 segs) or crisp faceted polygon arc (polySides segs)
-        lz = 4 * curveAmp * t * (1 - t);
-      } else if (wallShape === "s_curve") {
-        // S-shape wave (configurable cycle count)
-        lz = curveAmp * Math.sin(t * Math.PI * 2 * freq);
-      } else if (wallShape === "wave") {
-        // Ripple wave (configurable cycle count)
-        lz = curveAmp * Math.sin(t * Math.PI * 2 * freq);
-      } else if (wallShape === "zigzag") {
-        // Sharp pleated geometric zigzag (configurable peak count)
-        lz = (i % 2 === 0 ? 1 : -1) * curveAmp * (i === 0 || i === segments ? 0 : 1);
-      }
-      pts.push([lx, lz]);
-    }
 
+    // Build sorted X split positions so every window/door edge aligns crisply on the curve
+    const tSet = new Set<number>();
+    for (let i = 0; i <= baseSegs; i++) tSet.add(i / baseSegs);
+    const validOps = wall.openings.filter((o) => o.width_m > 0.05 && o.height_m > 0.05);
+    for (const op of validOps) {
+      const tStart = Math.max(0, Math.min(1, op.offset_m / Math.max(0.01, length)));
+      const tEnd = Math.max(0, Math.min(1, (op.offset_m + op.width_m) / Math.max(0.01, length)));
+      if (tEnd > tStart + 0.001) {
+        tSet.add(tStart);
+        tSet.add(tEnd);
+      }
+    }
+    const ts = Array.from(tSet).sort((a, b) => a - b);
+
+    const zAtIdx = (t: number, idx: number) => {
+      if (wallShape === "curve" || wallShape === "polygon") return 4 * curveAmp * t * (1 - t);
+      if (wallShape === "s_curve" || wallShape === "wave") return curveAmp * Math.sin(t * Math.PI * 2 * freq);
+      if (wallShape === "zigzag") return (idx % 2 === 0 ? 1 : -1) * curveAmp * (idx === 0 || idx === ts.length - 1 ? 0 : 1);
+      return 0;
+    };
+
+    const pts: [number, number][] = ts.map((t, idx) => [(t - 0.5) * length, zAtIdx(t, idx)]);
     const halfT = wall.thickness_m / 2;
     const leftEdge: [number, number][] = [];
     const rightEdge: [number, number][] = [];
@@ -512,20 +581,88 @@ function WallMesh({ wall }: { wall: Wall }) {
       rightEdge.push([pts[i][0] - nx * halfT, pts[i][1] - nz * halfT]);
     }
 
-    const shape = new THREE.Shape();
-    shape.moveTo(leftEdge[0][0], -leftEdge[0][1]);
-    for (let i = 1; i < leftEdge.length; i++) {
-      shape.lineTo(leftEdge[i][0], -leftEdge[i][1]);
-    }
-    for (let i = rightEdge.length - 1; i >= 0; i--) {
-      shape.lineTo(rightEdge[i][0], -rightEdge[i][1]);
-    }
-    shape.closePath();
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
 
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: wall.height_m, bevelEnabled: false });
-    geo.rotateX(-Math.PI / 2);
+    const pushQuad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number],
+      ua: [number, number],
+      ub: [number, number],
+      uc: [number, number],
+      ud: [number, number]
+    ) => {
+      const base = positions.length / 3;
+      positions.push(...a, ...b, ...c, ...d);
+      uvs.push(...ua, ...ub, ...uc, ...ud);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+
+    const addSegBox = (i: number, y0: number, y1: number, capStart: boolean, capEnd: boolean) => {
+      if (y1 <= y0 + 0.005) return;
+      const l0 = leftEdge[i];
+      const l1 = leftEdge[i + 1];
+      const r0 = rightEdge[i];
+      const r1 = rightEdge[i + 1];
+      const u0 = ts[i];
+      const u1 = ts[i + 1];
+      const v0 = y0 / Math.max(0.1, wall.height_m);
+      const v1 = y1 / Math.max(0.1, wall.height_m);
+
+      // Left face (normal +n)
+      pushQuad([l0[0], y0, l0[1]], [l1[0], y0, l1[1]], [l1[0], y1, l1[1]], [l0[0], y1, l0[1]], [u0, v0], [u1, v0], [u1, v1], [u0, v1]);
+      // Right face (normal -n)
+      pushQuad([r1[0], y0, r1[1]], [r0[0], y0, r0[1]], [r0[0], y1, r0[1]], [r1[0], y1, r1[1]], [u1, v0], [u0, v0], [u0, v1], [u1, v1]);
+      // Top cap
+      pushQuad([l0[0], y1, l0[1]], [l1[0], y1, l1[1]], [r1[0], y1, r1[1]], [r0[0], y1, r0[1]], [u0, 0], [u1, 0], [u1, 1], [u0, 1]);
+      // Bottom cap
+      pushQuad([r0[0], y0, r0[1]], [r1[0], y0, r1[1]], [l1[0], y0, l1[1]], [l0[0], y0, l0[1]], [u0, 0], [u1, 0], [u1, 1], [u0, 1]);
+      // Vertical opening jamb caps
+      if (capStart) {
+        pushQuad([r0[0], y0, r0[1]], [l0[0], y0, l0[1]], [l0[0], y1, l0[1]], [r0[0], y1, r0[1]], [0, v0], [1, v0], [1, v1], [0, v1]);
+      }
+      if (capEnd) {
+        pushQuad([l1[0], y0, l1[1]], [r1[0], y0, r1[1]], [r1[0], y1, r1[1]], [l1[0], y1, l1[1]], [0, v0], [1, v0], [1, v1], [0, v1]);
+      }
+    };
+
+    // Determine which vertical bands exist for each curved segment (real cutout holes!)
+    const segBands: [number, number][][] = [];
+    for (let i = 0; i < ts.length - 1; i++) {
+      const midDist = ((ts[i] + ts[i + 1]) / 2) * length;
+      const hitOp = validOps.find((o) => midDist > o.offset_m + 0.001 && midDist < o.offset_m + o.width_m - 0.001);
+      if (!hitOp) {
+        segBands.push([[0, wall.height_m]]);
+      } else {
+        const bands: [number, number][] = [];
+        const bot = Math.max(0, hitOp.sill_height_m);
+        const top = Math.min(wall.height_m, bot + hitOp.height_m);
+        if (bot > 0.01) bands.push([0, bot]);
+        if (wall.height_m - top > 0.01) bands.push([top, wall.height_m]);
+        segBands.push(bands);
+      }
+    }
+
+    for (let i = 0; i < segBands.length; i++) {
+      const bands = segBands[i];
+      const prevHasHole = i > 0 && segBands[i - 1].length !== 1;
+      const nextHasHole = i < segBands.length - 1 && segBands[i + 1].length !== 1;
+      const isSolid = bands.length === 1 && bands[0][0] === 0 && bands[0][1] === wall.height_m;
+      for (const [y0, y1] of bands) {
+        addSegBox(i, y0, y1, i === 0 || (isSolid && prevHasHole), i === segBands.length - 1 || (isSolid && nextHasHole));
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
     return geo;
-  }, [isShapedWall, wallShape, curveAmp, length, wall.thickness_m, wall.height_m, wall.polygon_sides, wall.wave_frequency]);
+  }, [isShapedWall, wallShape, curveAmp, length, wall.thickness_m, wall.height_m, wall.polygon_sides, wall.wave_frequency, wall.openings]);
 
   useEffect(() => {
     return () => {
@@ -638,8 +775,8 @@ function WallMesh({ wall }: { wall: Wall }) {
                     nz = snapZ;
                   }
 
-                  nx = Math.max(-15, Math.min(15, Number(nx.toFixed(3))));
-                  nz = Math.max(-15, Math.min(15, Number(nz.toFixed(3))));
+                  nx = Number(nx.toFixed(3));
+                  nz = Number(nz.toFixed(3));
                   updateWall(
                     wall.id,
                     end === "start" ? { x1: nx, z1: nz } : { x2: nx, z2: nz }
@@ -1060,8 +1197,8 @@ function DividerMesh({ divider }: { divider: Divider }) {
     if (!dragRef.current.active) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(dividerPlane, hitPoint)) return;
-    const clampedX = Math.max(-15, Math.min(15, hitPoint.x + dragRef.current.offsetX));
-    const clampedZ = Math.max(-15, Math.min(15, hitPoint.z + dragRef.current.offsetZ));
+    const clampedX = hitPoint.x + dragRef.current.offsetX;
+    const clampedZ = hitPoint.z + dragRef.current.offsetZ;
     const bypass = e.shiftKey || e.altKey;
     const nextDx = snapGrid && !bypass ? snapToGrid(clampedX) : clampedX;
     const nextDz = snapGrid && !bypass ? snapToGrid(clampedZ) : clampedZ;
