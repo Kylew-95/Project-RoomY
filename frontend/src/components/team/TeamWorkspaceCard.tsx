@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { GripVertical, RotateCcw, Shield, Trash2, UserPlus, Users } from "lucide-react";
+import { GripVertical, Maximize2, Minimize2, RotateCcw, Shield, Trash2, UserPlus, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { TeamAiKeysSection } from "@/components/team/TeamAiKeysSection";
@@ -37,7 +37,15 @@ interface AuditLogRow {
 
 type CardId = "overview" | "invite" | "members" | "perks" | "byok" | "activity";
 
-const DEFAULT_CARD_ORDER: CardId[] = ["overview", "invite", "members", "perks", "byok", "activity"];
+const DEFAULT_CARD_ORDER: CardId[] = ["overview", "invite", "perks", "members", "byok", "activity"];
+const DEFAULT_CARD_SPANS: Record<CardId, boolean> = {
+  overview: true,
+  invite: false,
+  perks: false,
+  members: true,
+  byok: false,
+  activity: false,
+};
 
 const ROLE_LABELS: Record<TeamMemberRow["role"], string> = {
   owner: "Owner",
@@ -64,6 +72,7 @@ function CardShell({
   title,
   badge,
   spanFull,
+  onToggleSpan,
   dragging,
   onDragStart,
   onDragOver,
@@ -75,6 +84,7 @@ function CardShell({
   title: string;
   badge?: React.ReactNode;
   spanFull?: boolean;
+  onToggleSpan: (id: CardId) => void;
   dragging: boolean;
   onDragStart: (id: CardId) => void;
   onDragOver: (e: React.DragEvent) => void;
@@ -107,7 +117,18 @@ function CardShell({
             {title}
           </h3>
         </div>
-        {badge}
+        <div className="flex items-center gap-2">
+          {badge}
+          <button
+            type="button"
+            onClick={() => onToggleSpan(id)}
+            title={spanFull ? "Shrink to half width (side-by-side)" : "Expand to full width"}
+            aria-label={spanFull ? "Half width" : "Full width"}
+            className="rounded p-1 text-white/35 transition hover:bg-white/10 hover:text-white"
+          >
+            {spanFull ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </button>
+        </div>
       </div>
       {children}
     </div>
@@ -123,8 +144,9 @@ export function TeamWorkspaceCard() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
 
-  // Draggable card ordering (persisted per team in localStorage)
+  // Draggable & resizable card ordering (persisted per team in localStorage)
   const [cardOrder, setCardOrder] = useState<CardId[]>(DEFAULT_CARD_ORDER);
+  const [cardSpans, setCardSpans] = useState<Record<CardId, boolean>>(DEFAULT_CARD_SPANS);
   const [draggedCard, setDraggedCard] = useState<CardId | null>(null);
 
   // Create team state
@@ -176,6 +198,10 @@ export function TeamWorkspaceCard() {
           const missing = DEFAULT_CARD_ORDER.filter((id) => !valid.includes(id));
           setCardOrder([...valid, ...missing]);
         }
+        const storedSpans = localStorage.getItem(`roomy_team_card_spans_${activeTeam.id}`);
+        if (storedSpans) {
+          setCardSpans({ ...DEFAULT_CARD_SPANS, ...(JSON.parse(storedSpans) as Partial<Record<CardId, boolean>>) });
+        }
       } catch {
         // ignore storage errors
       }
@@ -222,6 +248,30 @@ export function TeamWorkspaceCard() {
     if (team) {
       try {
         localStorage.setItem(`roomy_team_card_order_${team.id}`, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const toggleSpan = (id: CardId) => {
+    const next = { ...cardSpans, [id]: !cardSpans[id] };
+    setCardSpans(next);
+    if (team) {
+      try {
+        localStorage.setItem(`roomy_team_card_spans_${team.id}`, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const resetLayout = () => {
+    persistOrder(DEFAULT_CARD_ORDER);
+    setCardSpans(DEFAULT_CARD_SPANS);
+    if (team) {
+      try {
+        localStorage.removeItem(`roomy_team_card_spans_${team.id}`);
       } catch {
         // ignore storage errors
       }
@@ -385,6 +435,8 @@ export function TeamWorkspaceCard() {
   const renderCard = (id: CardId) => {
     const commonProps = {
       id,
+      spanFull: cardSpans[id],
+      onToggleSpan: toggleSpan,
       dragging: draggedCard === id,
       onDragStart: setDraggedCard,
       onDragOver: (e: React.DragEvent) => e.preventDefault(),
@@ -398,7 +450,6 @@ export function TeamWorkspaceCard() {
           key={id}
           {...commonProps}
           title="Workspace Overview & Analytics"
-          spanFull
           badge={
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
@@ -538,7 +589,6 @@ export function TeamWorkspaceCard() {
           key={id}
           {...commonProps}
           title="Members & Pending Invites"
-          spanFull
           badge={
             <span className="text-[10px] text-white/45">
               {acceptedCount} active · {pendingCount} pending
@@ -615,7 +665,7 @@ export function TeamWorkspaceCard() {
     if (id === "byok") {
       if (!isOwner || team.plan !== "team_plus") return null;
       return (
-        <CardShell key={id} {...commonProps} title="AI Provider Keys (Owner Only)" spanFull>
+        <CardShell key={id} {...commonProps} title="AI Provider Keys (Owner Only)">
           <TeamAiKeysSection teamId={team.id} />
         </CardShell>
       );
@@ -624,7 +674,7 @@ export function TeamWorkspaceCard() {
     if (id === "activity") {
       if (!isAdmin || logs.length === 0) return null;
       return (
-        <CardShell key={id} {...commonProps} title="Recent Team Activity" spanFull>
+        <CardShell key={id} {...commonProps} title="Recent Team Activity">
           <ul className="space-y-1.5 text-xs text-white/60">
             {logs.map((log) => (
               <li key={log.id} className="flex items-center justify-between gap-2 rounded-md bg-white/[0.02] px-2.5 py-1.5">
@@ -653,7 +703,7 @@ export function TeamWorkspaceCard() {
         </p>
         <button
           type="button"
-          onClick={() => persistOrder(DEFAULT_CARD_ORDER)}
+          onClick={resetLayout}
           className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] text-white/65 transition hover:bg-white/10 hover:text-white"
         >
           <RotateCcw className="h-3 w-3" />
