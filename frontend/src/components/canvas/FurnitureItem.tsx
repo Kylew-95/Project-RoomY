@@ -543,6 +543,22 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   geo.translate(0, -h / 2, 0);
                   return geo;
                 };
+                const makeCurvedWedgeGeo = (rIn: number, rOut: number, halfAngle: number, h: number) => {
+                  const a = Math.max(0.03, Math.min(Math.PI * 0.45, halfAngle));
+                  const shape = new THREE.Shape();
+                  shape.absarc(0, 0, Math.max(0.05, rOut), -a, a, false);
+                  shape.absarc(0, 0, Math.max(0.02, rIn), a, -a, true);
+                  shape.closePath();
+                  const geo = new THREE.ExtrudeGeometry(shape, {
+                    depth: h,
+                    bevelEnabled: false,
+                    curveSegments: 16,
+                  });
+                  geo.rotateX(-Math.PI / 2);
+                  geo.translate(0, -h / 2, 0);
+                  geo.computeVertexNormals();
+                  return geo;
+                };
 
                 const renderCornerHandles = (
                   corners: [number, number][],
@@ -883,7 +899,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       const isTop = idx === steps - 1;
                       const t = steps > 1 ? idx / (steps - 1) : 0;
                       const angle = startRad + t * totalRad;
-                      const treadThickness = Math.max(0.05, stepH * 0.65);
+                      const treadThickness = item.stair_open_riser
+                        ? Math.max(0.03, Math.min(stepH, item.stair_tread_thick_m ?? 0.05))
+                        : Math.max(0.05, stepH * 0.65);
                       // Make the top step's top surface sit flush at item.height_m so it meets the upper floor & cutout barrier exactly
                       const y = isTop ? item.height_m - treadThickness / 2 : stepH * (idx + 1) - stepH / 2;
                       const wScale = isTop
@@ -924,19 +942,38 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       const showHandles =
                         isSelected &&
                         ((isTop && Boolean(item.edit_top_step)) || (isBottom && Boolean(item.edit_bottom_step)));
+                      const useCurvedWedge =
+                        Boolean(item.stair_curved_treads) &&
+                        !(customCorners && customCorners.length === 4);
+                      const stepSliceRad = steps > 1 ? Math.abs(totalRad) / (steps - 1) : Math.abs(totalRad);
+                      const wedgeHalfAngle =
+                        stepSliceRad * (item.stair_open_riser ? 0.48 : 0.56) * wScale;
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
                           <mesh
-                            position={customCorners && customCorners.length === 4 ? [0, 0, 0] : [innerRadius - lenInner + effLen / 2, 0, 0]}
+                            position={
+                              customCorners && customCorners.length === 4
+                                ? [0, 0, 0]
+                                : useCurvedWedge
+                                  ? [0, 0, 0]
+                                  : [innerRadius - lenInner + effLen / 2, 0, 0]
+                            }
                             geometry={
                               customCorners && customCorners.length === 4
                                 ? makeCustomTreadGeo(customCorners, treadThickness)
-                                : undefined
+                                : useCurvedWedge
+                                  ? makeCurvedWedgeGeo(
+                                      Math.max(0.02, innerRadius - lenInner),
+                                      Math.max(0.1, innerRadius - lenInner + effLen),
+                                      wedgeHalfAngle,
+                                      treadThickness
+                                    )
+                                  : undefined
                             }
                             castShadow
                             receiveShadow
                           >
-                            {!(customCorners && customCorners.length === 4) && (
+                            {!(customCorners && customCorners.length === 4) && !useCurvedWedge && (
                               <boxGeometry args={[effLen, treadThickness, effW]} />
                             )}
                             {treadGlass ? (
