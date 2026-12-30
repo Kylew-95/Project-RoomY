@@ -3470,6 +3470,142 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
           {/* 3. Shape, Cutouts & Pattern */}
           <CollapsibleSection title="Shape, Cutouts & Pattern" storageKey="inspector_floor_shape" defaultOpen>
+            <div className="space-y-1.5 border-b border-white/10 pb-2">
+              <span className={`block ${SUB_HEADER}`}>Shape</span>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    { id: "rect", label: "Rectangular" },
+                    { id: "curved", label: "Curved / Spiral" },
+                  ] as const
+                ).map((opt) => {
+                  const isActive = (activeFloor.floor_shape ?? "rect") === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        updateActiveFloor({
+                          floor_shape: opt.id,
+                          ...(opt.id === "curved"
+                            ? {
+                                curve_deg: activeFloor.curve_deg ?? 90,
+                                curve_inner_radius_m: activeFloor.curve_inner_radius_m ?? 2.0,
+                                curve_width_m: activeFloor.curve_width_m ?? 3.0,
+                                curve_rise_m: activeFloor.curve_rise_m ?? 0,
+                              }
+                            : {}),
+                        })
+                      }
+                      className={`rounded border px-2 py-1 text-[10px] ${
+                        isActive
+                          ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001]"
+                          : "border-white/10 hover:bg-secondary"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {(activeFloor.floor_shape ?? "rect") === "curved" && (
+                <div className="space-y-2 pt-1.5">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className={CTRL_LABEL}>Curve / Sweep Angle</span>
+                      <span className={CTRL_LABEL}>{Math.round(activeFloor.curve_deg ?? 90)}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-360}
+                      max={360}
+                      step={1}
+                      value={activeFloor.curve_deg ?? 90}
+                      onChange={(e) => updateActiveFloor({ curve_deg: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                    <div className="grid grid-cols-4 gap-1">
+                      {[45, 90, 180, 360].map((deg) => (
+                        <button
+                          key={deg}
+                          type="button"
+                          onClick={() => updateActiveFloor({ curve_deg: deg })}
+                          className={`rounded border px-1 py-0.5 text-[9px] ${
+                            Math.round(activeFloor.curve_deg ?? 90) === deg
+                              ? "border-[#7ee85a] bg-[#7ee85a]/15 text-[#7ee85a]"
+                              : "border-white/10 text-muted-foreground hover:bg-secondary"
+                          }`}
+                        >
+                          {deg}°
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block space-y-0.5">
+                      <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                        <span>Inner Radius</span>
+                        <span>{(activeFloor.curve_inner_radius_m ?? 2.0).toFixed(2)}m</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={12}
+                        step={0.05}
+                        value={activeFloor.curve_inner_radius_m ?? 2.0}
+                        onChange={(e) => updateActiveFloor({ curve_inner_radius_m: Number(e.target.value) })}
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
+                    <label className="block space-y-0.5">
+                      <div className={`flex items-center justify-between ${CTRL_LABEL}`}>
+                        <span>Width</span>
+                        <span>{(activeFloor.curve_width_m ?? 3.0).toFixed(2)}m</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.3}
+                        max={10}
+                        step={0.05}
+                        value={activeFloor.curve_width_m ?? 3.0}
+                        onChange={(e) => updateActiveFloor({ curve_width_m: Number(e.target.value) })}
+                        className="w-full accent-[#7ee85a]"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="flex items-center justify-between">
+                      <span className={CTRL_LABEL}>Spiral Rise / Slope</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className={CTRL_LABEL}>{(activeFloor.curve_rise_m ?? 0).toFixed(2)}m</span>
+                        {(activeFloor.curve_rise_m ?? 0) !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => updateActiveFloor({ curve_rise_m: 0 })}
+                            className="rounded border border-white/15 px-1 text-[9px] text-foreground hover:bg-secondary"
+                          >
+                            Flat
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={-6}
+                      max={6}
+                      step={0.05}
+                      value={activeFloor.curve_rise_m ?? 0}
+                      onChange={(e) => updateActiveFloor({ curve_rise_m: Number(e.target.value) })}
+                      className="w-full accent-[#7ee85a]"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               <span className={`block ${SUB_HEADER}`}>Pattern</span>
               <div className="grid grid-cols-3 gap-1">

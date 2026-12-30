@@ -404,7 +404,10 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
       {item.model_url ? (
         <LoadedGlb url={item.model_url} item={item} />
       ) : (
-        <group scale={[item.flip_h ? -1 : 1, item.flip_v ? -1 : 1, 1]}>
+        <group
+          position={[0, item.flip_v ? item.height_m : 0, 0]}
+          scale={[item.flip_h ? -1 : 1, item.flip_v ? -1 : 1, 1]}
+        >
           {(item.shape === "cylinder") ? (
             <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
               <cylinderGeometry
@@ -552,7 +555,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                   const geo = new THREE.ExtrudeGeometry(shape, {
                     depth: h,
                     bevelEnabled: false,
-                    curveSegments: 16,
+                    curveSegments: 48,
                   });
                   geo.rotateX(-Math.PI / 2);
                   geo.translate(0, -h / 2, 0);
@@ -945,7 +948,7 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         !(customCorners && customCorners.length === 4);
                       const stepSliceRad = steps > 1 ? Math.abs(totalRad) / (steps - 1) : Math.abs(totalRad);
                       const wedgeHalfAngle =
-                        stepSliceRad * (item.stair_open_riser ? 0.38 : 0.56) * wScale;
+                        stepSliceRad * (item.stair_open_riser ? 0.38 : 0.505) * wScale;
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
                           {customCorners && customCorners.length === 4 ? (
