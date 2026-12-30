@@ -899,9 +899,9 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                       const angle = startRad + t * totalRad;
                       const treadThickness = item.stair_open_riser
                         ? Math.max(0.03, Math.min(stepH, item.stair_tread_thick_m ?? 0.05))
-                        : Math.max(0.05, stepH * 0.65);
-                      // Make the top step's top surface sit flush at item.height_m so it meets the upper floor & cutout barrier exactly
-                      const y = isTop ? item.height_m - treadThickness / 2 : stepH * (idx + 1) - stepH / 2;
+                        : Math.max(0.05, stepH * 1.02);
+                      // Every step's top surface sits evenly at stepH * (idx + 1), flush with item.height_m on the top step
+                      const y = isTop ? item.height_m - treadThickness / 2 : stepH * (idx + 1) - treadThickness / 2;
                       const wScale = isTop
                         ? item.top_step_width_scale ?? 1
                         : isBottom
@@ -945,57 +945,105 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                         !(customCorners && customCorners.length === 4);
                       const stepSliceRad = steps > 1 ? Math.abs(totalRad) / (steps - 1) : Math.abs(totalRad);
                       const wedgeHalfAngle =
-                        stepSliceRad * (item.stair_open_riser ? 0.48 : 0.56) * wScale;
+                        stepSliceRad * (item.stair_open_riser ? 0.38 : 0.56) * wScale;
                       return (
                         <group key={idx} position={[0, y, 0]} rotation={[0, angle + rotExtra, 0]}>
-                          <mesh
-                            position={
-                              customCorners && customCorners.length === 4
-                                ? [0, 0, 0]
-                                : useCurvedWedge
-                                  ? [0, 0, 0]
-                                  : [innerRadius - lenInner + effLen / 2, 0, 0]
-                            }
-                            geometry={
-                              customCorners && customCorners.length === 4
-                                ? makeCustomTreadGeo(customCorners, treadThickness)
-                                : useCurvedWedge
-                                  ? makeCurvedWedgeGeo(
-                                      Math.max(0.02, innerRadius - lenInner + 0.015),
-                                      Math.max(0.1, innerRadius - lenInner + effLen - 0.015),
-                                      wedgeHalfAngle,
-                                      treadThickness
-                                    )
-                                  : undefined
-                            }
-                            castShadow
-                            receiveShadow
-                          >
-                            {!(customCorners && customCorners.length === 4) && !useCurvedWedge && (
+                          {customCorners && customCorners.length === 4 ? (
+                            <mesh
+                              key={`custom-${idx}-${treadThickness.toFixed(3)}`}
+                              position={[0, 0, 0]}
+                              geometry={makeCustomTreadGeo(customCorners, treadThickness)}
+                              castShadow
+                              receiveShadow
+                            >
+                              {treadGlass ? (
+                                <meshPhysicalMaterial
+                                  color={treadColor}
+                                  transparent
+                                  opacity={0.42}
+                                  roughness={0.1}
+                                  metalness={0.08}
+                                  side={THREE.DoubleSide}
+                                />
+                              ) : (
+                                <meshStandardMaterial
+                                  key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
+                                  color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
+                                  map={stairTex}
+                                  bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairVar}
+                                  roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={treadRough}
+                                  metalness={treadMetal}
+                                />
+                              )}
+                            </mesh>
+                          ) : useCurvedWedge ? (
+                            <mesh
+                              key={`wedge-${idx}-${innerRadius.toFixed(2)}-${effLen.toFixed(2)}-${wedgeHalfAngle.toFixed(3)}-${treadThickness.toFixed(3)}`}
+                              position={[0, 0, 0]}
+                              geometry={makeCurvedWedgeGeo(
+                                Math.max(0.02, innerRadius - lenInner),
+                                Math.max(0.1, innerRadius - lenInner + effLen),
+                                wedgeHalfAngle,
+                                treadThickness
+                              )}
+                              castShadow
+                              receiveShadow
+                            >
+                              {treadGlass ? (
+                                <meshPhysicalMaterial
+                                  color={treadColor}
+                                  transparent
+                                  opacity={0.42}
+                                  roughness={0.1}
+                                  metalness={0.08}
+                                  side={THREE.DoubleSide}
+                                />
+                              ) : (
+                                <meshStandardMaterial
+                                  key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
+                                  color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
+                                  map={stairTex}
+                                  bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairVar}
+                                  roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={treadRough}
+                                  metalness={treadMetal}
+                                />
+                              )}
+                            </mesh>
+                          ) : (
+                            <mesh
+                              key={`box-${idx}`}
+                              position={[innerRadius - lenInner + effLen / 2, 0, 0]}
+                              castShadow
+                              receiveShadow
+                            >
                               <boxGeometry args={[effLen, treadThickness, effW]} />
-                            )}
-                            {treadGlass ? (
-                              <meshPhysicalMaterial
-                                color={treadColor}
-                                transparent
-                                opacity={0.42}
-                                roughness={0.1}
-                                metalness={0.08}
-                                side={THREE.DoubleSide}
-                              />
-                            ) : (
-                              <meshStandardMaterial
-                                key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
-                                color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
-                                map={stairTex}
-                                bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
-                                bumpScale={0.09 * stairVar}
-                                roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
-                                roughness={treadRough}
-                                metalness={treadMetal}
-                              />
-                            )}
-                          </mesh>
+                              {treadGlass ? (
+                                <meshPhysicalMaterial
+                                  color={treadColor}
+                                  transparent
+                                  opacity={0.42}
+                                  roughness={0.1}
+                                  metalness={0.08}
+                                  side={THREE.DoubleSide}
+                                />
+                              ) : (
+                                <meshStandardMaterial
+                                  key={`${stairTex?.uuid || "no-tex"}-${stairVar > 0 ? "v1" : "v0"}`}
+                                  color={stairTex && !outOfBounds ? "#ffffff" : treadColor}
+                                  map={stairTex}
+                                  bumpMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                  bumpScale={0.09 * stairVar}
+                                  roughnessMap={stairVar > 0 && noiseMap ? noiseMap : undefined}
+                                  roughness={treadRough}
+                                  metalness={treadMetal}
+                                />
+                              )}
+                            </mesh>
+                          )}
                           {showHandles &&
                             renderCornerHandles(activeCorners, isTop ? "top" : "bottom", y, angle + rotExtra)}
                           {spiralRails

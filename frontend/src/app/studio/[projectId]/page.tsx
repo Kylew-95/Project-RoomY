@@ -183,6 +183,7 @@ export default function StudioPage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <Toolbar
+        projectId={projectId}
         projectName={loading ? "Loading..." : projectName}
         saving={saving}
         onSave={handleSave}
