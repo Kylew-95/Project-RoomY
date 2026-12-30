@@ -531,12 +531,43 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
             </span>
           }
         >
-          <div className="max-h-44 space-y-1 overflow-y-auto pr-0.5">
-            {scene.walls.map((w, idx) => {
-              const active = selectedType === "wall" && selectedId === w.id;
-              return (
+          <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
+            {(() => {
+              const levels = getDistinctLevels([...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0)));
+              const pickLevelNum = (y: number): number => {
+                if (levels.length === 0) return 1;
+                let best = levels[0];
+                let bestDist = Math.abs(y - best.y);
+                for (const lvl of levels) {
+                  const d = Math.abs(y - lvl.y);
+                  if (d < bestDist) {
+                    bestDist = d;
+                    best = lvl;
+                  }
+                }
+                return best.levelNum;
+              };
+
+              const groups =
+                levels.length > 0
+                  ? levels.map((lvl) => ({ levelNum: lvl.levelNum, y: lvl.y }))
+                  : [{ levelNum: 1, y: 0 }];
+
+              const renderRow = (
+                key: string,
+                active: boolean,
+                color: string,
+                label: string,
+                hidden: boolean,
+                locked: boolean,
+                onSelect: () => void,
+                onToggleLock: () => void,
+                onToggleHide: () => void,
+                onDelete: () => void,
+                kindTitle: string
+              ) => (
                 <div
-                  key={w.id}
+                  key={key}
                   className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
                     active
                       ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
@@ -545,236 +576,144 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 >
                   <button
                     type="button"
-                    onClick={() => select(w.id, "wall")}
+                    onClick={onSelect}
                     className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                   >
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
-                      style={{ backgroundColor: w.color }}
+                      style={{ backgroundColor: color }}
                     />
-                    <span className={`truncate ${w.hidden ? "line-through opacity-50" : ""}`}>
-                      {w.name || `Wall ${idx + 1}`}
+                    <span className={`truncate ${hidden ? "line-through opacity-50" : ""}`}>
+                      {label}
                     </span>
                   </button>
                   <Button
                     type="button"
                     size="icon"
                     variant="ghost"
-                    title={w.locked ? "Unlock wall" : "Lock wall"}
-                    className={`h-6 w-6 shrink-0 ${w.locked ? "text-amber-400" : "text-muted-foreground"}`}
-                    onClick={() => updateWall(w.id, { locked: !w.locked })}
+                    title={locked ? `Unlock ${kindTitle}` : `Lock ${kindTitle}`}
+                    className={`h-6 w-6 shrink-0 ${locked ? "text-amber-400" : "text-muted-foreground"}`}
+                    onClick={onToggleLock}
                   >
-                    {w.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                    {locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
                   </Button>
                   <Button
                     type="button"
                     size="icon"
                     variant="ghost"
-                    title={w.hidden ? "Show wall" : "Hide wall"}
-                    className={`h-6 w-6 shrink-0 ${w.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
-                    onClick={() => updateWall(w.id, { hidden: !w.hidden })}
+                    title={hidden ? `Show ${kindTitle}` : `Hide ${kindTitle}`}
+                    className={`h-6 w-6 shrink-0 ${hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
+                    onClick={onToggleHide}
                   >
-                    {w.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    {hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   </Button>
                   <Button
                     type="button"
                     size="icon"
                     variant="ghost"
-                    title="Delete wall"
+                    title={`Delete ${kindTitle}`}
                     className="h-6 w-6 shrink-0 text-destructive"
-                    onClick={() => removeWall(w.id)}
+                    onClick={onDelete}
                   >
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 </div>
               );
-            })}
-            {scene.dividers.map((d, idx) => {
-              const active = selectedType === "divider" && selectedId === d.id;
-              return (
-                <div
-                  key={d.id}
-                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
-                    active
-                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
-                      : "border-white/10 bg-background/50 hover:bg-secondary"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => select(d.id, "divider")}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                  >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
-                      style={{ backgroundColor: d.color }}
-                    />
-                    <span className={`truncate ${d.hidden ? "line-through opacity-50" : ""}`}>
-                      {d.label || `Divider ${idx + 1}`}
-                    </span>
-                  </button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title={d.locked ? "Unlock divider" : "Lock divider"}
-                    className={`h-6 w-6 shrink-0 ${d.locked ? "text-amber-400" : "text-muted-foreground"}`}
-                    onClick={() => updateDivider(d.id, { locked: !d.locked })}
-                  >
-                    {d.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title={d.hidden ? "Show divider" : "Hide divider"}
-                    className={`h-6 w-6 shrink-0 ${d.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
-                    onClick={() => updateDivider(d.id, { hidden: !d.hidden })}
-                  >
-                    {d.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title="Delete divider"
-                    className="h-6 w-6 shrink-0 text-destructive"
-                    onClick={() => removeDivider(d.id)}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              );
-            })}
-            {scene.furniture.map((f) => {
-              const active = selectedType === "furniture" && selectedId === f.id;
-              return (
-                <div
-                  key={f.id}
-                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
-                    active
-                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
-                      : "border-white/10 bg-background/50 hover:bg-secondary"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => select(f.id, "furniture")}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                  >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
-                      style={{ backgroundColor: f.color }}
-                    />
-                    <span className={`truncate ${f.hidden ? "line-through opacity-50" : ""}`}>
-                      {f.name}
-                    </span>
-                  </button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title={f.locked ? "Unlock item" : "Lock item"}
-                    className={`h-6 w-6 shrink-0 ${f.locked ? "text-amber-400" : "text-muted-foreground"}`}
-                    onClick={() => updateFurniture(f.id, { locked: !f.locked })}
-                  >
-                    {f.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title={f.hidden ? "Show item" : "Hide item"}
-                    className={`h-6 w-6 shrink-0 ${f.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
-                    onClick={() => updateFurniture(f.id, { hidden: !f.hidden })}
-                  >
-                    {f.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title="Delete item"
-                    className="h-6 w-6 shrink-0 text-destructive"
-                    onClick={() => removeFurniture(f.id)}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              );
-            })}
-            {allFloors.map((fl, idx) => {
-              const active = selectedType === "floor" && selectedId === fl.id;
-              return (
-                <div
-                  key={fl.id}
-                  className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] transition ${
-                    active
-                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/10 text-[#7ee85a]"
-                      : "border-white/10 bg-background/50 hover:bg-secondary"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => select(fl.id, "floor")}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                  >
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-sm border border-white/25"
-                      style={{ backgroundColor: fl.base_color || "#b8956a" }}
-                    />
-                    <span className={`truncate ${fl.hidden ? "line-through opacity-50" : ""}`}>
-                      {!fl.name || /^level\s+\d+$/i.test(fl.name.trim()) ? `Floor ${idx + 1}` : fl.name}
-                    </span>
-                    {(() => {
-                      const lvl = getDistinctLevels([...allFloors].sort((a, b) => (a.y ?? 0) - (b.y ?? 0))).find((l) =>
-                        l.floors.some((m) => m.id === fl.id)
-                      );
-                      return lvl ? (
-                        <span className="shrink-0 rounded bg-[#7ee85a]/15 px-1 text-[9px] font-medium text-[#7ee85a]">
-                          {`L${lvl.levelNum}`}
-                        </span>
-                      ) : null;
-                    })()}
-                    {(fl.y ?? 0) !== 0 && (
-                      <span className="shrink-0 rounded bg-white/10 px-1 text-[9px] text-muted-foreground">
-                        {(fl.y ?? 0).toFixed(1)}m
+
+              return groups.map((grp) => {
+                const lvlFloors = allFloors
+                  .map((fl, idx) => ({ fl, idx }))
+                  .filter(({ fl }) => pickLevelNum(fl.y ?? 0) === grp.levelNum);
+                const lvlWalls = scene.walls
+                  .map((w, idx) => ({ w, idx }))
+                  .filter(({ w }) => pickLevelNum(w.y ?? 0) === grp.levelNum);
+                const lvlDividers = scene.dividers
+                  .map((d, idx) => ({ d, idx }))
+                  .filter(({ d }) => pickLevelNum(d.y ?? 0) === grp.levelNum);
+                const lvlFurniture = scene.furniture.filter(
+                  (f) => pickLevelNum(f.y ?? 0) === grp.levelNum
+                );
+                const total =
+                  lvlFloors.length + lvlWalls.length + lvlDividers.length + lvlFurniture.length;
+                if (total === 0 && levels.length > 1) return null;
+
+                return (
+                  <CollapsibleSection
+                    key={`layer-lvl-${grp.levelNum}`}
+                    title={`Level ${grp.levelNum}${grp.y !== 0 ? ` (${grp.y.toFixed(1)}m)` : ""}`}
+                    defaultOpen
+                    badge={
+                      <span className="ml-auto rounded bg-white/10 px-1.5 py-0.5 text-[9px] text-muted-foreground">
+                        {total}
                       </span>
-                    )}
-                  </button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title={fl.locked ? "Unlock floor" : "Lock floor"}
-                    className={`h-6 w-6 shrink-0 ${fl.locked ? "text-amber-400" : "text-muted-foreground"}`}
-                    onClick={() => updateFloorById(fl.id, { locked: !fl.locked })}
+                    }
                   >
-                    {fl.locked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title={fl.hidden ? "Show floor" : "Hide floor"}
-                    className={`h-6 w-6 shrink-0 ${fl.hidden ? "text-muted-foreground" : "text-[#7ee85a]"}`}
-                    onClick={() => updateFloorById(fl.id, { hidden: !fl.hidden })}
-                  >
-                    {fl.hidden ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    title="Delete floor"
-                    className="h-6 w-6 shrink-0 text-destructive"
-                    onClick={() => removeFloorById(fl.id)}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              );
-            })}
+                    <div className="space-y-1 pl-1">
+                      {lvlFloors.map(({ fl, idx }) =>
+                        renderRow(
+                          fl.id,
+                          selectedType === "floor" && selectedId === fl.id,
+                          fl.base_color || "#b8956a",
+                          !fl.name || /^level\s+\d+$/i.test(fl.name.trim()) ? `Floor ${idx + 1}` : fl.name,
+                          Boolean(fl.hidden),
+                          Boolean(fl.locked),
+                          () => select(fl.id, "floor"),
+                          () => updateFloorById(fl.id, { locked: !fl.locked }),
+                          () => updateFloorById(fl.id, { hidden: !fl.hidden }),
+                          () => removeFloorById(fl.id),
+                          "floor"
+                        )
+                      )}
+                      {lvlWalls.map(({ w, idx }) =>
+                        renderRow(
+                          w.id,
+                          selectedType === "wall" && selectedId === w.id,
+                          w.color,
+                          w.name || `Wall ${idx + 1}`,
+                          Boolean(w.hidden),
+                          Boolean(w.locked),
+                          () => select(w.id, "wall"),
+                          () => updateWall(w.id, { locked: !w.locked }),
+                          () => updateWall(w.id, { hidden: !w.hidden }),
+                          () => removeWall(w.id),
+                          "wall"
+                        )
+                      )}
+                      {lvlDividers.map(({ d, idx }) =>
+                        renderRow(
+                          d.id,
+                          selectedType === "divider" && selectedId === d.id,
+                          d.color,
+                          d.label || `Divider ${idx + 1}`,
+                          Boolean(d.hidden),
+                          Boolean(d.locked),
+                          () => select(d.id, "divider"),
+                          () => updateDivider(d.id, { locked: !d.locked }),
+                          () => updateDivider(d.id, { hidden: !d.hidden }),
+                          () => removeDivider(d.id),
+                          "divider"
+                        )
+                      )}
+                      {lvlFurniture.map((f) =>
+                        renderRow(
+                          f.id,
+                          selectedType === "furniture" && selectedId === f.id,
+                          f.color,
+                          f.name,
+                          Boolean(f.hidden),
+                          Boolean(f.locked),
+                          () => select(f.id, "furniture"),
+                          () => updateFurniture(f.id, { locked: !f.locked }),
+                          () => updateFurniture(f.id, { hidden: !f.hidden }),
+                          () => removeFurniture(f.id),
+                          "item"
+                        )
+                      )}
+                    </div>
+                  </CollapsibleSection>
+                );
+              });
+            })()}
           </div>
         </CollapsibleSection>
       )}
