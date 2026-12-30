@@ -3854,7 +3854,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             <input
                               type="range"
                               min={0.15}
-                              max={4}
+                              max={8}
                               step={0.05}
                               value={activeFloor.curve_wall_height_m ?? 1.0}
                               onChange={(e) =>
@@ -3871,7 +3871,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                             <input
                               type="range"
                               min={0.06}
-                              max={0.6}
+                              max={2.0}
                               step={0.02}
                               value={activeFloor.curve_wall_thickness_m ?? 0.18}
                               onChange={(e) =>
