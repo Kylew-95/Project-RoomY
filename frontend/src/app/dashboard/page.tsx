@@ -826,33 +826,35 @@ export default function DashboardPage() {
                   await handleUploadGlbAsset(convertedFile);
                 }}
               />
-              <form
-                onSubmit={handleRecoverTripoAsset}
-                className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-white">Recover a paid Tripo model</p>
-                  <p className="mt-0.5 text-[11px] text-white/45">
-                    Paste a Tripo task ID to fetch an already-generated .glb for free and save it here.
-                  </p>
-                </div>
-                <div className="flex w-full gap-2 sm:w-auto sm:min-w-[340px]">
-                  <input
-                    type="text"
-                    placeholder="Tripo task ID..."
-                    value={tripoTaskId}
-                    onChange={(e) => setTripoTaskId(e.target.value)}
-                    className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={recovering || !tripoTaskId.trim()}
-                    className="h-9 shrink-0 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
-                  >
-                    {recovering ? "Recovering..." : "Recover"}
-                  </button>
-                </div>
-              </form>
+              {false && (
+                <form
+                  onSubmit={handleRecoverTripoAsset}
+                  className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-white">Recover a paid Tripo model</p>
+                    <p className="mt-0.5 text-[11px] text-white/45">
+                      Paste a Tripo task ID to fetch an already-generated .glb for free and save it here.
+                    </p>
+                  </div>
+                  <div className="flex w-full gap-2 sm:w-auto sm:min-w-[340px]">
+                    <input
+                      type="text"
+                      placeholder="Tripo task ID..."
+                      value={tripoTaskId}
+                      onChange={(e) => setTripoTaskId(e.target.value)}
+                      className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={recovering || !tripoTaskId.trim()}
+                      className="h-9 shrink-0 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+                    >
+                      {recovering ? "Recovering..." : "Recover"}
+                    </button>
+                  </div>
+                </form>
+              )}
               {assetStatus && (
                 <div className="rounded-lg border border-[#7ee85a]/30 bg-[#7ee85a]/10 px-4 py-2 text-xs text-[#d2e6d1]">
                   {assetStatus}

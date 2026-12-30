@@ -249,7 +249,12 @@ export default function CustomCheckoutPage() {
           setClientSecret(res.client_secret);
           if (res.amount !== null && res.amount !== undefined) {
             const major = res.amount / 100;
-            setLiveAmount(`£${Number.isInteger(major) ? major : major.toFixed(2)}`);
+            setLiveAmount(
+            `£${major.toLocaleString("en-GB", {
+              minimumFractionDigits: Number.isInteger(major) ? 0 : 2,
+              maximumFractionDigits: 2,
+            })}`
+          );
           }
           if (res.plan_name) setLiveName(res.plan_name);
         } else {
