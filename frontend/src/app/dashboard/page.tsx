@@ -167,15 +167,25 @@ export default function DashboardPage() {
       return;
     }
     try {
-      const { data, error: sbErr } = await supabase
-        .from("projects")
-        .select("id, user_id, name, description, status, current_step, completion_pct, updated_at, team_id")
-        .is("deleted_at", null)
-        .order("updated_at", { ascending: false });
+      const [projRes, assetRes, matRes] = await Promise.all([
+        supabase
+          .from("projects")
+          .select("id, user_id, name, description, status, current_step, completion_pct, updated_at, team_id")
+          .is("deleted_at", null)
+          .order("updated_at", { ascending: false }),
+        supabase
+          .from("furniture_assets")
+          .select("id, name, width_m, depth_m, height_m, category, model_url, image_url")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("flooring_materials")
+          .select("id, name, pattern, base_color, albedo_url")
+          .order("created_at", { ascending: false }),
+      ]);
 
-      if (sbErr) throw sbErr;
+      if (projRes.error) throw projRes.error;
       setProjects(
-        (data || []).map((row) => ({
+        (projRes.data || []).map((row) => ({
           id: row.id,
           user_id: (row as { user_id?: string | null }).user_id ?? null,
           name: row.name,
@@ -187,14 +197,8 @@ export default function DashboardPage() {
           team_id: (row as { team_id?: string | null }).team_id ?? null,
         }))
       );
-
-      // Load saved libraries quietly
-      const [{ data: assetRows }, { data: matRows }] = await Promise.all([
-        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category, model_url, image_url").order("created_at", { ascending: false }),
-        supabase.from("flooring_materials").select("id, name, pattern, base_color, albedo_url").order("created_at", { ascending: false }),
-      ]);
-      setAssets(assetRows || []);
-      setMaterials(matRows || []);
+      setAssets(assetRes.data || []);
+      setMaterials(matRes.data || []);
     } catch (err) {
       setError(
         err instanceof Error
