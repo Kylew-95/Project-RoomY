@@ -31,6 +31,7 @@ const STATUS_LABEL: Record<PresenceStatus, string> = {
 };
 
 interface RemoteCursor {
+  tabId: string;
   userId: string;
   name: string;
   color: string;
@@ -69,12 +70,20 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
     }
   });
   const [myStatus, setMyStatus] = useState<PresenceStatus>("online");
+  const [liveConnected, setLiveConnected] = useState(false);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
+  const tabIdRef = useRef<string>(
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `tab-${Math.random().toString(36).slice(2)}`
+  );
   const manualStatusRef = useRef<PresenceStatus | null>(null);
   const myStatusRef = useRef<PresenceStatus>("online");
   myStatusRef.current = myStatus;
+  const userRef = useRef(user);
+  userRef.current = user;
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -86,27 +95,43 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  const userId = user?.id;
+
   useEffect(() => {
     const sb = supabase;
-    if (!sb || !projectId || !user) {
+    const currentUser = userRef.current;
+    if (!sb || !projectId || !userId || !currentUser) {
       setMembers([]);
+      setLiveConnected(false);
       return;
     }
 
+    const tabId = tabIdRef.current;
     const me: PresenceMember = {
-      userId: user.id,
-      name: user.full_name || user.email || "Member",
-      email: user.email || "",
-      avatarUrl: user.avatar_url || null,
-      color: colorForUser(user.id),
+      userId,
+      name: currentUser.full_name || currentUser.email || "Member",
+      email: currentUser.email || "",
+      avatarUrl: currentUser.avatar_url || null,
+      color: colorForUser(userId),
       status: myStatusRef.current,
     };
     setMembers([me]);
 
-    const channel = sb.channel(`roomy:project:${projectId}`, {
-      config: { presence: { key: user.id } },
+    const channel = sb.channel(`roomy:project:${projectId.toLowerCase()}`, {
+      config: {
+        broadcast: { self: false, ack: false },
+        presence: { key: tabId },
+      },
     });
     channelRef.current = channel;
+
+    let isSubscribed = false;
+    let applyingRemote = false;
+
+    const sendBroadcast = (event: string, payload: Record<string, unknown>) => {
+      if (!isSubscribed) return;
+      void channel.send({ type: "broadcast", event, payload });
+    };
 
     channel
       .on("presence", { event: "sync" }, () => {
@@ -131,71 +156,92 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
       })
       .on("broadcast", { event: "cursor" }, ({ payload }) => {
         const c = payload as RemoteCursor | undefined;
-        if (!c?.userId || c.userId === user.id) return;
+        if (!c?.tabId || c.tabId === tabId) return;
         setCursors((prev) => ({
           ...prev,
-          [c.userId]: { ...c, ts: Date.now() },
+          [c.tabId]: { ...c, ts: Date.now() },
         }));
       })
-      .on("broadcast", { event: "scene_sync" }, ({ payload }) => {
-        const msg = payload as { userId?: string; scene?: SceneState } | undefined;
-        if (!msg?.userId || msg.userId === user.id || !msg.scene) return;
-        applyingRemoteRef = true;
+      .on("broadcast", { event: "scene_patch" }, ({ payload }) => {
+        const msg = payload as
+          | {
+              tabId?: string;
+              key?: "walls" | "dividers" | "furniture" | "flooring" | "floorings" | "groups";
+              value?: unknown;
+            }
+          | undefined;
+        if (!msg?.tabId || msg.tabId === tabId || !msg.key) return;
+        applyingRemote = true;
         try {
+          const cur = useSceneStore.getState().scene;
+          const next = { ...cur, [msg.key]: msg.value } as SceneState;
           // Preserve each user's local selection & undo/redo stack
-          useSceneStore.setState({ scene: msg.scene, dirty: true });
+          useSceneStore.setState({ scene: next, dirty: true });
         } finally {
-          applyingRemoteRef = false;
+          applyingRemote = false;
         }
       })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
+          isSubscribed = true;
+          setLiveConnected(true);
           await channel.track(me);
+        } else if (status === "CLOSED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          isSubscribed = false;
+          setLiveConnected(false);
         }
       });
 
-    let applyingRemoteRef = false;
+    // Game-like per-slice live sync (only sends changed slice: furniture, walls, dividers, flooring, floorings, groups)
     let lastScene = useSceneStore.getState().scene;
+    const pendingKeys = new Set<"walls" | "dividers" | "furniture" | "flooring" | "floorings" | "groups">();
     let syncTimer: number | null = null;
     const unsubScene = useSceneStore.subscribe((state) => {
-      if (applyingRemoteRef) {
+      if (applyingRemote) {
         lastScene = state.scene;
         return;
       }
-      if (state.scene === lastScene) return;
-      lastScene = state.scene;
-      if (syncTimer !== null) return;
+      const prev = lastScene;
+      const cur = state.scene;
+      if (cur === prev) return;
+      if (cur.furniture !== prev.furniture) pendingKeys.add("furniture");
+      if (cur.walls !== prev.walls) pendingKeys.add("walls");
+      if (cur.dividers !== prev.dividers) pendingKeys.add("dividers");
+      if (cur.flooring !== prev.flooring) pendingKeys.add("flooring");
+      if (cur.floorings !== prev.floorings) pendingKeys.add("floorings");
+      if (cur.groups !== prev.groups) pendingKeys.add("groups");
+      lastScene = cur;
+      if (pendingKeys.size === 0 || syncTimer !== null) return;
       syncTimer = window.setTimeout(() => {
         syncTimer = null;
-        void channel.send({
-          type: "broadcast",
-          event: "scene_sync",
-          payload: {
-            userId: user.id,
-            scene: useSceneStore.getState().scene,
-          },
+        const latest = useSceneStore.getState().scene;
+        pendingKeys.forEach((key) => {
+          sendBroadcast("scene_patch", {
+            tabId,
+            key,
+            value: latest[key],
+          });
         });
-      }, 75);
+        pendingKeys.clear();
+      }, 45);
     });
 
     let lastSent = 0;
     const onPointerMove = (e: PointerEvent) => {
+      if (!isSubscribed) return;
       const now = Date.now();
-      if (now - lastSent < 55) return;
+      if (now - lastSent < 45) return;
       lastSent = now;
       const w = window.innerWidth || 1;
       const h = window.innerHeight || 1;
-      void channel.send({
-        type: "broadcast",
-        event: "cursor",
-        payload: {
-          userId: user.id,
-          name: me.name,
-          color: me.color,
-          xPct: Math.max(0, Math.min(1, e.clientX / w)),
-          yPct: Math.max(0, Math.min(1, e.clientY / h)),
-          ts: now,
-        },
+      sendBroadcast("cursor", {
+        tabId,
+        userId,
+        name: me.name,
+        color: me.color,
+        xPct: Math.max(0, Math.min(1, e.clientX / w)),
+        yPct: Math.max(0, Math.min(1, e.clientY / h)),
+        ts: now,
       });
     };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -216,9 +262,11 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
     const trackStatus = (next: PresenceStatus) => {
       setMyStatus(next);
       setMembers((prev) =>
-        prev.map((m) => (m.userId === user.id ? { ...m, status: next } : m))
+        prev.map((m) => (m.userId === userId ? { ...m, status: next } : m))
       );
-      void channel.track({ ...me, status: next });
+      if (isSubscribed) {
+        void channel.track({ ...me, status: next });
+      }
     };
 
     const onVisibility = () => {
@@ -228,6 +276,8 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      isSubscribed = false;
+      setLiveConnected(false);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointermove", onPointerMove);
       window.clearInterval(pruneTimer);
@@ -236,7 +286,7 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
       channelRef.current = null;
       void sb.removeChannel(channel);
     };
-  }, [projectId, user]);
+  }, [projectId, userId]);
 
   const handleSetStatus = (next: PresenceStatus) => {
     manualStatusRef.current = next === "online" ? null : next;
@@ -326,7 +376,7 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
               In This Session
             </span>
             <span className="rounded-full bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-medium text-[#7ee85a]">
-              {members.length} live
+              {liveConnected ? `${members.length} live` : "Connecting…"}
             </span>
           </div>
           <div className="mb-2.5 flex items-center gap-1 rounded-lg border border-white/10 bg-[#161616] p-1">
@@ -411,7 +461,7 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
         <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
           {activeCursors.map((c) => (
             <div
-              key={c.userId}
+              key={c.tabId}
               className="absolute left-0 top-0 transition-transform duration-75 ease-linear"
               style={{
                 transform: `translate3d(${(c.xPct * 100).toFixed(2)}vw, ${(c.yPct * 100).toFixed(2)}vh, 0)`,
