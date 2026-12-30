@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Shield, Trash2, UserPlus, Users } from "lucide-react";
+import { GripVertical, RotateCcw, Shield, Trash2, UserPlus, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { TeamAiKeysSection } from "@/components/team/TeamAiKeysSection";
@@ -35,6 +35,10 @@ interface AuditLogRow {
   created_at: string;
 }
 
+type CardId = "overview" | "invite" | "members" | "perks" | "byok" | "activity";
+
+const DEFAULT_CARD_ORDER: CardId[] = ["overview", "invite", "members", "perks", "byok", "activity"];
+
 const ROLE_LABELS: Record<TeamMemberRow["role"], string> = {
   owner: "Owner",
   admin: "Admin",
@@ -55,6 +59,61 @@ const ACTION_LABELS: Record<string, string> = {
   ai_key_removed: "Removed AI API key",
 };
 
+function CardShell({
+  id,
+  title,
+  badge,
+  spanFull,
+  dragging,
+  onDragStart,
+  onDragOver,
+  onDrop,
+  onDragEnd,
+  children,
+}: {
+  id: CardId;
+  title: string;
+  badge?: React.ReactNode;
+  spanFull?: boolean;
+  dragging: boolean;
+  onDragStart: (id: CardId) => void;
+  onDragOver: (e: React.DragEvent) => void;
+  onDrop: (id: CardId) => void;
+  onDragEnd: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      draggable
+      onDragStart={() => onDragStart(id)}
+      onDragOver={onDragOver}
+      onDrop={() => onDrop(id)}
+      onDragEnd={onDragEnd}
+      className={`rounded-2xl border bg-[#0e0e0e] p-5 transition ${
+        spanFull ? "lg:col-span-2" : ""
+      } ${
+        dragging
+          ? "border-[#7ee85a]/60 opacity-70"
+          : "border-white/10 hover:border-white/20"
+      }`}
+    >
+      <div className="mb-3.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <GripVertical
+            className="h-4 w-4 cursor-grab text-white/30 hover:text-white/70 active:cursor-grabbing"
+            aria-label={`Drag to reorder ${title}`}
+          />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-white/80">
+            {title}
+          </h3>
+        </div>
+        {badge}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function TeamWorkspaceCard() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -63,6 +122,10 @@ export function TeamWorkspaceCard() {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+
+  // Draggable card ordering (persisted per team in localStorage)
+  const [cardOrder, setCardOrder] = useState<CardId[]>(DEFAULT_CARD_ORDER);
+  const [draggedCard, setDraggedCard] = useState<CardId | null>(null);
 
   // Create team state
   const [newTeamName, setNewTeamName] = useState("");
@@ -73,7 +136,7 @@ export function TeamWorkspaceCard() {
   const [inviteRole, setInviteRole] = useState<"admin" | "editor" | "viewer">("editor");
   const [inviting, setInviting] = useState(false);
 
-  // Confirm modals
+  // Remove confirmation modal
   const [removeTarget, setRemoveTarget] = useState<TeamMemberRow | null>(null);
   const [blockReinvite, setBlockReinvite] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
@@ -92,7 +155,6 @@ export function TeamWorkspaceCard() {
         .order("created_at", { ascending: false })
         .limit(1);
       if (teamErr) {
-        // Migration not applied yet
         setTeam(null);
         setMembers([]);
         setLogs([]);
@@ -104,6 +166,18 @@ export function TeamWorkspaceCard() {
         setMembers([]);
         setLogs([]);
         return;
+      }
+
+      try {
+        const stored = localStorage.getItem(`roomy_team_card_order_${activeTeam.id}`);
+        if (stored) {
+          const parsed = JSON.parse(stored) as CardId[];
+          const valid = parsed.filter((id) => DEFAULT_CARD_ORDER.includes(id));
+          const missing = DEFAULT_CARD_ORDER.filter((id) => !valid.includes(id));
+          setCardOrder([...valid, ...missing]);
+        }
+      } catch {
+        // ignore storage errors
       }
 
       const { data: mRows } = await sb
@@ -119,7 +193,7 @@ export function TeamWorkspaceCard() {
         .select("id, action, target_email, created_at")
         .eq("team_id", activeTeam.id)
         .order("created_at", { ascending: false })
-        .limit(8);
+        .limit(10);
       setLogs((aRows as AuditLogRow[]) || []);
     } finally {
       setLoading(false);
@@ -139,8 +213,32 @@ export function TeamWorkspaceCard() {
   const acceptedCount = members.filter((m) => m.status === "accepted").length;
   const pendingCount = members.filter((m) => m.status === "pending").length;
   const usedSeats = acceptedCount + pendingCount;
+  const utilizationPct = team && team.seat_limit > 0 ? Math.round((usedSeats / team.seat_limit) * 100) : 0;
 
   const canCreateTeam = user?.plan === "team" || user?.plan === "team_plus";
+
+  const persistOrder = (next: CardId[]) => {
+    setCardOrder(next);
+    if (team) {
+      try {
+        localStorage.setItem(`roomy_team_card_order_${team.id}`, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+  };
+
+  const handleDrop = (targetId: CardId) => {
+    if (!draggedCard || draggedCard === targetId) return;
+    const next = [...cardOrder];
+    const fromIdx = next.indexOf(draggedCard);
+    const toIdx = next.indexOf(targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, draggedCard);
+    persistOrder(next);
+    setDraggedCard(null);
+  };
 
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,40 +330,27 @@ export function TeamWorkspaceCard() {
     }
   };
 
-  return (
-    <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0e0e0e] p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-white/10 bg-[#0e0e0e] p-6 text-xs text-white/45">
+        Loading workspace…
+      </div>
+    );
+  }
+
+  if (!team) {
+    return (
+      <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0e0e0e] p-6">
         <div className="flex items-center gap-2">
           <Users className="h-5 w-5 text-[#7ee85a]" />
           <h2 className="text-lg font-semibold">Team Workspace</h2>
         </div>
-        {team && (
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#7ee85a]">
-              {team.plan === "team_plus" ? "Team Plus" : "Team Studio"}
-            </span>
-            <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] text-white/75">
-              {usedSeats} / {team.seat_limit} seats
-            </span>
+        {error && (
+          <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+            {error}
           </div>
         )}
-      </div>
-
-      {status && (
-        <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
-          {status}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <p className="text-xs text-white/45">Loading workspace…</p>
-      ) : !team ? (
-        canCreateTeam ? (
+        {canCreateTeam ? (
           <form onSubmit={handleCreateTeam} className="space-y-3">
             <p className="text-xs text-white/60">
               Create your company workspace to invite teammates, manage roles, and share team libraries.
@@ -292,53 +377,136 @@ export function TeamWorkspaceCard() {
           <p className="text-xs text-white/55">
             You&apos;re currently on a personal account. Upgrade to <strong>Team Studio</strong> or <strong>Team Plus</strong> to create a workspace, or accept an invite from a teammate on your dashboard.
           </p>
-        )
-      ) : (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+        )}
+      </div>
+    );
+  }
+
+  const renderCard = (id: CardId) => {
+    const commonProps = {
+      id,
+      dragging: draggedCard === id,
+      onDragStart: setDraggedCard,
+      onDragOver: (e: React.DragEvent) => e.preventDefault(),
+      onDrop: handleDrop,
+      onDragEnd: () => setDraggedCard(null),
+    };
+
+    if (id === "overview") {
+      return (
+        <CardShell
+          key={id}
+          {...commonProps}
+          title="Workspace Overview & Analytics"
+          spanFull
+          badge={
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                {team.plan === "team_plus" ? "Team Plus" : "Team Studio"}
+              </span>
+              <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] text-white/75">
+                {usedSeats} / {team.seat_limit} seats
+              </span>
+            </div>
+          }
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-sm font-semibold text-white">{team.name}</p>
+              <p className="text-lg font-semibold text-white">{team.name}</p>
               <p className="text-xs text-white/50">
-                Your role: <span className="capitalize text-white/80">{myRole || "member"}</span>
-                {pendingCount > 0 ? ` · ${pendingCount} pending invite${pendingCount === 1 ? "" : "s"}` : ""}
+                Your role: <span className="capitalize text-white/85">{myRole || "member"}</span>
+                {!isAdmin && " · Managed by team owner / admin"}
               </p>
             </div>
-            {!isAdmin && (
-              <span className="text-[11px] text-white/40">
-                Managed by team owner / admin
-              </span>
-            )}
+            <div className="w-full max-w-xs space-y-1">
+              <div className="flex justify-between text-[10px] text-white/50">
+                <span>Seat capacity</span>
+                <span>{utilizationPct}% used</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#7ee85a] transition-all"
+                  style={{ width: `${Math.min(100, utilizationPct)}%` }}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+            <div className="rounded-xl border border-white/10 bg-[#141414] px-3.5 py-3">
               <p className="text-[10px] uppercase tracking-wider text-white/45">Active Members</p>
-              <p className="mt-1 text-xl font-semibold text-white">{acceptedCount}</p>
+              <p className="mt-1 text-2xl font-semibold text-white">{acceptedCount}</p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+            <div className="rounded-xl border border-white/10 bg-[#141414] px-3.5 py-3">
               <p className="text-[10px] uppercase tracking-wider text-white/45">Pending Invites</p>
-              <p className="mt-1 text-xl font-semibold text-amber-200">{pendingCount}</p>
+              <p className="mt-1 text-2xl font-semibold text-amber-200">{pendingCount}</p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
+            <div className="rounded-xl border border-white/10 bg-[#141414] px-3.5 py-3">
               <p className="text-[10px] uppercase tracking-wider text-white/45">Available Seats</p>
-              <p className="mt-1 text-xl font-semibold text-[#7ee85a]">
+              <p className="mt-1 text-2xl font-semibold text-[#7ee85a]">
                 {Math.max(0, team.seat_limit - usedSeats)}
               </p>
             </div>
-            <div className="rounded-lg border border-white/10 bg-[#141414] px-3 py-2.5">
-              <p className="text-[10px] uppercase tracking-wider text-white/45">Seat Utilization</p>
-              <p className="mt-1 text-xl font-semibold text-white">
-                {team.seat_limit > 0 ? Math.round((usedSeats / team.seat_limit) * 100) : 0}%
-              </p>
+            <div className="rounded-xl border border-white/10 bg-[#141414] px-3.5 py-3">
+              <p className="text-[10px] uppercase tracking-wider text-white/45">Utilization</p>
+              <p className="mt-1 text-2xl font-semibold text-white">{utilizationPct}%</p>
             </div>
-            <div className="rounded-lg border border-[#7ee85a]/25 bg-[#7ee85a]/5 px-3 py-2.5">
+            <div className="rounded-xl border border-[#7ee85a]/25 bg-[#7ee85a]/5 px-3.5 py-3">
               <p className="text-[10px] uppercase tracking-wider text-[#7ee85a]/80">Pooled AI Credits</p>
-              <p className="mt-1 text-xl font-semibold text-[#7ee85a]">
+              <p className="mt-1 text-2xl font-semibold text-[#7ee85a]">
                 {team.plan === "team_plus" ? "100" : "—"}
               </p>
             </div>
           </div>
+        </CardShell>
+      );
+    }
 
+    if (id === "invite") {
+      if (!isAdmin) return null;
+      return (
+        <CardShell key={id} {...commonProps} title="Invite Teammate">
+          <form onSubmit={handleInvite} className="space-y-3">
+            <input
+              type="email"
+              required
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="teammate@company.com"
+              className="h-9 w-full rounded-md border border-white/15 bg-[#161616] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
+            />
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={inviteRole}
+                onChange={(e) => setInviteRole(e.target.value as "admin" | "editor" | "viewer")}
+                className="h-9 flex-1 rounded-md border border-white/15 bg-[#161616] px-2.5 text-xs text-white outline-none focus:border-[#7ee85a]"
+              >
+                {isOwner && <option value="admin">Admin</option>}
+                <option value="editor">Editor</option>
+                <option value="viewer">Viewer</option>
+              </select>
+              <button
+                type="submit"
+                disabled={inviting || usedSeats >= team.seat_limit}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#050505] hover:bg-[#94f073] disabled:opacity-50"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                {inviting ? "Sending…" : "Send Invite"}
+              </button>
+            </div>
+            {usedSeats >= team.seat_limit && (
+              <p className="text-[11px] text-amber-300">
+                All {team.seat_limit} seats are in use. Remove a member or revoke a pending invite to free a seat.
+              </p>
+            )}
+          </form>
+        </CardShell>
+      );
+    }
+
+    if (id === "perks") {
+      return (
+        <CardShell key={id} {...commonProps} title="Included Plan Offerings">
           <div className="flex flex-wrap gap-1.5">
             {[
               "Shared Team Projects",
@@ -348,158 +516,172 @@ export function TeamWorkspaceCard() {
               "Version History & Checkpoints",
               "Reusable Room Templates",
               "Activity Audit Log",
-              ...(team.plan === "team_plus" ? ["BYOK AI Keys (Claude / OpenAI / Gemini)", "Priority Dedicated Support"] : []),
+              ...(team.plan === "team_plus"
+                ? ["100 Pooled Bonus AI Credits", "BYOK AI Keys (Owner only)", "Priority Dedicated Support"]
+                : []),
             ].map((perk) => (
               <span
                 key={perk}
-                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/70"
+                className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-white/75"
               >
                 {perk}
               </span>
             ))}
           </div>
+        </CardShell>
+      );
+    }
 
-          {isAdmin && (
-            <form onSubmit={handleInvite} className="space-y-2">
-              <label className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
-                Invite teammate
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <input
-                  type="email"
-                  required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="teammate@company.com"
-                  className="h-9 min-w-[200px] flex-1 rounded-md border border-white/15 bg-[#161616] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
-                />
-                <select
-                  value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as "admin" | "editor" | "viewer")}
-                  className="h-9 rounded-md border border-white/15 bg-[#161616] px-2.5 text-xs text-white outline-none focus:border-[#7ee85a]"
-                >
-                  {isOwner && <option value="admin">Admin</option>}
-                  <option value="editor">Editor</option>
-                  <option value="viewer">Viewer</option>
-                </select>
-                <button
-                  type="submit"
-                  disabled={inviting || usedSeats >= team.seat_limit}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#050505] hover:bg-[#94f073] disabled:opacity-50"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  {inviting ? "Sending…" : "Send Invite"}
-                </button>
-              </div>
-              {usedSeats >= team.seat_limit && (
-                <p className="text-[11px] text-amber-300">
-                  All {team.seat_limit} seats are in use. Remove a member or revoke a pending invite to free a seat.
-                </p>
-              )}
-            </form>
-          )}
-
-          <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
-              Members &amp; Pending Invites
-            </p>
-            <div className="divide-y divide-white/10 rounded-lg border border-white/10 bg-[#141414]">
-              {members.map((m) => {
-                const canRemove =
-                  m.status === "accepted" &&
-                  m.role !== "owner" &&
-                  (isOwner || (myRole === "admin" && m.role !== "admin"));
-                return (
-                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-white">
-                        {m.invited_email}
-                        {m.user_id === user?.id && (
-                          <span className="ml-1.5 text-[10px] text-white/45">(you)</span>
-                        )}
-                      </p>
-                      <p className="text-[11px] text-white/45">
-                        {m.status === "pending"
-                          ? `Pending invite · expires ${new Date(m.expires_at).toLocaleDateString()}`
-                          : "Active member"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          m.status === "pending"
-                            ? "border border-amber-400/35 bg-amber-500/10 text-amber-200"
-                            : m.role === "owner"
-                              ? "bg-[#7ee85a]/15 text-[#7ee85a]"
-                              : "border border-white/15 bg-white/5 text-white/75"
-                        }`}
-                      >
-                        {m.role === "owner" && <Shield className="h-2.5 w-2.5" />}
-                        {ROLE_LABELS[m.role]}
-                      </span>
-                      {m.status === "pending" && isAdmin && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => void handleRevoke(m.id)}
-                          className="rounded border border-white/15 px-2 py-1 text-[10px] text-white/70 hover:border-rose-400/50 hover:text-rose-200"
-                        >
-                          Revoke
-                        </button>
+    if (id === "members") {
+      return (
+        <CardShell
+          key={id}
+          {...commonProps}
+          title="Members & Pending Invites"
+          spanFull
+          badge={
+            <span className="text-[10px] text-white/45">
+              {acceptedCount} active · {pendingCount} pending
+            </span>
+          }
+        >
+          <div className="divide-y divide-white/10 rounded-lg border border-white/10 bg-[#141414]">
+            {members.map((m) => {
+              const canRemove =
+                m.status === "accepted" &&
+                m.role !== "owner" &&
+                (isOwner || (myRole === "admin" && m.role !== "admin"));
+              return (
+                <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-medium text-white">
+                      {m.invited_email}
+                      {m.user_id === user?.id && (
+                        <span className="ml-1.5 text-[10px] text-white/45">(you)</span>
                       )}
-                      {canRemove && (
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => {
-                            setRemoveTarget(m);
-                            setBlockReinvite(false);
-                          }}
-                          className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-[10px] text-white/70 hover:border-rose-400/50 hover:text-rose-200"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Remove
-                        </button>
-                      )}
-                    </div>
+                    </p>
+                    <p className="text-[11px] text-white/45">
+                      {m.status === "pending"
+                        ? `Pending invite · expires ${new Date(m.expires_at).toLocaleDateString()}`
+                        : "Active member"}
+                    </p>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                        m.status === "pending"
+                          ? "border border-amber-400/35 bg-amber-500/10 text-amber-200"
+                          : m.role === "owner"
+                            ? "bg-[#7ee85a]/15 text-[#7ee85a]"
+                            : "border border-white/15 bg-white/5 text-white/75"
+                      }`}
+                    >
+                      {m.role === "owner" && <Shield className="h-2.5 w-2.5" />}
+                      {ROLE_LABELS[m.role]}
+                    </span>
+                    {m.status === "pending" && isAdmin && (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void handleRevoke(m.id)}
+                        className="rounded border border-white/15 px-2 py-1 text-[10px] text-white/70 hover:border-rose-400/50 hover:text-rose-200"
+                      >
+                        Revoke
+                      </button>
+                    )}
+                    {canRemove && (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => {
+                          setRemoveTarget(m);
+                          setBlockReinvite(false);
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-white/15 px-2 py-1 text-[10px] text-white/70 hover:border-rose-400/50 hover:text-rose-200"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
+        </CardShell>
+      );
+    }
 
-          {isOwner && team.plan === "team_plus" && <TeamAiKeysSection teamId={team.id} />}
+    if (id === "byok") {
+      if (!isOwner || team.plan !== "team_plus") return null;
+      return (
+        <CardShell key={id} {...commonProps} title="AI Provider Keys (Owner Only)" spanFull>
+          <TeamAiKeysSection teamId={team.id} />
+        </CardShell>
+      );
+    }
 
-          {isAdmin && logs.length > 0 && (
-            <div className="space-y-1.5 border-t border-white/10 pt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">
-                Recent Team Activity
-              </p>
-              <ul className="space-y-1 text-[11px] text-white/55">
-                {logs.map((log) => (
-                  <li key={log.id} className="flex items-center justify-between gap-2">
-                    <span className="truncate">
-                      {ACTION_LABELS[log.action] || log.action}
-                      {log.target_email ? ` ${log.target_email}` : ""}
-                    </span>
-                    <span className="shrink-0 text-white/35">
-                      {new Date(log.created_at).toLocaleDateString()}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+    if (id === "activity") {
+      if (!isAdmin || logs.length === 0) return null;
+      return (
+        <CardShell key={id} {...commonProps} title="Recent Team Activity" spanFull>
+          <ul className="space-y-1.5 text-xs text-white/60">
+            {logs.map((log) => (
+              <li key={log.id} className="flex items-center justify-between gap-2 rounded-md bg-white/[0.02] px-2.5 py-1.5">
+                <span className="truncate">
+                  {ACTION_LABELS[log.action] || log.action}
+                  {log.target_email ? ` ${log.target_email}` : ""}
+                </span>
+                <span className="shrink-0 text-[11px] text-white/35">
+                  {new Date(log.created_at).toLocaleDateString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardShell>
+      );
+    }
+
+    return null;
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] text-white/45">
+          Drag cards by the grip icon to customize your team dashboard layout.
+        </p>
+        <button
+          type="button"
+          onClick={() => persistOrder(DEFAULT_CARD_ORDER)}
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-white/15 px-2.5 text-[10px] text-white/65 transition hover:bg-white/10 hover:text-white"
+        >
+          <RotateCcw className="h-3 w-3" />
+          Reset layout
+        </button>
+      </div>
+
+      {status && (
+        <div className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
+          {status}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          {error}
         </div>
       )}
 
-      {/* Remove Member Confirmation Modal */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {cardOrder.map((cardId) => renderCard(cardId))}
+      </div>
+
       {removeTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="w-full max-w-md space-y-4 rounded-xl border border-white/15 bg-[#121212] p-5 text-white">
             <h3 className="text-base font-semibold">Remove {removeTarget.invited_email}?</h3>
             <p className="text-xs text-white/65">
-              Their access to <strong>{team?.name}</strong> projects and shared team materials will be revoked immediately, and their seat will return to your pool. Their personal uploads remain private, and all company projects stay with the team.
+              Their access to <strong>{team.name}</strong> projects and shared team materials will be revoked immediately, and their seat will return to your pool. Their personal uploads remain private, and all company projects stay with the team.
             </p>
             <label className="flex items-center gap-2 text-xs text-white/75">
               <input
