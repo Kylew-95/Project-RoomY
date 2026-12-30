@@ -167,5 +167,18 @@ export async function extractPbrFiles(inputFiles: File[]): Promise<ExtractedPbrR
     }
   }
 
+  // If the user dropped a single plain image without a keyword (e.g. "oak.png"), treat it as Base Color
+  if (
+    Object.keys(matched).length === 0 &&
+    inputFiles.length === 1 &&
+    !inputFiles[0].name.toLowerCase().endsWith(".zip") &&
+    IMAGE_EXT_RE.test(inputFiles[0].name.toLowerCase())
+  ) {
+    matched.albedo = inputFiles[0];
+    skipped.length = 0;
+    const cleaned = cleanMaterialName(inputFiles[0].name);
+    if (cleaned) suggestedName = cleaned;
+  }
+
   return { files: matched, skipped, suggestedName };
 }

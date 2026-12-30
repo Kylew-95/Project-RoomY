@@ -26,6 +26,7 @@ import { useAuth } from "@/components/layout/AuthProvider";
 import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
 import { MaterialMapsModal, type DashboardMaterialRow } from "@/components/ui/MaterialMapsModal";
 import { PendingTeamInvitesBanner } from "@/components/team/PendingTeamInvitesBanner";
+import { TeamNotesCard } from "@/components/team/TeamNotesCard";
 import { ProjectSharePopover } from "@/components/team/ProjectSharePopover";
 import { TeamWorkspaceCard } from "@/components/team/TeamWorkspaceCard";
 import { api, resolveAssetUrl } from "@/lib/api";
@@ -99,10 +100,6 @@ export default function DashboardPage() {
   const [materials, setMaterials] = useState<DashboardMaterialRow[]>([]);
   const [materialModalOpen, setMaterialModalOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<DashboardMaterialRow | null>(null);
-  const [teamRoster, setTeamRoster] = useState<
-    { id: string; invited_email: string; role: string; status: string }[]
-  >([]);
-  const [teamNotes, setTeamNotes] = useState("");
   const [loading, setLoading] = useState(true);
   const [assetSizes, setAssetSizes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -153,21 +150,6 @@ export default function DashboardPage() {
       const allowed = Boolean(firstId) || user.plan === "team" || user.plan === "team_plus";
       setActiveTeamId(firstId);
       setHasTeamAccess(allowed);
-      if (firstId) {
-        void supabase
-          .from("team_members")
-          .select("id, invited_email, role, status")
-          .eq("team_id", firstId)
-          .order("created_at", { ascending: true })
-          .then(({ data: rows }) => {
-            if (rows) setTeamRoster(rows);
-          });
-      }
-      if (typeof window !== "undefined") {
-        try {
-          setTeamNotes(window.localStorage.getItem(`roomy_team_notes_${firstId || "default"}`) || "");
-        } catch {}
-      }
       try {
         if (allowed) sessionStorage.setItem(cacheKey, "1");
         else sessionStorage.removeItem(cacheKey);
@@ -754,9 +736,6 @@ export default function DashboardPage() {
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="truncate text-base font-semibold">{project.name}</h3>
-                          <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
-                            {(project.status || "in_progress").replace("_", " ")}
-                          </span>
                         </div>
                         <p className="mt-1 line-clamp-2 text-xs text-white/50">
                           {project.description || "Blank-canvas 3D room"}
@@ -1354,86 +1333,12 @@ export default function DashboardPage() {
 
           {/* Bottom 2-column split: Team overview/notes (or Active room summary) + Saved rooms list */}
           <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
-            {hasTeamAccess ? (
-              <section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-                  <div>
-                    <p className="text-xs text-white/50">Team workspace</p>
-                    <h2 className="mt-1 text-lg font-semibold">
-                      Team Overview · {teamRoster.filter((m) => m.status === "accepted").length}{" "}
-                      {teamRoster.filter((m) => m.status === "accepted").length === 1 ? "member" : "members"}
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTeamVisited(true);
-                      startTransition(() => setActiveTab("team"));
-                    }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 px-3 text-[11px] font-medium text-white/80 hover:bg-white/10"
-                  >
-                    Manage Team
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {teamRoster.length === 0 ? (
-                  <p className="text-xs text-white/45">No team members found yet. Invite teammates from the Team tab.</p>
-                ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {teamRoster.slice(0, 6).map((member) => {
-                      const label = member.invited_email || "Member";
-                      const initials = label.slice(0, 2).toUpperCase();
-                      return (
-                        <div
-                          key={member.id}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#141414] px-3 py-2"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#7ee85a]/15 text-[10px] font-bold text-[#7ee85a]">
-                              {initials}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-medium text-white">{label}</p>
-                              <p className="text-[10px] capitalize text-white/45">
-                                {member.role} · {member.status}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="space-y-1.5 border-t border-white/10 pt-4">
-                  <div className="flex items-center justify-between">
-                    <label htmlFor="dashboard-team-notes" className="text-xs font-semibold text-white">
-                      Team Notes
-                    </label>
-                    <span className="text-[10px] text-white/40">Auto-saved locally</span>
-                  </div>
-                  <textarea
-                    id="dashboard-team-notes"
-                    rows={3}
-                    value={teamNotes}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setTeamNotes(next);
-                      if (typeof window !== "undefined") {
-                        try {
-                          window.localStorage.setItem(
-                            `roomy_team_notes_${activeTeamId || "default"}`,
-                            next
-                          );
-                        } catch {}
-                      }
-                    }}
-                    placeholder="Jot down room specs, client feedback, or driveway measurements for this workspace..."
-                    className="w-full resize-none rounded-lg border border-white/10 bg-[#141414] px-3 py-2 text-xs leading-relaxed text-white placeholder:text-white/30 focus:border-[#7ee85a]/50 focus:outline-none"
-                  />
-                </div>
-              </section>
+            {hasTeamAccess && user?.id ? (
+              <TeamNotesCard
+                teamId={activeTeamId}
+                userId={user.id}
+                userEmail={user.email || ""}
+              />
             ) : (
               <section className="flex flex-col justify-between gap-5 rounded-2xl border border-white/10 bg-[#0d0d0d] p-6">
                 <div className="border-b border-white/10 pb-4">
@@ -1533,9 +1438,6 @@ export default function DashboardPage() {
                             Personal
                           </span>
                         )}
-                        <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
-                          {project.status.replace("_", " ")}
-                        </span>
                         <button
                           type="button"
                           aria-label="Move to trash"

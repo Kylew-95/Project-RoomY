@@ -133,7 +133,7 @@ export function MaterialMapsModal({
     setError(null);
     try {
       if (!supabase) throw new Error("Storage is not configured.");
-      const folderId = `${userId}/${material?.id || crypto.randomUUID()}`;
+      const materialFolder = material?.id || crypto.randomUUID();
       const finalUrls: Record<string, string | null> = {
         albedo_url: existingUrls.albedo ?? null,
         normal_url: existingUrls.normal ?? null,
@@ -146,7 +146,8 @@ export function MaterialMapsModal({
         const file = pendingFiles[meta.slot];
         if (!file) continue;
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-        const path = `materials/${folderId}/${Date.now()}_${meta.slot}_${safeName}`;
+        // Storage RLS requires the FIRST folder segment to be auth.uid()
+        const path = `${userId}/materials/${materialFolder}/${Date.now()}_${meta.slot}_${safeName}`;
         const { error: upErr } = await supabase.storage
           .from("room-media")
           .upload(path, file, {
@@ -155,8 +156,15 @@ export function MaterialMapsModal({
             contentType: file.type || "image/png",
           });
         if (upErr) throw upErr;
-        const { data: pub } = supabase.storage.from("room-media").getPublicUrl(path);
-        finalUrls[meta.dbColumn] = pub.publicUrl;
+        const { data: signed, error: signErr } = await supabase.storage
+          .from("room-media")
+          .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+        if (signErr || !signed?.signedUrl) {
+          const { data: pub } = supabase.storage.from("room-media").getPublicUrl(path);
+          finalUrls[meta.dbColumn] = pub.publicUrl;
+        } else {
+          finalUrls[meta.dbColumn] = signed.signedUrl;
+        }
       }
 
       if (material) {
