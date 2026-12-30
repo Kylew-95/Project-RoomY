@@ -857,15 +857,15 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     localX = isOuter
                       ? outerRadius + (item.top_step_extend_m ?? 0)
                       : innerRadius - (item.top_step_extend_inner_m ?? 0);
-                    // For positive totalRad, +angle moves toward -Z; anchor top rail to the FORWARD edge
-                    localZ = totalRad >= 0 ? -topW / 2 : topW / 2;
+                    // On curved-wedge treads keep the rail strictly on the circular arc (localZ = 0)
+                    localZ = item.stair_curved_treads ? 0 : totalRad >= 0 ? -topW / 2 : topW / 2;
                   } else if (isBottom) {
                     const botW = Math.max(0.18, treadW * (item.bottom_step_width_scale ?? 1));
                     localX = isOuter
                       ? outerRadius + (item.bottom_step_extend_m ?? 0)
                       : innerRadius - (item.bottom_step_extend_inner_m ?? 0);
-                    // Anchor BOTH inner and outer bottom rails to the leading front edge of step 1 so treads never protrude outside the rails
-                    localZ = totalRad >= 0 ? botW / 2 : -botW / 2;
+                    // On curved-wedge treads keep the rail strictly on the circular arc (localZ = 0)
+                    localZ = item.stair_curved_treads ? 0 : totalRad >= 0 ? botW / 2 : -botW / 2;
                   }
                   const cosA = Math.cos(totalA);
                   const sinA = Math.sin(totalA);
@@ -961,8 +961,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                 ? makeCustomTreadGeo(customCorners, treadThickness)
                                 : useCurvedWedge
                                   ? makeCurvedWedgeGeo(
-                                      Math.max(0.02, innerRadius - lenInner),
-                                      Math.max(0.1, innerRadius - lenInner + effLen),
+                                      Math.max(0.02, innerRadius - lenInner + 0.015),
+                                      Math.max(0.1, innerRadius - lenInner + effLen - 0.015),
                                       wedgeHalfAngle,
                                       treadThickness
                                     )
@@ -1010,15 +1010,17 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                                     ? outerRadius + (item.bottom_step_extend_m ?? 0)
                                     : innerRadius - (item.bottom_step_extend_inner_m ?? 0)
                                   : sr.r;
-                              const postZ = isTop
-                                ? totalRad >= 0
-                                  ? -effW / 2
-                                  : effW / 2
-                                : isBottom && sr.isOuter
+                              const postZ = useCurvedWedge
+                                ? 0
+                                : isTop
                                   ? totalRad >= 0
-                                    ? effW / 2
-                                    : -effW / 2
-                                  : 0;
+                                    ? -effW / 2
+                                    : effW / 2
+                                  : isBottom
+                                    ? totalRad >= 0
+                                      ? effW / 2
+                                      : -effW / 2
+                                    : 0;
                               const postBaseY = isBottom && sr.isOuter
                                 ? -y
                                 : isTop
