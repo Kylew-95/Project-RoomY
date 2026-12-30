@@ -864,10 +864,8 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
                     localX = isOuter
                       ? outerRadius + (item.bottom_step_extend_m ?? 0)
                       : innerRadius - (item.bottom_step_extend_inner_m ?? 0);
-                    // Anchor outer bottom rail to the leading corner of the first step (not its center)
-                    if (isOuter) {
-                      localZ = totalRad >= 0 ? botW / 2 : -botW / 2;
-                    }
+                    // Anchor BOTH inner and outer bottom rails to the leading front edge of step 1 so treads never protrude outside the rails
+                    localZ = totalRad >= 0 ? botW / 2 : -botW / 2;
                   }
                   const cosA = Math.cos(totalA);
                   const sinA = Math.sin(totalA);

@@ -108,6 +108,7 @@ Use **Supabase Realtime (Presence + Broadcast)** rather than raw WebRTC P2P so c
 - **Live Presence & 3-Avatar Stack:** Show up to **3 active collaborator avatars** in the header/navigation bar. If more than 3 users are in the session, display a clickable **`+N` overflow pill** that opens a popover listing everyone currently in the room.
 - **Multi-User Live Cursors:** Broadcast lightweight colored cursor coordinates + name tags simultaneously over **Supabase Realtime Broadcast**.
 - **Per-User Local View State (Never Shared):** Level visibility (e.g. User A hides Level 2 while User B keeps Level 2 open), camera position, 2D/3D mode, panel collapse state, and grid/snap toggles remain **strictly local to each user** — only actual room geometry/material edits sync across the session.
+- **Per-User Scoped Undo/Redo:** Each user's undo stack records **inverse patches of only their own edits** (`{ objectId, before, after }`) rather than whole-scene snapshots, so pressing **Undo** never reverts another teammate's work.
 - **Follow Mode (Camera Sharing):** Click a teammate's avatar to mirror their camera walkthrough in real time (ideal for client reviews).
 - **Soft Object Selection Locks:** Broadcast `{ objectId, userId, name, color }` while dragging/editing so collaborators see a colored outline + name tag instead of overwriting each other.
 - **Live Transform Patches:** Broadcast lightweight `updateFurniture` / `updateWall` / material patches over Broadcast while persisting debounced snapshots to PostgreSQL.
