@@ -1094,7 +1094,7 @@ export default function DashboardPage() {
           {activeTab === "materials" && (
             <section className="space-y-5">
               <div>
-                <h1 className="text-2xl font-semibold">Materials</h1>
+                <h1 className="text-2xl font-semibold">Materials &amp; Textures</h1>
                 <p className="text-sm text-white/50">Saved seamless PBR flooring swatches ready to drop into any room.</p>
               </div>
               {hasTeamAccess && (
