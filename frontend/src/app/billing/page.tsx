@@ -171,7 +171,7 @@ export default function BillingPage() {
   if (!loading && !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-center text-white">
-        <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
+        <p className="text-lg font-bold tracking-[0.2em]">ROOMY STUDIO</p>
         <h1 className="mt-4 text-xl font-semibold">Sign in to manage your subscription</h1>
         <Link
           href="/auth/login"
@@ -196,7 +196,7 @@ export default function BillingPage() {
             Back to Dashboard
           </Link>
           <span className="hidden h-4 w-px bg-white/15 sm:block" />
-          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY</span>
+          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY STUDIO</span>
         </div>
         <ProfileMenu />
       </header>
