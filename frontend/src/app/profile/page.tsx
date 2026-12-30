@@ -56,7 +56,7 @@ export default function ProfilePage() {
   if (!loading && !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-center text-white">
-        <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
+        <p className="text-lg font-bold tracking-[0.2em]">ROOMY STUDIO</p>
         <h1 className="mt-4 text-xl font-semibold">Sign in to manage your profile</h1>
         <Link
           href="/auth/login"
@@ -80,7 +80,7 @@ export default function ProfilePage() {
             Back to Dashboard
           </Link>
           <span className="hidden h-4 w-px bg-white/15 sm:block" />
-          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY</span>
+          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY STUDIO</span>
         </div>
         <ProfileMenu />
       </header>
@@ -171,7 +171,7 @@ export default function ProfilePage() {
             <h2 className="text-lg font-semibold">Subscription &amp; Billing</h2>
           </div>
           <p className="text-xs text-white/60">
-            Current plan: <span className="font-medium capitalize text-white">{user?.plan || "free"}</span>{" "}
+            Current plan: <span className="font-medium capitalize text-white">{(user?.plan || "free").replace(/_/g, " ")}</span>{" "}
             · Status: <span className="capitalize text-white/80">{user?.subscription_status || "inactive"}</span>
           </p>
           <div className="flex flex-wrap gap-3">

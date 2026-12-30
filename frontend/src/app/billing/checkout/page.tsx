@@ -249,7 +249,12 @@ export default function CustomCheckoutPage() {
           setClientSecret(res.client_secret);
           if (res.amount !== null && res.amount !== undefined) {
             const major = res.amount / 100;
-            setLiveAmount(`£${Number.isInteger(major) ? major : major.toFixed(2)}`);
+            setLiveAmount(
+            `£${major.toLocaleString("en-GB", {
+              minimumFractionDigits: Number.isInteger(major) ? 0 : 2,
+              maximumFractionDigits: 2,
+            })}`
+          );
           }
           if (res.plan_name) setLiveName(res.plan_name);
         } else {
@@ -321,7 +326,7 @@ export default function CustomCheckoutPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#181818] px-4 text-white">
         <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111111] p-6 text-center">
-          <p className="text-sm font-bold tracking-[0.2em]">ROOMY</p>
+          <p className="text-sm font-bold tracking-[0.2em]">ROOMY STUDIO</p>
           <h1 className="mt-4 text-lg font-semibold">Sign in to continue</h1>
           <Link
             href={`/auth/login?next=/billing/checkout?plan=${plan}`}

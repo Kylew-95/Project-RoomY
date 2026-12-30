@@ -114,7 +114,7 @@ export default function ManageBillingPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#1e1e1e] px-4 text-white">
         <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111111] p-6 text-center">
-          <p className="text-sm font-bold tracking-[0.2em]">ROOMY</p>
+          <p className="text-sm font-bold tracking-[0.2em]">ROOMY STUDIO</p>
           <h1 className="mt-4 text-lg font-semibold">Sign in to manage billing</h1>
           <Link
             href="/auth/login?next=/billing/manage"
@@ -130,13 +130,21 @@ export default function ManageBillingPage() {
   const sub = data?.subscription;
   const pm = data?.payment_method ?? null;
   const hasActiveSub = Boolean(sub?.id && (sub.status === "active" || sub.status === "trialing"));
+  const effectivePlanName = (() => {
+    const raw = user?.plan || sub?.plan_id || "free";
+    if (raw === "team_plus") return "RoomY Team Plus";
+    if (raw === "team") return "RoomY Team Studio";
+    if (raw === "studio") return "RoomY Studio";
+    if (raw === "pro") return "RoomY Pro";
+    return sub?.plan_name || "RoomY Starter";
+  })();
   const badgeLabel = sub?.cancel_at_period_end
     ? "Cancelling"
-    : sub?.status === "trialing"
-      ? "Trial"
-      : sub?.plan_id === "pro"
-        ? "Active"
-        : sub?.plan_id === "studio"
+    : user?.subscription_status?.toLowerCase().includes("seat")
+      ? user.subscription_status
+      : sub?.status === "trialing"
+        ? "Trial"
+        : hasActiveSub || (user?.plan && user.plan !== "free" && user.subscription_status === "active")
           ? "Active"
           : "Starter";
 
@@ -182,19 +190,18 @@ export default function ManageBillingPage() {
           <span className="shrink-0 text-xs text-white/45">{periodText}</span>
         </div>
 
-        {/* Amount Hero Row */}
+        {/* Plan Hero Row (no currency display on /billing/manage) */}
         <div className="mt-5 flex items-center justify-between gap-3">
           <div>
-            <p className="text-3xl font-bold text-white">
-              {fetching && !data ? "—" : monthlyLabel}
+            <p className="text-xl font-semibold text-white">
+              {fetching && !data && !user ? "—" : effectivePlanName}
             </p>
             <p className="mt-0.5 text-xs text-white/50">
-              {sub?.plan_name || "RoomY Starter"}
-              {sub && sub.amount_minor > 0 ? " · Monthly" : ""}
+              Manage your subscription or payment method
             </p>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium capitalize ${
               sub?.cancel_at_period_end
                 ? "bg-amber-500/15 text-amber-200"
                 : "bg-[#1a2e14] text-[#7ee85a]"
@@ -254,11 +261,13 @@ export default function ManageBillingPage() {
               <div className="space-y-3 text-sm">
                 <div>
                   <p className="text-[11px] text-white/45">Plan</p>
-                  <p className="mt-0.5 font-medium text-white">{sub?.plan_name || "RoomY Starter"}</p>
+                  <p className="mt-0.5 font-medium text-white">{effectivePlanName}</p>
                 </div>
                 <div>
                   <p className="text-[11px] text-white/45">Status</p>
-                  <p className="mt-0.5 font-medium capitalize text-white">{sub?.status || "inactive"}</p>
+                  <p className="mt-0.5 font-medium capitalize text-white">
+                    {user?.subscription_status || sub?.status || "inactive"}
+                  </p>
                 </div>
                 <div>
                   <p className="text-[11px] text-white/45">Billing Cycle</p>

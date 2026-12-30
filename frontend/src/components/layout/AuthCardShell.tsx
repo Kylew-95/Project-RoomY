@@ -140,7 +140,7 @@ export function AuthCardShell({ children }: { children: React.ReactNode }) {
               href="/"
               className="text-lg font-bold tracking-[0.18em] text-white transition-opacity hover:opacity-85"
             >
-              ROOMY
+              ROOMY STUDIO
             </Link>
             <Link
               href="/"

@@ -2,12 +2,14 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Grid3X3, Magnet, Orbit, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScaleBadge } from "./ScaleBadge";
+import { TeamPresenceStack } from "@/components/team/TeamPresenceStack";
 import { useSceneStore, type ViewMode } from "@/store/useSceneStore";
 
 interface ToolbarProps {
+  projectId?: string;
   projectName: string;
   saving: boolean;
   onSave: () => void;
@@ -20,14 +22,12 @@ const VIEW_MODES: { value: ViewMode; label: string }[] = [
   { value: "front", label: "Front" },
 ];
 
-export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarProps) {
+export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb }: ToolbarProps) {
   const dirty = useSceneStore((s) => s.dirty);
   const viewMode = useSceneStore((s) => s.viewMode);
   const setViewMode = useSceneStore((s) => s.setViewMode);
   const orbitMode = useSceneStore((s) => s.orbitMode);
   const toggleOrbitMode = useSceneStore((s) => s.toggleOrbitMode);
-  const snapSettings = useSceneStore((s) => s.snapSettings);
-  const toggleSnap = useSceneStore((s) => s.toggleSnap);
   const resetScene = useSceneStore((s) => s.resetScene);
   const undo = useSceneStore((s) => s.undo);
   const redo = useSceneStore((s) => s.redo);
@@ -97,39 +97,10 @@ export function Toolbar({ projectName, saving, onSave, onExportGlb }: ToolbarPro
           <Orbit className="h-3.5 w-3.5" />
           {orbitMode ? "Orbit 360 ON" : "Orbit 360"}
         </Button>
-
-        <Button
-          size="sm"
-          variant={snapSettings.grid ? "secondary" : "ghost"}
-          onClick={() => toggleSnap("grid")}
-          className="h-8 gap-1.5 text-xs"
-          title="Grid snap (5 cm) — Hold Shift/Alt while dragging to bypass"
-        >
-          <Grid3X3 className="h-3.5 w-3.5" />
-          Grid
-        </Button>
-        <Button
-          size="sm"
-          variant={snapSettings.objects ? "secondary" : "ghost"}
-          onClick={() => toggleSnap("objects")}
-          className="h-8 gap-1.5 text-xs"
-          title="Object magnetic flush snap (9 cm)"
-        >
-          <Magnet className="h-3.5 w-3.5" />
-          Obj
-        </Button>
-        <Button
-          size="sm"
-          variant={snapSettings.walls ? "secondary" : "ghost"}
-          onClick={() => toggleSnap("walls")}
-          className="h-8 gap-1.5 text-xs"
-          title="Wall magnetic flush snap (10 cm)"
-        >
-          Wall
-        </Button>
       </div>
 
       <div className="flex items-center gap-2">
+        <TeamPresenceStack projectId={projectId} />
         <Button variant="ghost" size="icon" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
           <Undo2 className="h-4 w-4" />
         </Button>

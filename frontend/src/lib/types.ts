@@ -127,6 +127,9 @@ export interface FurnitureItem {
   stair_curve_deg?: number;
   stair_start_deg?: number;
   stair_radius_m?: number;
+  stair_open_riser?: boolean;
+  stair_tread_thick_m?: number;
+  stair_curved_treads?: boolean;
   stair_rails?: "none" | "outer" | "inner" | "both";
   stair_rail_height_m?: number;
   stair_rail_style?: "metal" | "solid_metal" | "wood" | "glass" | "brick";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -19,31 +19,38 @@ import {
   Sofa,
   Sparkles,
   Trash2,
+  Users,
 } from "lucide-react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { AssetConverterCard } from "@/components/ui/AssetConverterCard";
+import { PendingTeamInvitesBanner } from "@/components/team/PendingTeamInvitesBanner";
+import { ProjectSharePopover } from "@/components/team/ProjectSharePopover";
+import { TeamWorkspaceCard } from "@/components/team/TeamWorkspaceCard";
 import { api, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import { Download, Pencil, RotateCcw, X } from "lucide-react";
 
 interface DashboardProject {
   id: string;
+  user_id?: string | null;
   name: string;
   description: string;
   status: string;
   current_step: string;
   completion_pct: number;
   updated_at: string;
+  team_id?: string | null;
 }
 
-type ActiveTab = "dashboard" | "projects" | "assets" | "materials";
+type ActiveTab = "dashboard" | "projects" | "assets" | "materials" | "team";
 
 const SIDEBAR_TABS: { key: ActiveTab; icon: typeof LayoutDashboard; label: string }[] = [
   { key: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { key: "projects", icon: FolderKanban, label: "Projects" },
   { key: "assets", icon: Sofa, label: "Assets" },
   { key: "materials", icon: Layers, label: "Materials" },
+  { key: "team", icon: Users, label: "Team" },
 ];
 
 const WORKFLOW_STEPS = [
@@ -83,6 +90,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<ActiveTab>("dashboard");
+  const [teamVisited, setTeamVisited] = useState(false);
   const [projects, setProjects] = useState<DashboardProject[]>([]);
   const [assets, setAssets] = useState<
     { id: string; name: string; width_m: number; depth_m: number; height_m: number; category: string; model_url?: string | null; image_url?: string | null }[]
@@ -107,6 +115,48 @@ export default function DashboardPage() {
   const [assetCategoryFilter, setAssetCategoryFilter] = useState<string>("all");
   const [materialPatternFilter, setMaterialPatternFilter] = useState<string>("all");
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
+  const [hasTeamAccess, setHasTeamAccess] = useState(false);
+  const [activeTeamId, setActiveTeamId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setHasTeamAccess(false);
+      setActiveTeamId(null);
+      return;
+    }
+    const cacheKey = `roomy_has_team_${user.id}`;
+    if (user.plan === "team" || user.plan === "team_plus") {
+      setHasTeamAccess(true);
+      try {
+        sessionStorage.setItem(cacheKey, "1");
+      } catch {
+        // ignore storage errors
+      }
+    } else {
+      try {
+        if (sessionStorage.getItem(cacheKey) === "1") {
+          setHasTeamAccess(true);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const checkTeamAccess = async () => {
+      if (!supabase) return;
+      const { data } = await supabase.from("teams").select("id").order("created_at", { ascending: false }).limit(1);
+      const firstId = (data?.[0]?.id as string | undefined) || null;
+      const allowed = Boolean(firstId) || user.plan === "team" || user.plan === "team_plus";
+      setActiveTeamId(firstId);
+      setHasTeamAccess(allowed);
+      try {
+        if (allowed) sessionStorage.setItem(cacheKey, "1");
+        else sessionStorage.removeItem(cacheKey);
+      } catch {
+        // ignore storage errors
+      }
+    };
+    void checkTeamAccess();
+  }, [user]);
 
   const loadProjects = useCallback(async () => {
     setLoading(true);
@@ -117,32 +167,38 @@ export default function DashboardPage() {
       return;
     }
     try {
-      const { data, error: sbErr } = await supabase
-        .from("projects")
-        .select("id, name, description, status, current_step, completion_pct, updated_at")
-        .is("deleted_at", null)
-        .order("updated_at", { ascending: false });
+      const [projRes, assetRes, matRes] = await Promise.all([
+        supabase
+          .from("projects")
+          .select("id, user_id, name, description, status, current_step, completion_pct, updated_at, team_id")
+          .is("deleted_at", null)
+          .order("updated_at", { ascending: false }),
+        supabase
+          .from("furniture_assets")
+          .select("id, name, width_m, depth_m, height_m, category, model_url, image_url")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("flooring_materials")
+          .select("id, name, pattern, base_color, albedo_url")
+          .order("created_at", { ascending: false }),
+      ]);
 
-      if (sbErr) throw sbErr;
+      if (projRes.error) throw projRes.error;
       setProjects(
-        (data || []).map((row) => ({
+        (projRes.data || []).map((row) => ({
           id: row.id,
+          user_id: (row as { user_id?: string | null }).user_id ?? null,
           name: row.name,
           description: row.description || "",
           status: row.status || "in_progress",
           current_step: row.current_step || "architecture",
           completion_pct: row.completion_pct ?? 0,
           updated_at: row.updated_at,
+          team_id: (row as { team_id?: string | null }).team_id ?? null,
         }))
       );
-
-      // Load saved libraries quietly
-      const [{ data: assetRows }, { data: matRows }] = await Promise.all([
-        supabase.from("furniture_assets").select("id, name, width_m, depth_m, height_m, category, model_url, image_url").order("created_at", { ascending: false }),
-        supabase.from("flooring_materials").select("id, name, pattern, base_color, albedo_url").order("created_at", { ascending: false }),
-      ]);
-      setAssets(assetRows || []);
-      setMaterials(matRows || []);
+      setAssets(assetRes.data || []);
+      setMaterials(matRes.data || []);
     } catch (err) {
       setError(
         err instanceof Error
@@ -453,7 +509,7 @@ export default function DashboardPage() {
   if (!authLoading && !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-center text-white">
-        <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
+        <p className="text-lg font-bold tracking-[0.2em]">ROOMY STUDIO</p>
         <h1 className="mt-4 text-2xl font-semibold">Sign in to open your workspace</h1>
         <p className="mt-2 max-w-sm text-sm text-white/60">
           Track saved rooms, progress checklists, flooring swatches, and 3D layouts securely in the cloud.
@@ -482,17 +538,20 @@ export default function DashboardPage() {
       <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-white/10 bg-[#0a0a0a] p-5 lg:flex">
         <div>
           <Link href="/" className="block px-2 text-lg font-bold tracking-[0.2em] text-white">
-            ROOMY
+            ROOMY STUDIO
           </Link>
           <nav className="mt-8 space-y-1">
-            {SIDEBAR_TABS.map(({ key, icon: Icon, label }) => {
+            {SIDEBAR_TABS.filter((tab) => tab.key !== "team" || hasTeamAccess).map(({ key, icon: Icon, label }) => {
               const isActive = activeTab === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setActiveTab(key)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                  onClick={() => {
+                    if (key === "team" && !teamVisited) setTeamVisited(true);
+                    startTransition(() => setActiveTab(key));
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
                     isActive
                       ? "bg-white/[0.08] font-medium text-white"
                       : "text-white/55 hover:bg-white/[0.04] hover:text-white"
@@ -571,6 +630,20 @@ export default function DashboardPage() {
             </div>
           )}
 
+          <PendingTeamInvitesBanner
+            onAccepted={() => {
+              setHasTeamAccess(true);
+              if (user) {
+                try {
+                  sessionStorage.setItem(`roomy_has_team_${user.id}`, "1");
+                } catch {
+                  // ignore storage errors
+                }
+              }
+              void loadProjects();
+            }}
+          />
+
           {(recovering || (recoverProgress > 0 && recoverProgress < 100)) && (
             <div className="space-y-2 rounded-lg border border-[#7ee85a]/30 bg-[#101010] px-4 py-3">
               <div className="flex items-center justify-between text-xs">
@@ -587,6 +660,18 @@ export default function DashboardPage() {
                 Switching Dashboard tabs won&apos;t interrupt this. Stay on /dashboard until it hits 100%.
               </p>
             </div>
+          )}
+
+          {(teamVisited || activeTab === "team") && (
+            <section className={activeTab === "team" ? "space-y-5" : "hidden"}>
+              <div>
+                <h1 className="text-2xl font-semibold">Team</h1>
+                <p className="text-sm text-white/50">
+                  Manage your company workspace, seats, invites, roles, and activity.
+                </p>
+              </div>
+              <TeamWorkspaceCard />
+            </section>
           )}
 
           {activeTab === "projects" && (
@@ -657,7 +742,7 @@ export default function DashboardPage() {
                           {project.description || "Blank-canvas 3D room"}
                         </p>
                       </div>
-                      <div className="mt-5 flex items-center justify-between">
+                      <div className="mt-5 flex items-center justify-between gap-2">
                         <Link
                           href={`/studio/${project.id}`}
                           className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#7ee85a] px-3 text-xs font-semibold text-[#000001] hover:bg-[#94f073]"
@@ -665,14 +750,30 @@ export default function DashboardPage() {
                           Open Studio
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleSoftDelete(project.id)}
-                          className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
-                          aria-label="Move to trash"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          {activeTeamId && (
+                            <ProjectSharePopover
+                              projectId={project.id}
+                              teamId={activeTeamId}
+                              currentTeamId={project.team_id}
+                              onChanged={(nextTeamId) =>
+                                setProjects((prev) =>
+                                  prev.map((p) =>
+                                    p.id === project.id ? { ...p, team_id: nextTeamId } : p
+                                  )
+                                )
+                              }
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleSoftDelete(project.id)}
+                            className="rounded p-1.5 text-white/40 hover:bg-white/10 hover:text-rose-400"
+                            aria-label="Move to trash"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -685,7 +786,7 @@ export default function DashboardPage() {
             <section className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h1 className="text-2xl font-semibold">Furniture &amp; Assets</h1>
+                  <h1 className="text-2xl font-semibold">Assets &amp; 3D Materials</h1>
                   <p className="text-sm text-white/50">Reusable .glb items and scraped product specs saved to your library.</p>
                 </div>
                 <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md border border-white/15 bg-[#121212] px-4 text-xs font-medium text-white hover:border-[#7ee85a]/60 hover:text-[#7ee85a]">
@@ -703,39 +804,57 @@ export default function DashboardPage() {
                   />
                 </label>
               </div>
+              {hasTeamAccess && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7ee85a]/30 bg-[#7ee85a]/5 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Users className="h-4 w-4 text-[#7ee85a]" />
+                    <div>
+                      <p className="text-xs font-semibold text-white">Shared Team Assets</p>
+                      <p className="text-[11px] text-white/55">
+                        Assets shared with your team appear here separately from your personal uploads.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                    Team Library
+                  </span>
+                </div>
+              )}
               <AssetConverterCard
                 userPlan={user?.plan}
                 onSaveToAssets={async (convertedFile) => {
                   await handleUploadGlbAsset(convertedFile);
                 }}
               />
-              <form
-                onSubmit={handleRecoverTripoAsset}
-                className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-white">Recover a paid Tripo model</p>
-                  <p className="mt-0.5 text-[11px] text-white/45">
-                    Paste a Tripo task ID to fetch an already-generated .glb for free and save it here.
-                  </p>
-                </div>
-                <div className="flex w-full gap-2 sm:w-auto sm:min-w-[340px]">
-                  <input
-                    type="text"
-                    placeholder="Tripo task ID..."
-                    value={tripoTaskId}
-                    onChange={(e) => setTripoTaskId(e.target.value)}
-                    className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={recovering || !tripoTaskId.trim()}
-                    className="h-9 shrink-0 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
-                  >
-                    {recovering ? "Recovering..." : "Recover"}
-                  </button>
-                </div>
-              </form>
+              {false && (
+                <form
+                  onSubmit={handleRecoverTripoAsset}
+                  className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#101010] p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-white">Recover a paid Tripo model</p>
+                    <p className="mt-0.5 text-[11px] text-white/45">
+                      Paste a Tripo task ID to fetch an already-generated .glb for free and save it here.
+                    </p>
+                  </div>
+                  <div className="flex w-full gap-2 sm:w-auto sm:min-w-[340px]">
+                    <input
+                      type="text"
+                      placeholder="Tripo task ID..."
+                      value={tripoTaskId}
+                      onChange={(e) => setTripoTaskId(e.target.value)}
+                      className="h-9 min-w-0 flex-1 rounded-md border border-white/15 bg-[#0a0a0a] px-3 text-xs text-white placeholder-white/35 outline-none focus:border-[#7ee85a]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={recovering || !tripoTaskId.trim()}
+                      className="h-9 shrink-0 rounded-md bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] hover:bg-[#94f073] disabled:opacity-50"
+                    >
+                      {recovering ? "Recovering..." : "Recover"}
+                    </button>
+                  </div>
+                </form>
+              )}
               {assetStatus && (
                 <div className="rounded-lg border border-[#7ee85a]/30 bg-[#7ee85a]/10 px-4 py-2 text-xs text-[#d2e6d1]">
                   {assetStatus}
@@ -968,9 +1087,25 @@ export default function DashboardPage() {
           {activeTab === "materials" && (
             <section className="space-y-5">
               <div>
-                <h1 className="text-2xl font-semibold">Flooring &amp; Materials</h1>
+                <h1 className="text-2xl font-semibold">Materials &amp; Textures</h1>
                 <p className="text-sm text-white/50">Saved seamless PBR flooring swatches ready to drop into any room.</p>
               </div>
+              {hasTeamAccess && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#7ee85a]/30 bg-[#7ee85a]/5 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <Users className="h-4 w-4 text-[#7ee85a]" />
+                    <div>
+                      <p className="text-xs font-semibold text-white">Shared Team Materials</p>
+                      <p className="text-[11px] text-white/55">
+                        Materials shared with your team appear here separately from your personal uploads.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                    Team Library
+                  </span>
+                </div>
+              )}
               {materials.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-white/15 py-16 text-center">
                   <Layers className="mx-auto h-7 w-7 text-white/30" />
@@ -1242,6 +1377,16 @@ export default function DashboardPage() {
                         </p>
                       </Link>
                       <div className="flex shrink-0 items-center gap-2">
+                        {project.team_id ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#7ee85a]/15 px-2.5 py-0.5 text-[10px] font-medium text-[#7ee85a]">
+                            <Users className="h-2.5 w-2.5" />
+                            {project.user_id && project.user_id !== user?.id ? "Shared with you" : "Team Shared"}
+                          </span>
+                        ) : (
+                          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-white/55">
+                            Personal
+                          </span>
+                        )}
                         <span className="rounded-full bg-[#d2e6d1]/15 px-2.5 py-0.5 text-[10px] font-medium capitalize text-[#d2e6d1]">
                           {project.status.replace("_", " ")}
                         </span>

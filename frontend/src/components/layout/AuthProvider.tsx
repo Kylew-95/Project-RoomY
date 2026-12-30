@@ -98,7 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const [{ data: profile }, { data: sub }] = await Promise.all([
+      const [{ data: profile }, { data: sub }, { data: memberships }] = await Promise.all([
         supabase
           .from("profiles")
           .select("full_name, avatar_url, created_at, updated_at")
@@ -109,14 +109,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .select("plan, status, stripe_customer_id")
           .eq("user_id", sbUser.id)
           .maybeSingle(),
+        supabase
+          .from("team_members")
+          .select("role, status, teams(plan)")
+          .eq("user_id", sbUser.id)
+          .eq("status", "accepted")
+          .limit(1),
       ]);
+
+      const activeSeat = (memberships as { role?: string; teams?: { plan?: string } | { plan?: string }[] | null }[] | null)?.[0];
+      const seatTeam = Array.isArray(activeSeat?.teams) ? activeSeat?.teams[0] : activeSeat?.teams;
+      const personalPlan = sub?.plan || "free";
+      const effectivePlan =
+        personalPlan === "free" && seatTeam?.plan ? seatTeam.plan : personalPlan;
+      const effectiveStatus =
+        personalPlan === "free" && activeSeat?.role
+          ? `${activeSeat.role} seat`
+          : sub?.status || "inactive";
 
       setUser({
         ...base,
         full_name: profile?.full_name?.trim() || base.full_name,
         avatar_url: profile?.avatar_url || base.avatar_url,
-        plan: sub?.plan || "free",
-        subscription_status: sub?.status || "inactive",
+        plan: effectivePlan,
+        subscription_status: effectiveStatus,
         stripe_customer_id: sub?.stripe_customer_id || null,
         created_at: profile?.created_at || base.created_at,
         updated_at: profile?.updated_at || base.updated_at,
@@ -399,13 +415,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {loading ? (
         <div className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center bg-[#050505]">
           <span className="animate-pulse text-sm font-semibold tracking-[0.28em] text-white/60">
-            ROOMY
+            ROOMY STUDIO
           </span>
         </div>
       ) : mfaFactorId ? (
         <div className="fixed inset-0 z-[100] flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-white">
           <div className="mb-8 text-center">
-            <span className="text-lg font-semibold tracking-[0.28em] text-white">ROOMY</span>
+            <span className="text-lg font-semibold tracking-[0.28em] text-white">ROOMY STUDIO</span>
           </div>
           <form
             onSubmit={(e) => void handleVerifyMfa(e)}

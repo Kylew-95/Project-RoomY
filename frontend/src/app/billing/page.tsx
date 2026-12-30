@@ -171,7 +171,7 @@ export default function BillingPage() {
   if (!loading && !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#050505] px-4 text-center text-white">
-        <p className="text-lg font-bold tracking-[0.2em]">ROOMY</p>
+        <p className="text-lg font-bold tracking-[0.2em]">ROOMY STUDIO</p>
         <h1 className="mt-4 text-xl font-semibold">Sign in to manage your subscription</h1>
         <Link
           href="/auth/login"
@@ -196,7 +196,7 @@ export default function BillingPage() {
             Back to Dashboard
           </Link>
           <span className="hidden h-4 w-px bg-white/15 sm:block" />
-          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY</span>
+          <span className="hidden text-sm font-bold tracking-[0.2em] text-white sm:block">ROOMY STUDIO</span>
         </div>
         <ProfileMenu />
       </header>
@@ -208,7 +208,7 @@ export default function BillingPage() {
             <h1 className="mt-1 text-3xl font-semibold tracking-tight">Subscription &amp; Plans</h1>
             <p className="mt-1 text-sm text-white/55">
               Current plan:{" "}
-              <span className="font-medium capitalize text-white">{user?.plan || "free"}</span> · Status:{" "}
+              <span className="font-medium capitalize text-white">{(user?.plan || "free").replace(/_/g, " ")}</span> · Status:{" "}
               <span className="capitalize text-white/80">{user?.subscription_status || "inactive"}</span>
             </p>
           </div>
