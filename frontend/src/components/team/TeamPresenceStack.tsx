@@ -69,7 +69,15 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
       return true;
     }
   });
-  const [myStatus, setMyStatus] = useState<PresenceStatus>("online");
+  const [myStatus, setMyStatus] = useState<PresenceStatus>(() => {
+    if (typeof window === "undefined") return "online";
+    try {
+      const saved = localStorage.getItem("roomy_user_status") as PresenceStatus | null;
+      return saved === "online" || saved === "away" || saved === "busy" ? saved : "online";
+    } catch {
+      return "online";
+    }
+  });
   const [liveConnected, setLiveConnected] = useState(false);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -174,8 +182,36 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
         applyingRemote = true;
         try {
           const cur = useSceneStore.getState().scene;
-          const next = { ...cur, [msg.key]: msg.value } as SceneState;
-          // Preserve each user's local selection & undo/redo stack
+          const preserveHiddenList = (
+            localList: { id: string; hidden?: boolean }[] | undefined,
+            remoteList: { id: string; hidden?: boolean }[] | undefined
+          ) => {
+            if (!Array.isArray(remoteList)) return remoteList;
+            const localMap = new Map((localList || []).map((it) => [it.id, it.hidden]));
+            return remoteList.map((it) =>
+              localMap.has(it.id) ? { ...it, hidden: localMap.get(it.id) } : it
+            );
+          };
+          let mergedValue = msg.value;
+          if (msg.key === "flooring" && msg.value && typeof msg.value === "object") {
+            const rf = msg.value as { id: string; hidden?: boolean };
+            mergedValue =
+              cur.flooring && cur.flooring.id === rf.id
+                ? { ...rf, hidden: cur.flooring.hidden }
+                : rf;
+          } else if (
+            msg.key === "walls" ||
+            msg.key === "dividers" ||
+            msg.key === "furniture" ||
+            msg.key === "floorings"
+          ) {
+            mergedValue = preserveHiddenList(
+              cur[msg.key] as { id: string; hidden?: boolean }[] | undefined,
+              msg.value as { id: string; hidden?: boolean }[] | undefined
+            );
+          }
+          const next = { ...cur, [msg.key]: mergedValue } as SceneState;
+          // Preserve each user's local selection, undo/redo stack & item/level visibility
           useSceneStore.setState({ scene: next, dirty: true });
         } finally {
           applyingRemote = false;
@@ -275,10 +311,20 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
     };
     document.addEventListener("visibilitychange", onVisibility);
 
+    const onStatusEvent = (e: Event) => {
+      const next = (e as CustomEvent<PresenceStatus>).detail;
+      if (next === "online" || next === "away" || next === "busy") {
+        manualStatusRef.current = next === "online" ? null : next;
+        trackStatus(next);
+      }
+    };
+    window.addEventListener("roomy-status-change", onStatusEvent);
+
     return () => {
       isSubscribed = false;
       setLiveConnected(false);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("roomy-status-change", onStatusEvent);
       window.removeEventListener("pointermove", onPointerMove);
       window.clearInterval(pruneTimer);
       if (syncTimer !== null) window.clearTimeout(syncTimer);
@@ -378,24 +424,6 @@ export function TeamPresenceStack({ projectId }: { projectId?: string }) {
             <span className="rounded-full bg-[#7ee85a]/15 px-2 py-0.5 text-[10px] font-medium text-[#7ee85a]">
               {liveConnected ? `${members.length} live` : "Connecting…"}
             </span>
-          </div>
-          <div className="mb-2.5 flex items-center gap-1 rounded-lg border border-white/10 bg-[#161616] p-1">
-            {(["online", "away", "busy"] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => handleSetStatus(st)}
-                className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium transition-colors ${
-                  myStatus === st ? "bg-white/10 text-white" : "text-white/50 hover:text-white/85"
-                }`}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: STATUS_DOT[st] }}
-                />
-                {STATUS_LABEL[st]}
-              </button>
-            ))}
           </div>
           <button
             type="button"

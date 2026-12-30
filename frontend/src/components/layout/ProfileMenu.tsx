@@ -11,12 +11,39 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/layout/AuthProvider";
 
+type UserPresenceStatus = "online" | "away" | "busy";
+
+const STATUS_META: Record<UserPresenceStatus, { label: string; color: string }> = {
+  online: { label: "Online", color: "#7ee85a" },
+  away: { label: "Away", color: "#fbbf24" },
+  busy: { label: "Busy", color: "#f43f5e" },
+};
+
 export function ProfileMenu() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [presenceStatus, setPresenceStatus] = useState<UserPresenceStatus>(() => {
+    if (typeof window === "undefined") return "online";
+    try {
+      const saved = localStorage.getItem("roomy_user_status") as UserPresenceStatus | null;
+      return saved && saved in STATUS_META ? saved : "online";
+    } catch {
+      return "online";
+    }
+  });
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const handleSetStatus = (next: UserPresenceStatus) => {
+    setPresenceStatus(next);
+    try {
+      localStorage.setItem("roomy_user_status", next);
+      window.dispatchEvent(new CustomEvent("roomy-status-change", { detail: next }));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -66,7 +93,11 @@ export function ProfileMenu() {
         ) : (
           initials
         )}
-        <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#080808] bg-[#7ee85a]" />
+        <span
+          className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#080808]"
+          style={{ backgroundColor: STATUS_META[presenceStatus].color }}
+          title={STATUS_META[presenceStatus].label}
+        />
       </button>
 
       {open && (
@@ -85,12 +116,34 @@ export function ProfileMenu() {
               ) : (
                 initials
               )}
-              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#101010] bg-[#7ee85a]" />
+              <span
+                className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#101010]"
+                style={{ backgroundColor: STATUS_META[presenceStatus].color }}
+              />
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">{user.full_name}</p>
               <p className="truncate text-xs text-white/50">{user.email}</p>
             </div>
+          </div>
+
+          <div className="mb-1.5 flex items-center gap-1 rounded-lg border border-white/10 bg-[#161616] p-1">
+            {(["online", "away", "busy"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => handleSetStatus(st)}
+                className={`flex flex-1 items-center justify-center gap-1 rounded px-1.5 py-1 text-[10px] font-medium transition-colors ${
+                  presenceStatus === st ? "bg-white/10 text-white" : "text-white/50 hover:text-white/85"
+                }`}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: STATUS_META[st].color }}
+                />
+                {STATUS_META[st].label}
+              </button>
+            ))}
           </div>
 
           <div className="my-1.5 h-px bg-white/10" />
