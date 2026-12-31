@@ -75,11 +75,17 @@ export const api = {
   authConfig: () => apiFetch<{ provider: string; configured: boolean }>("/api/auth/config"),
   me: () => apiFetch<User>("/api/auth/me"),
 
-  // Profile
+  // Profile & Data Subject Rights
   updateProfile: (payload: { full_name?: string; current_password?: string; new_password?: string }) =>
     apiFetch<User>("/api/users/me", {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+  exportMyData: () => apiFetch<Record<string, unknown>>("/api/users/me/export"),
+  deleteMyAccount: (confirm: string) =>
+    apiFetch<{ status: string; message: string; supabase_auth_deleted: boolean }>("/api/users/me", {
+      method: "DELETE",
+      body: JSON.stringify({ confirm }),
     }),
 
   // Projects

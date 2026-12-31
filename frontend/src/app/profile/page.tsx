@@ -7,6 +7,7 @@ import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { useAuth } from "@/components/layout/AuthProvider";
 import { supabase } from "@/lib/supabase";
 import { TwoFactorCard } from "@/components/layout/TwoFactorCard";
+import { PrivacyDataCard } from "@/components/layout/PrivacyDataCard";
 
 export default function ProfilePage() {
   const { user, loading, refreshUser } = useAuth();
@@ -191,6 +192,8 @@ export default function ProfilePage() {
         </div>
 
         <TwoFactorCard />
+
+        <PrivacyDataCard />
       </main>
     </div>
   );

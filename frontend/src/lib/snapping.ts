@@ -1,8 +1,17 @@
+/**
+ * Spatial snapping utilities for RoomY Studio.
+ *
+ * Provides grid snapping, rotation snapping, furniture-to-furniture alignment,
+ * furniture-to-wall snapping (including curved walls), and floor perimeter
+ * snapping (both rectangular and curved floors).
+ */
+
 import type { FlooringConfig, FurnitureItem, Wall } from "./types";
 
 export const GRID_SNAP_M = 0.05; // 5 cm fine snap (hits every 0.5 m grid line cleanly)
-export const OBJECT_SNAP_THRESHOLD_M = 0.09; // 9 cm magnetic flush pull
-export const WALL_SNAP_THRESHOLD_M = 0.1; // 10 cm magnetic flush pull
+export const OBJECT_SNAP_THRESHOLD_M = 0.15; // 15 cm magnetic flush pull
+export const WALL_SNAP_THRESHOLD_M = 0.18; // 18 cm magnetic flush pull
+export const CORNER_SNAP_THRESHOLD_M = 0.32; // 32 cm magnetic snap for walls & endpoints
 
 export interface SnapSettings {
   grid: boolean;
@@ -100,6 +109,10 @@ export function snapToObjects(
   return { x: bestX, z: bestZ, snapped };
 }
 
+/**
+ * Snap a furniture item flush against the nearest straight or curved wall
+ * surface, skipping open doorway slots so items don't lock across doorways.
+ */
 export function snapToWalls(
   x: number,
   z: number,
@@ -119,13 +132,83 @@ export function snapToWalls(
     const lenSq = dx * dx + dz * dz;
     if (lenSq < 1e-6) continue;
 
+    const len = Math.sqrt(lenSq);
+    const ux = dx / len;
+    const uz = dz / len;
+    const baseNx = -uz;
+    const baseNz = ux;
+
+    const wallShape = wall.shape || "straight";
+    const curveAmp = wall.curve_m ?? (wallShape === "straight" ? 0 : 1.0);
+    const isShaped = wallShape !== "straight" && wallShape !== "zigzag" && Math.abs(curveAmp) >= 0.01;
+
+    if (isShaped) {
+      const freq = Math.max(1, Math.min(12, Math.round(wall.wave_frequency ?? (wallShape === "wave" ? 2 : 1))));
+      const zAt = (t: number) => {
+        if (wallShape === "curve" || wallShape === "polygon") return 4 * curveAmp * t * (1 - t);
+        if (wallShape === "s_curve" || wallShape === "wave") return curveAmp * Math.sin(t * Math.PI * 2 * freq);
+        return 0;
+      };
+      const samples = 48;
+      let nearestT = -1;
+      let nearestDistSq = Infinity;
+      let nearestPx = 0;
+      let nearestPz = 0;
+      for (let i = 1; i < samples; i++) {
+        const t = i / samples;
+        const off = zAt(t);
+        const px = wall.x1 + t * dx + baseNx * off;
+        const pz = wall.z1 + t * dz + baseNz * off;
+        const dSq = (x - px) ** 2 + (z - pz) ** 2;
+        if (dSq < nearestDistSq) {
+          nearestDistSq = dSq;
+          nearestT = t;
+          nearestPx = px;
+          nearestPz = pz;
+        }
+      }
+      if (nearestT <= 0.02 || nearestT >= 0.98) continue;
+
+      const alongM = nearestT * len;
+      const inDoorOpening = wall.openings.some((op) => {
+        if (op.type !== "door") return false;
+        const halfOp = op.width_m / 2;
+        return alongM >= op.offset_m - halfOp && alongM <= op.offset_m + halfOp;
+      });
+      if (inDoorOpening) continue;
+
+      const eps = 0.01;
+      const t0 = Math.max(0, nearestT - eps);
+      const t1 = Math.min(1, nearestT + eps);
+      const off0 = zAt(t0);
+      const off1 = zAt(t1);
+      const tx = (t1 - t0) * dx + baseNx * (off1 - off0);
+      const tz = (t1 - t0) * dz + baseNz * (off1 - off0);
+      const tLen = Math.hypot(tx, tz) || 1;
+      const nx = -tz / tLen;
+      const nz = tx / tLen;
+
+      const signedDist = (x - nearestPx) * nx + (z - nearestPz) * nz;
+      const side = signedDist >= 0 ? 1 : -1;
+      const wallOffset = wall.thickness_m / 2 + Math.abs(nx) * selfFp.halfX + Math.abs(nz) * selfFp.halfZ;
+      const delta = Math.abs(Math.abs(signedDist) - wallOffset);
+
+      if (delta < bestDist) {
+        bestDist = delta;
+        const shift = (wallOffset - Math.abs(signedDist)) * side;
+        bestX = x + nx * shift;
+        bestZ = z + nz * shift;
+        snapped = true;
+      }
+      continue;
+    }
+
     // Projection of point onto wall segment — ignore items past wall endpoints so they never jerk sideways
     const rawT = ((x - wall.x1) * dx + (z - wall.z1) * dz) / lenSq;
     if (rawT <= 0.02 || rawT >= 0.98) continue;
     const px = wall.x1 + rawT * dx;
     const pz = wall.z1 + rawT * dz;
 
-    const len = Math.sqrt(lenSq);
     const alongM = rawT * len;
 
     // Skip snapping directly into an open doorway / opening slot along this wall
@@ -136,8 +219,8 @@ export function snapToWalls(
     });
     if (inDoorOpening) continue;
 
-    const nx = -dz / len;
-    const nz = dx / len;
+    const nx = baseNx;
+    const nz = baseNz;
 
     const distX = x - px;
     const distZ = z - pz;
@@ -159,6 +242,94 @@ export function snapToWalls(
   }
 
   return { x: bestX, z: bestZ, snapped };
+}
+
+/**
+ * Find the nearest snap delta from point (px, pz) to any visible floor slab's
+ * corners or edges, including curved (rounded/elliptical) floor perimeters.
+ */
+export function findNearestFloorEdgeSnap(
+  px: number,
+  pz: number,
+  floors: FlooringConfig[],
+  threshold = CORNER_SNAP_THRESHOLD_M
+): { dx: number; dz: number; dist: number } | null {
+  let bestDist = threshold;
+  let bestDx = 0;
+  let bestDz = 0;
+  let found = false;
+
+  for (const fl of floors) {
+    if (fl.hidden) continue;
+    const fx = fl.x ?? 0;
+    const fz = fl.z ?? 0;
+    const hw = (fl.width_m ?? 8) / 2;
+    const hd = (fl.depth_m ?? 8) / 2;
+
+    if (fl.floor_shape === "curved") {
+      // Approximate curved/elliptical perimeter with angle sampling
+      const rx = Math.max(0.1, hw);
+      const rz = Math.max(0.1, hd);
+      const relX = px - fx;
+      const relZ = pz - fz;
+      const theta = Math.atan2(relZ / rz, relX / rx);
+      const ex = fx + rx * Math.cos(theta);
+      const ez = fz + rz * Math.sin(theta);
+      const dist = Math.hypot(ex - px, ez - pz);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDx = ex - px;
+        bestDz = ez - pz;
+        found = true;
+      }
+      continue;
+    }
+
+    const minX = fx - hw;
+    const maxX = fx + hw;
+    const minZ = fz - hd;
+    const maxZ = fz + hd;
+
+    for (const [cx, cz] of [
+      [minX, minZ],
+      [maxX, minZ],
+      [maxX, maxZ],
+      [minX, maxZ],
+    ]) {
+      const dist = Math.hypot(cx - px, cz - pz);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestDx = cx - px;
+        bestDz = cz - pz;
+        found = true;
+      }
+    }
+
+    if (pz >= minZ - threshold && pz <= maxZ + threshold) {
+      for (const ex of [minX, maxX]) {
+        const dist = Math.abs(ex - px);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestDx = ex - px;
+          bestDz = 0;
+          found = true;
+        }
+      }
+    }
+    if (px >= minX - threshold && px <= maxX + threshold) {
+      for (const ez of [minZ, maxZ]) {
+        const dist = Math.abs(ez - pz);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestDx = 0;
+          bestDz = ez - pz;
+          found = true;
+        }
+      }
+    }
+  }
+
+  return found ? { dx: bestDx, dz: bestDz, dist: bestDist } : null;
 }
 
 /**

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import type { Divider, Opening, Wall } from "@/lib/types";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { resolveAssetUrl } from "@/lib/api";
-import { snapToGrid } from "@/lib/snapping";
+import { CORNER_SNAP_THRESHOLD_M, findNearestFloorEdgeSnap, snapToGrid } from "@/lib/snapping";
 import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
 import { useMappedTexture, getVariationNoiseMap } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
@@ -129,6 +129,217 @@ function buildWallBlocks(wall: Wall, length: number): WallBlock[] {
   }
 
   return blocks;
+}
+
+/**
+ * Renders a window glass pane and optional grille mullions as curved ribbon
+ * BufferGeometries that conform to shaped/curved walls instead of protruding
+ * as a flat straight box.
+ */
+function CurvedWindowPane({
+  opening,
+  length,
+  wallThickness,
+  wallShape,
+  curveAmp,
+  freq,
+  polySides,
+}: {
+  opening: Opening;
+  length: number;
+  wallThickness: number;
+  wallShape: string;
+  curveAmp: number;
+  freq: number;
+  polySides: number;
+}) {
+  const { glassGeo, grilleGeos } = useMemo(() => {
+    const safeLen = Math.max(0.01, length);
+    const tStart = Math.max(0, Math.min(1, opening.offset_m / safeLen));
+    const tEnd = Math.max(0, Math.min(1, (opening.offset_m + opening.width_m) / safeLen));
+    const yBottom = opening.sill_height_m;
+    const yTop = opening.sill_height_m + opening.height_m;
+    const glassThick = Math.min(0.02, wallThickness * 0.25);
+    const barThick = Math.min(0.035, Math.max(0.02, wallThickness * 0.25));
+    const barDepth = Math.min(0.04, wallThickness * 0.45);
+
+    /** Evaluate the local Z offset along the wall curve at normalized parameter t in [0, 1]. */
+    const zAt = (t: number) => {
+      if (wallShape === "curve" || wallShape === "polygon") return 4 * curveAmp * t * (1 - t);
+      if (wallShape === "s_curve" || wallShape === "wave") return curveAmp * Math.sin(t * Math.PI * 2 * freq);
+      return 0;
+    };
+
+    /** Build sorted normalized parameter samples across [a, b] matching the wall mesh segmentation. */
+    const buildTs = (a: number, b: number, minSegs = 24): number[] => {
+      if (wallShape === "polygon") {
+        const set = new Set<number>([a, b]);
+        for (let i = 0; i <= polySides; i++) {
+          const ti = i / polySides;
+          if (ti > a + 1e-4 && ti < b - 1e-4) set.add(ti);
+        }
+        return Array.from(set).sort((x, y) => x - y);
+      }
+      const segs = Math.max(minSegs, Math.ceil((b - a) * Math.max(64, freq * 24)));
+      const out: number[] = [];
+      for (let i = 0; i <= segs; i++) {
+        out.push(a + ((b - a) * i) / segs);
+      }
+      return out;
+    };
+
+    /** Compute centerline (x, z) position and unit normal (nx, nz) at normalized curve parameter t. */
+    const pointAndNormal = (t: number): { x: number; z: number; nx: number; nz: number } => {
+      const eps = 0.002;
+      const t0 = Math.max(0, t - eps);
+      const t1 = Math.min(1, t + eps);
+      const tx = (t1 - t0) * safeLen;
+      const tz = zAt(t1) - zAt(t0);
+      const tLen = Math.hypot(tx, tz) || 1;
+      return {
+        x: (t - 0.5) * safeLen,
+        z: zAt(t),
+        nx: -tz / tLen,
+        nz: tx / tLen,
+      };
+    };
+
+    /** Extrude a closed curved ribbon BufferGeometry along parameter samples ts with variable bottom/top Y bounds. */
+    const buildRibbonGeo = (
+      ts: number[],
+      y0Fn: (u: number) => number,
+      y1Fn: (u: number) => number,
+      depth: number
+    ): THREE.BufferGeometry => {
+      const halfD = depth / 2;
+      const positions: number[] = [];
+      const indices: number[] = [];
+
+      const pushQuad = (
+        a: [number, number, number],
+        b: [number, number, number],
+        c: [number, number, number],
+        d: [number, number, number]
+      ) => {
+        const base = positions.length / 3;
+        positions.push(...a, ...b, ...c, ...d);
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      };
+
+      const leftPts = ts.map((t) => {
+        const p = pointAndNormal(t);
+        return [p.x + p.nx * halfD, p.z + p.nz * halfD] as [number, number];
+      });
+      const rightPts = ts.map((t) => {
+        const p = pointAndNormal(t);
+        return [p.x - p.nx * halfD, p.z - p.nz * halfD] as [number, number];
+      });
+
+      const n = ts.length - 1;
+      for (let i = 0; i < n; i++) {
+        const u0 = i / n;
+        const u1 = (i + 1) / n;
+        const y0a = y0Fn(u0);
+        const y1a = y1Fn(u0);
+        const y0b = y0Fn(u1);
+        const y1b = y1Fn(u1);
+        const l0 = leftPts[i];
+        const l1 = leftPts[i + 1];
+        const r0 = rightPts[i];
+        const r1 = rightPts[i + 1];
+
+        // Front & back faces
+        pushQuad([l0[0], y0a, l0[1]], [l1[0], y0b, l1[1]], [l1[0], y1b, l1[1]], [l0[0], y1a, l0[1]]);
+        pushQuad([r1[0], y0b, r1[1]], [r0[0], y0a, r0[1]], [r0[0], y1a, r0[1]], [r1[0], y1b, r1[1]]);
+        // Top & bottom caps
+        pushQuad([l0[0], y1a, l0[1]], [l1[0], y1b, l1[1]], [r1[0], y1b, r1[1]], [r0[0], y1a, r0[1]]);
+        pushQuad([r0[0], y0a, r0[1]], [r1[0], y0b, r1[1]], [l1[0], y0b, l1[1]], [l0[0], y0a, l0[1]]);
+        if (i === 0) {
+          pushQuad([r0[0], y0a, r0[1]], [l0[0], y0a, l0[1]], [l0[0], y1a, l0[1]], [r0[0], y1a, r0[1]]);
+        }
+        if (i === n - 1) {
+          pushQuad([l1[0], y0b, l1[1]], [r1[0], y0b, r1[1]], [r1[0], y1b, r1[1]], [l1[0], y1b, l1[1]]);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const spanTs = buildTs(tStart, tEnd);
+    const glass = buildRibbonGeo(spanTs, () => yBottom, () => yTop, glassThick);
+    const grilles: THREE.BufferGeometry[] = [];
+    const spanT = Math.max(0.001, tEnd - tStart);
+    const halfBar = barThick / 2;
+
+    const addVerticalBar = (tPos: number) => {
+      const dt = Math.min(spanT * 0.25, halfBar / safeLen);
+      const vTs = buildTs(Math.max(tStart, tPos - dt), Math.min(tEnd, tPos + dt), 2);
+      grilles.push(buildRibbonGeo(vTs, () => yBottom, () => yTop, barDepth));
+    };
+
+    if (opening.grille === "cross") {
+      const yMid = (yBottom + yTop) / 2;
+      grilles.push(buildRibbonGeo(spanTs, () => yMid - halfBar, () => yMid + halfBar, barDepth));
+      addVerticalBar((tStart + tEnd) / 2);
+    } else if (opening.grille === "grid") {
+      const h1 = yBottom + opening.height_m / 3;
+      const h2 = yBottom + (opening.height_m * 2) / 3;
+      grilles.push(buildRibbonGeo(spanTs, () => h1 - halfBar, () => h1 + halfBar, barDepth));
+      grilles.push(buildRibbonGeo(spanTs, () => h2 - halfBar, () => h2 + halfBar, barDepth));
+      addVerticalBar(tStart + spanT / 3);
+      addVerticalBar(tStart + (spanT * 2) / 3);
+    } else if (opening.grille === "diagonal") {
+      grilles.push(
+        buildRibbonGeo(
+          spanTs,
+          (u) => Math.max(yBottom, yBottom + opening.height_m * u - halfBar),
+          (u) => Math.min(yTop, yBottom + opening.height_m * u + halfBar),
+          barDepth
+        )
+      );
+      grilles.push(
+        buildRibbonGeo(
+          spanTs,
+          (u) => Math.max(yBottom, yTop - opening.height_m * u - halfBar),
+          (u) => Math.min(yTop, yTop - opening.height_m * u + halfBar),
+          barDepth
+        )
+      );
+    }
+
+    return { glassGeo: glass, grilleGeos: grilles };
+  }, [opening.offset_m, opening.width_m, opening.sill_height_m, opening.height_m, opening.grille, length, wallThickness, wallShape, curveAmp, freq, polySides]);
+
+  useEffect(() => {
+    return () => {
+      glassGeo.dispose();
+      grilleGeos.forEach((g) => g.dispose());
+    };
+  }, [glassGeo, grilleGeos]);
+
+  return (
+    <group>
+      <mesh geometry={glassGeo}>
+        <meshStandardMaterial
+          color="#bae6fd"
+          transparent
+          opacity={0.35}
+          roughness={0.08}
+          metalness={0.1}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {grilleGeos.map((geo, idx) => (
+        <mesh key={idx} geometry={geo}>
+          <meshStandardMaterial color="#f5f5f4" roughness={0.5} side={THREE.DoubleSide} />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 function OpeningShapeSpandrel({
@@ -372,9 +583,9 @@ function WallMesh({ wall }: { wall: Wall }) {
       let nextX2 = dragRef.current.origX2 + dx;
       let nextZ2 = dragRef.current.origZ2 + dz;
 
-      // Magnetic snapping to nearby wall corners AND floor edges/corners (0.22 m)
+      // Magnetic snapping to nearby wall corners, midpoints, AND floor edges/corners (including curved floors)
       if (snapWalls && !bypass) {
-        const CORNER_SNAP_M = 0.22;
+        const CORNER_SNAP_M = CORNER_SNAP_THRESHOLD_M;
         let bestDist = CORNER_SNAP_M;
         let snapDx = 0;
         let snapDz = 0;
@@ -388,6 +599,7 @@ function WallMesh({ wall }: { wall: Wall }) {
           const otherPts = [
             { x: other.x1, z: other.z1 },
             { x: other.x2, z: other.z2 },
+            { x: (other.x1 + other.x2) / 2, z: (other.z1 + other.z2) / 2 },
           ];
           for (const mp of myPts) {
             for (const op of otherPts) {
@@ -404,52 +616,12 @@ function WallMesh({ wall }: { wall: Wall }) {
           ...(stateSnap.flooring ? [stateSnap.flooring] : []),
           ...(stateSnap.floorings || []),
         ];
-        for (const fl of floorsNow) {
-          if (fl.hidden || fl.floor_shape === "curved") continue;
-          const fx = fl.x ?? 0;
-          const fz = fl.z ?? 0;
-          const hw = (fl.width_m ?? 8) / 2;
-          const hd = (fl.depth_m ?? 8) / 2;
-          const minX = fx - hw;
-          const maxX = fx + hw;
-          const minZ = fz - hd;
-          const maxZ = fz + hd;
-          for (const mp of myPts) {
-            // Floor corners
-            for (const [cx, cz] of [
-              [minX, minZ],
-              [maxX, minZ],
-              [maxX, maxZ],
-              [minX, maxZ],
-            ]) {
-              const dist = Math.hypot(cx - mp.x, cz - mp.z);
-              if (dist < bestDist) {
-                bestDist = dist;
-                snapDx = cx - mp.x;
-                snapDz = cz - mp.z;
-              }
-            }
-            // Floor X/Z edges when aligned along the perpendicular span
-            if (mp.z >= minZ - 0.3 && mp.z <= maxZ + 0.3) {
-              for (const ex of [minX, maxX]) {
-                const dist = Math.abs(ex - mp.x);
-                if (dist < bestDist) {
-                  bestDist = dist;
-                  snapDx = ex - mp.x;
-                  snapDz = 0;
-                }
-              }
-            }
-            if (mp.x >= minX - 0.3 && mp.x <= maxX + 0.3) {
-              for (const ez of [minZ, maxZ]) {
-                const dist = Math.abs(ez - mp.z);
-                if (dist < bestDist) {
-                  bestDist = dist;
-                  snapDx = 0;
-                  snapDz = ez - mp.z;
-                }
-              }
-            }
+        for (const mp of myPts) {
+          const flSnap = findNearestFloorEdgeSnap(mp.x, mp.z, floorsNow, bestDist);
+          if (flSnap) {
+            bestDist = flSnap.dist;
+            snapDx = flSnap.dx;
+            snapDz = flSnap.dz;
           }
         }
         if (bestDist < CORNER_SNAP_M) {
@@ -751,9 +923,9 @@ function WallMesh({ wall }: { wall: Wall }) {
                   let nx = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.x) : hitPoint.x;
                   let nz = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.z) : hitPoint.z;
 
-                  // Magnetic wall-to-wall corner snapping when dragging endpoints
+                  // Magnetic snapping to other wall endpoints, midpoints, and floor edges (including curved floors)
                   if (snapWalls && !e.shiftKey && !e.altKey) {
-                    const ENDPOINT_SNAP_M = 0.25;
+                    const ENDPOINT_SNAP_M = Math.max(0.35, CORNER_SNAP_THRESHOLD_M);
                     let bestDist = ENDPOINT_SNAP_M;
                     let snapX = nx;
                     let snapZ = nz;
@@ -762,6 +934,7 @@ function WallMesh({ wall }: { wall: Wall }) {
                       for (const op of [
                         { x: other.x1, z: other.z1 },
                         { x: other.x2, z: other.z2 },
+                        { x: (other.x1 + other.x2) / 2, z: (other.z1 + other.z2) / 2 },
                       ]) {
                         const dist = Math.hypot(op.x - hitPoint.x, op.z - hitPoint.z);
                         if (dist < bestDist) {
@@ -770,6 +943,16 @@ function WallMesh({ wall }: { wall: Wall }) {
                           snapZ = op.z;
                         }
                       }
+                    }
+                    const stateNow = useSceneStore.getState().scene;
+                    const floorsNow = [
+                      ...(stateNow.flooring ? [stateNow.flooring] : []),
+                      ...(stateNow.floorings || []),
+                    ];
+                    const flSnap = findNearestFloorEdgeSnap(hitPoint.x, hitPoint.z, floorsNow, bestDist);
+                    if (flSnap) {
+                      snapX = hitPoint.x + flSnap.dx;
+                      snapZ = hitPoint.z + flSnap.dz;
                     }
                     nx = snapX;
                     nz = snapZ;
@@ -867,10 +1050,11 @@ function WallMesh({ wall }: { wall: Wall }) {
         .filter((o) => (o.shape && o.shape !== "rect") || o.arched)
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
+          const wp = sampleWallPointAndAngle(cx);
           const sillH = op.type === "door" && op.has_door !== false ? 0 : op.sill_height_m;
           const effShape = op.shape && op.shape !== "rect" ? op.shape : "arch";
           return (
-            <group key={`${wall.id}-shape-${op.id}`} position={[cx, 0, 0]}>
+            <group key={`${wall.id}-shape-${op.id}`} position={[cx, 0, wp.z]} rotation={[0, wp.yaw, 0]}>
               <OpeningShapeSpandrel
                 shape={effShape}
                 width={op.width_m}
@@ -1004,10 +1188,11 @@ function WallMesh({ wall }: { wall: Wall }) {
             [-1, 1],
           ];
 
+          const wp = sampleWallPointAndAngle(cx);
           return (
-            <group key={`wall-op-handles-${op.id}`}>
+            <group key={`wall-op-handles-${op.id}`} position={[cx, cy, wp.z]} rotation={[0, wp.yaw, 0]}>
               <mesh
-                position={[cx, cy, handleZ]}
+                position={[0, 0, handleZ]}
                 onPointerDown={(e) => startWallPlaneDrag(e, "move")}
               >
                 <planeGeometry args={[op.width_m, op.height_m]} />
@@ -1020,7 +1205,7 @@ function WallMesh({ wall }: { wall: Wall }) {
                 />
               </mesh>
               <mesh
-                position={[cx, cy, -handleZ]}
+                position={[0, 0, -handleZ]}
                 onPointerDown={(e) => startWallPlaneDrag(e, "move")}
               >
                 <planeGeometry args={[op.width_m, op.height_m]} />
@@ -1036,8 +1221,8 @@ function WallMesh({ wall }: { wall: Wall }) {
                 <mesh
                   key={`wall-op-corner-${op.id}-${cIdx}`}
                   position={[
-                    cx + sx * (op.width_m / 2),
-                    cy + sy * (op.height_m / 2),
+                    sx * (op.width_m / 2),
+                    sy * (op.height_m / 2),
                     handleZ,
                   ]}
                   onPointerDown={(e) => startWallPlaneDrag(e, { sx, sy })}
@@ -1079,6 +1264,26 @@ function WallMesh({ wall }: { wall: Wall }) {
       {wall.openings
         .filter((o) => o.type === "window")
         .map((op) => {
+          if (isShapedWall && wallShape !== "zigzag") {
+            const freq = Math.max(
+              1,
+              Math.min(12, Math.round(wall.wave_frequency ?? (wallShape === "wave" ? 2 : 1)))
+            );
+            const polySides = Math.max(3, Math.min(12, Math.round(wall.polygon_sides ?? 6)));
+            return (
+              <CurvedWindowPane
+                key={`${wall.id}-glass-${op.id}`}
+                opening={op}
+                length={length}
+                wallThickness={wall.thickness_m}
+                wallShape={wallShape}
+                curveAmp={curveAmp}
+                freq={freq}
+                polySides={polySides}
+              />
+            );
+          }
+
           const cx = op.offset_m + op.width_m / 2 - length / 2;
           const cy = op.sill_height_m + op.height_m / 2;
           const wp = sampleWallPointAndAngle(cx);

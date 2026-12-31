@@ -158,7 +158,23 @@ export default function SignupPage() {
             />
             <span>
               I agree to the{" "}
-              <span className="text-[#7ee85a] underline underline-offset-2">Terms &amp; Conditions</span>
+              <Link
+                href="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#7ee85a] underline underline-offset-2 hover:text-white"
+              >
+                Terms &amp; Conditions
+              </Link>{" "}
+              and{" "}
+              <Link
+                href="/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#7ee85a] underline underline-offset-2 hover:text-white"
+              >
+                Privacy Policy
+              </Link>
             </span>
           </label>
 

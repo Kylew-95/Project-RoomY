@@ -1,3 +1,9 @@
+"""SQLite database connection, schema initialization, and JSON helpers.
+
+Manages the local database tables (users, projects, jobs, stripe_events, and
+security_audit_logs) along with safe column migrations and connection scoping.
+"""
+
 from __future__ import annotations
 
 import json
@@ -11,10 +17,12 @@ from config import settings
 
 
 def utc_now_iso() -> str:
+    """Return the current UTC timestamp formatted as an ISO-8601 string."""
     return datetime.now(timezone.utc).isoformat()
 
 
 def get_db_path() -> Path:
+    """Resolve and ensure the parent directory exists for the configured SQLite database path."""
     path = Path(settings.database_path)
     if not path.is_absolute():
         path = Path(__file__).resolve().parent / path
@@ -23,6 +31,7 @@ def get_db_path() -> Path:
 
 
 def init_db() -> None:
+    """Create all required tables and indexes and apply safe schema migrations on startup."""
     with get_connection() as conn:
         conn.executescript(
             """
@@ -78,6 +87,17 @@ def init_db() -> None:
             );
 
             CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status);
+
+            CREATE TABLE IF NOT EXISTS security_audit_logs (
+                id TEXT PRIMARY KEY,
+                user_id TEXT,
+                action TEXT NOT NULL,
+                metadata_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_security_audit_logs_user_created
+                ON security_audit_logs(user_id, created_at DESC);
             """
         )
         # Safely migrate existing SQLite `users` table with new billing/quota columns
@@ -98,6 +118,7 @@ def init_db() -> None:
 
 @contextmanager
 def get_connection() -> Iterator[sqlite3.Connection]:
+    """Yield a SQLite connection configured with row-dict access and foreign key enforcement."""
     conn = sqlite3.connect(str(get_db_path()), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
@@ -121,6 +142,7 @@ def default_empty_scene() -> dict:
 
 
 def parse_json_field(raw: str | None, fallback: dict | list | None = None):
+    """Safely deserialize a JSON text column, returning ``fallback`` if empty or invalid."""
     if not raw:
         return fallback
     try:
