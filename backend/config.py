@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     frontend_url: str = "http://localhost:3000"
 
+    # Admin Dashboard access allowlist (comma-separated emails)
+    admin_emails: str = ""
+
+    @property
+    def admin_email_list(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails.split(",") if e.strip()}
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

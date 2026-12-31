@@ -95,6 +95,61 @@ export const api = {
     });
   },
 
+  // Admin Dashboard (protected by ADMIN_EMAILS on backend)
+  adminOverview: () =>
+    apiFetch<{
+      metrics: {
+        total_users: number;
+        active_paid: number;
+        total_projects: number;
+        total_ai_credits_used: number;
+        total_bonus_credits: number;
+      };
+      audit_logs: {
+        id: string;
+        user_id: string | null;
+        action: string;
+        metadata: Record<string, unknown>;
+        created_at: string;
+      }[];
+    }>("/api/admin/overview"),
+  adminListUsers: (q = "") =>
+    apiFetch<
+      {
+        id: string;
+        email: string;
+        full_name: string;
+        plan: string;
+        subscription_status: string;
+        stripe_customer_id: string | null;
+        stripe_subscription_id: string | null;
+        ai_credits_used: number;
+        bonus_ai_credits: number;
+        uploads_used: number;
+        created_at: string;
+        updated_at: string;
+      }[]
+    >(`/api/admin/users?q=${encodeURIComponent(q)}`),
+  adminAdjustCredits: (userId: string, delta: number) =>
+    apiFetch<{ user_id: string; bonus_ai_credits: number }>(`/api/admin/users/${userId}/credits`, {
+      method: "POST",
+      body: JSON.stringify({ delta }),
+    }),
+  adminUpdatePlan: (
+    userId: string,
+    payload: { plan: string; subscription_status: string; stripe_seats?: number }
+  ) =>
+    apiFetch<{
+      user_id: string;
+      plan: string;
+      subscription_status: string;
+      stripe_updated: boolean;
+      message: string;
+    }>(`/api/admin/users/${userId}/plan`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   // Profile & Data Subject Rights
   updateProfile: (payload: { full_name?: string; current_password?: string; new_password?: string }) =>
     apiFetch<User>("/api/users/me", {
