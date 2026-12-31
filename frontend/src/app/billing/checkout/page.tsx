@@ -414,33 +414,27 @@ export default function CustomCheckoutPage() {
           </button>
         </div>
 
-        {/* Active Tab Body — keep Stripe Elements mounted so switching tabs never re-fetches wallets */}
-        <div className="relative mt-4">
-          <div
-            aria-hidden={tab !== "payment"}
-            className={
-              tab === "payment"
-                ? "visible relative opacity-100"
-                : "invisible pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0"
-            }
-          >
-            {fetching ? (
-              <div className="flex h-40 flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[#171717] text-xs text-white/50">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-[#7ee85a]" />
-                <span>Loading payment methods...</span>
-              </div>
-            ) : serverError ? (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{serverError}</span>
-              </div>
-            ) : stripePromise && elementsOptions ? (
-              <Elements stripe={stripePromise} options={elementsOptions}>
-                <CheckoutForm plan={plan} amountLabel={displayAmount} />
-              </Elements>
-            ) : null}
-          </div>
-          <div className={tab === "details" ? "block" : "hidden"}>
+        {/* Active Tab Body — unmount Stripe Elements on Plan Details so Google Pay iframe never leaves a ghost artifact */}
+        <div className="mt-4">
+          {tab === "payment" ? (
+            <div>
+              {fetching ? (
+                <div className="flex h-40 flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[#171717] text-xs text-white/50">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-[#7ee85a]" />
+                  <span>Loading payment methods...</span>
+                </div>
+              ) : serverError ? (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{serverError}</span>
+                </div>
+              ) : stripePromise && elementsOptions ? (
+                <Elements stripe={stripePromise} options={elementsOptions}>
+                  <CheckoutForm plan={plan} amountLabel={displayAmount} />
+                </Elements>
+              ) : null}
+            </div>
+          ) : (
             <div className="space-y-4 rounded-xl border border-white/[0.06] bg-[#171717] p-4 text-sm">
               <div>
                 <p className="text-[11px] text-white/45">Description</p>
@@ -466,7 +460,7 @@ export default function CustomCheckoutPage() {
                 </ul>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
