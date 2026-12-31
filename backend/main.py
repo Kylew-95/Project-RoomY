@@ -26,7 +26,7 @@ logger = logging.getLogger("roomy.security")
 _RATE_LIMIT_WINDOW_S = 60.0
 _RATE_LIMIT_DEFAULT = 180
 _RATE_LIMIT_SENSITIVE = 30
-_SENSITIVE_PREFIXES = ("/api/auth", "/api/users/me/export", "/api/users/me")
+_SENSITIVE_PREFIXES = ("/api/auth", "/api/admin/login", "/api/users/me/export", "/api/users/me")
 _EXEMPT_PATHS = ("/api/health", "/api/billing/webhook")
 _rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
@@ -106,6 +106,7 @@ app.include_router(users.router)
 app.include_router(projects.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
+app.include_router(admin.console_router)
 app.include_router(furniture.router)
 app.include_router(floorplan.router)
 app.include_router(ai_builder.router)
