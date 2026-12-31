@@ -41,6 +41,11 @@ const PATTERNS: { id: FlooringPattern; label: string }[] = [
   { id: "diagonal", label: "Diagonal" },
   { id: "grid", label: "Grid" },
   { id: "brick", label: "Brick" },
+  { id: "roof_slate", label: "Roof Slate" },
+  { id: "roof_terracotta", label: "Terracotta Roof" },
+  { id: "roof_shingle", label: "Roof Shingle" },
+  { id: "roof_metal", label: "Metal Standing Seam" },
+  { id: "stone_cobble", label: "Exterior Cobble" },
 ];
 
 // Standardized Inspector typography hierarchy

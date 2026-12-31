@@ -11,7 +11,12 @@ export type FlooringPattern =
   | "diagonal"
   | "parquet"
   | "grid"
-  | "brick";
+  | "brick"
+  | "roof_slate"
+  | "roof_terracotta"
+  | "roof_shingle"
+  | "roof_metal"
+  | "stone_cobble";
 export type ScaleMode = "design" | "exact";
 
 /** Shared UV transform options applied uniformly across Walls, Stairs, and Dividers. */

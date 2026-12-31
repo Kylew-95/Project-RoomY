@@ -923,12 +923,26 @@ function WallMesh({ wall }: { wall: Wall }) {
                   let nx = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.x) : hitPoint.x;
                   let nz = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.z) : hitPoint.z;
 
+                  // Ortho/axis straightness lock against the wall's own anchor endpoint (keeps walls dead-straight!)
+                  if (!e.shiftKey && !e.altKey) {
+                    const ORTHO_SNAP_M = 0.22;
+                    const anchorX = end === "start" ? wall.x2 : wall.x1;
+                    const anchorZ = end === "start" ? wall.z2 : wall.z1;
+                    if (Math.abs(nz - anchorZ) <= ORTHO_SNAP_M) {
+                      nz = anchorZ;
+                    }
+                    if (Math.abs(nx - anchorX) <= ORTHO_SNAP_M) {
+                      nx = anchorX;
+                    }
+                  }
+
                   // Magnetic snapping to other wall endpoints, midpoints, and floor edges (tight enough to not fight grid corners)
                   if (snapWalls && !e.shiftKey && !e.altKey) {
                     const ENDPOINT_SNAP_M = CORNER_SNAP_THRESHOLD_M;
                     let bestDist = ENDPOINT_SNAP_M;
                     let snapX = nx;
                     let snapZ = nz;
+                    let hitExactCorner = false;
                     for (const other of allWalls) {
                       if (other.id === wall.id) continue;
                       for (const op of [
@@ -941,18 +955,21 @@ function WallMesh({ wall }: { wall: Wall }) {
                           bestDist = dist;
                           snapX = op.x;
                           snapZ = op.z;
+                          hitExactCorner = true;
                         }
                       }
                     }
-                    const stateNow = useSceneStore.getState().scene;
-                    const floorsNow = [
-                      ...(stateNow.flooring ? [stateNow.flooring] : []),
-                      ...(stateNow.floorings || []),
-                    ];
-                    const flSnap = findNearestFloorEdgeSnap(hitPoint.x, hitPoint.z, floorsNow, bestDist);
-                    if (flSnap) {
-                      snapX = hitPoint.x + flSnap.dx;
-                      snapZ = hitPoint.z + flSnap.dz;
+                    if (!hitExactCorner) {
+                      const stateNow = useSceneStore.getState().scene;
+                      const floorsNow = [
+                        ...(stateNow.flooring ? [stateNow.flooring] : []),
+                        ...(stateNow.floorings || []),
+                      ];
+                      const flSnap = findNearestFloorEdgeSnap(hitPoint.x, hitPoint.z, floorsNow, bestDist);
+                      if (flSnap) {
+                        snapX = hitPoint.x + flSnap.dx;
+                        snapZ = hitPoint.z + flSnap.dz;
+                      }
                     }
                     nx = snapX;
                     nz = snapZ;

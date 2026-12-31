@@ -184,6 +184,88 @@ function createPatternCanvas(pattern: FlooringPattern, baseColor: string, groutC
         ctx.fill();
       }
     }
+  } else if (pattern === "roof_slate" || pattern === "roof_shingle") {
+    const rows = pattern === "roof_slate" ? 8 : 10;
+    const cols = pattern === "roof_slate" ? 6 : 8;
+    const rh = size / rows;
+    const cw = size / cols;
+    for (let r = 0; r < rows; r++) {
+      const offset = r % 2 === 0 ? 0 : cw / 2;
+      // Subtle drop shadow line under each overlapping shingle row
+      ctx.fillStyle = "rgba(0,0,0,0.38)";
+      ctx.fillRect(0, (r + 1) * rh - 3, size, 3);
+      for (let c = -1; c <= cols; c++) {
+        const px = c * cw + offset + 1;
+        const py = r * rh + 1;
+        const pw = cw - 2;
+        const ph = rh - 3;
+        const v = pattern === "roof_slate" ? 0.8 + ((r * 7 + c * 3 + 11) % 5) * 0.08 : 0.86 + ((r * 5 + c * 9 + 7) % 4) * 0.07;
+        ctx.fillStyle = shade(baseColor, v);
+        ctx.fillRect(px, py, pw, ph);
+        // Subtle bevel highlight near top edge of each tile
+        ctx.fillStyle = "rgba(255,255,255,0.06)";
+        ctx.fillRect(px, py, pw, 2);
+      }
+    }
+  } else if (pattern === "roof_terracotta") {
+    const cols = 8;
+    const rows = 8;
+    const cw = size / cols;
+    const rh = size / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const px = c * cw;
+        const py = r * rh;
+        const grad = ctx.createLinearGradient(px, py, px + cw, py);
+        const v = 0.92 + ((r * 3 + c) % 3) * 0.06;
+        grad.addColorStop(0, shade(baseColor, 0.72 * v));
+        grad.addColorStop(0.5, shade(baseColor, 1.15 * v));
+        grad.addColorStop(1, shade(baseColor, 0.68 * v));
+        ctx.fillStyle = grad;
+        ctx.fillRect(px + 1, py, cw - 2, rh - 2);
+        // Row overlap shadow
+        ctx.fillStyle = "rgba(0,0,0,0.3)";
+        ctx.fillRect(px, py + rh - 3, cw, 3);
+      }
+    }
+  } else if (pattern === "roof_metal") {
+    const panels = 6;
+    const pw = size / panels;
+    for (let c = 0; c < panels; c++) {
+      const px = c * pw;
+      const grad = ctx.createLinearGradient(px, 0, px + pw, 0);
+      grad.addColorStop(0, shade(baseColor, 0.92));
+      grad.addColorStop(0.5, shade(baseColor, 1.06));
+      grad.addColorStop(1, shade(baseColor, 0.9));
+      ctx.fillStyle = grad;
+      ctx.fillRect(px, 0, pw, size);
+      // Standing seam ridge
+      ctx.fillStyle = shade(baseColor, 0.62);
+      ctx.fillRect(px, 0, 5, size);
+      ctx.fillStyle = "rgba(255,255,255,0.16)";
+      ctx.fillRect(px + 5, 0, 3, size);
+    }
+  } else if (pattern === "stone_cobble") {
+    const rows = 8;
+    const cols = 6;
+    const rh = size / rows;
+    const cw = size / cols;
+    ctx.fillStyle = shade(baseColor, 0.55);
+    ctx.fillRect(0, 0, size, size);
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 === 0 ? 0 : cw * 0.45;
+      for (let c = -1; c <= cols; c++) {
+        const px = c * cw + off + 4;
+        const py = r * rh + 4;
+        const pw = cw - 8;
+        const ph = rh - 8;
+        const v = 0.85 + ((r * 11 + c * 5 + 13) % 5) * 0.08;
+        ctx.fillStyle = shade(baseColor, v);
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 10);
+        ctx.fill();
+      }
+    }
   }
 
   return canvas;
