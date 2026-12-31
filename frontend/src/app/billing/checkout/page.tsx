@@ -400,7 +400,12 @@ export default function CustomCheckoutPage() {
           </button>
           <button
             type="button"
-            onClick={() => setTab("details")}
+            onClick={() => {
+              if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+              }
+              setTab("details");
+            }}
             className={`h-8 rounded-lg text-xs font-medium transition ${
               tab === "details" ? "bg-[#2a2a2c] text-white shadow-sm" : "text-white/50 hover:text-white/80"
             }`}
@@ -410,8 +415,15 @@ export default function CustomCheckoutPage() {
         </div>
 
         {/* Active Tab Body — keep Stripe Elements mounted so switching tabs never re-fetches wallets */}
-        <div className="mt-4">
-          <div className={tab === "payment" ? "block" : "hidden"}>
+        <div className="relative mt-4">
+          <div
+            aria-hidden={tab !== "payment"}
+            className={
+              tab === "payment"
+                ? "visible relative opacity-100"
+                : "invisible pointer-events-none absolute inset-x-0 top-0 h-0 overflow-hidden opacity-0"
+            }
+          >
             {fetching ? (
               <div className="flex h-40 flex-col items-center justify-center gap-3 rounded-xl border border-white/[0.06] bg-[#171717] text-xs text-white/50">
                 <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-[#7ee85a]" />
