@@ -748,6 +748,19 @@ export function Blueprint2DView() {
                     <line x1={p.x - Math.min(w, d) / 2} y1={p.y} x2={p.x + Math.min(w, d) / 2} y2={p.y} stroke="#0f172a" strokeWidth={1.5} />
                     <line x1={p.x} y1={p.y - Math.min(w, d) / 2} x2={p.x} y2={p.y + Math.min(w, d) / 2} stroke="#0f172a" strokeWidth={1.5} />
                   </g>
+                ) : f.shape === "hollow_box" ? (
+                  <rect
+                    x={p.x - w / 2}
+                    y={p.y - d / 2}
+                    width={w}
+                    height={d}
+                    transform={`rotate(${-f.rotation_y_deg} ${p.x} ${p.y})`}
+                    fill={f.color || "#64748b"}
+                    fillOpacity={0.14}
+                    stroke={isSel ? "#7ee85a" : "#0f172a"}
+                    strokeWidth={isSel ? 3 : 2.5}
+                    rx={2}
+                  />
                 ) : (
                   <rect
                     x={p.x - w / 2}
