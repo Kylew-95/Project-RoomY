@@ -105,7 +105,16 @@ export interface Divider {
   locked?: boolean;
 }
 
-export type FurnitureShape = "box" | "cylinder" | "l_shape" | "arch_block" | "stairs" | "column" | "hollow_box";
+export type FurnitureShape =
+  | "box"
+  | "cylinder"
+  | "l_shape"
+  | "arch_block"
+  | "stairs"
+  | "column"
+  | "hollow_box"
+  | "revolving_door"
+  | "auto_door";
 
 export interface FurnitureItem {
   id: string;

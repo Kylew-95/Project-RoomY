@@ -830,6 +830,8 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                     { name: "Elevator Shaft", shape: "hollow_box" as const, w: 2.4, d: 2.4, h: 3.2, color: "#475569", curve: 0 },
                     { name: "Skybridge", shape: "hollow_box" as const, w: 8.0, d: 2.6, h: 2.6, color: "#cbd5e1", curve: 0 },
                     { name: "Penthouse Room", shape: "box" as const, w: 6.0, d: 5.0, h: 3.0, color: "#e2e8f0", curve: 0 },
+                    { name: "Revolving Door", shape: "revolving_door" as const, w: 2.4, d: 2.4, h: 2.6, color: "#475569", curve: 0 },
+                    { name: "Automatic Door", shape: "auto_door" as const, w: 2.8, d: 0.25, h: 2.4, color: "#334155", curve: 0 },
                   ],
                 },
                 {

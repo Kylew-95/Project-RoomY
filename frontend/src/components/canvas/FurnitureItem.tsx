@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { ThreeEvent, useThree } from "@react-three/fiber";
+import { ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { resolveAssetUrl } from "@/lib/api";
 import { applyDragSnapping, isOutsideRoomBounds } from "@/lib/snapping";
@@ -11,6 +11,194 @@ import { useMappedTexture, getVariationNoiseMap } from "@/lib/useMappedTexture";
 import { useSceneStore } from "@/store/useSceneStore";
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/**
+ * Animated 3D Revolving Door assembly with outer brushed-metal canopy, curved
+ * open-entry glass arcs, central shaft, and four radiating glass door wings.
+ * Click the door to pause or resume spinning.
+ */
+function RevolvingDoorMesh({
+  width,
+  depth,
+  height,
+  frameColor,
+}: {
+  width: number;
+  depth: number;
+  height: number;
+  frameColor: string;
+}) {
+  const rotorRef = useRef<THREE.Group>(null);
+  const [spinning, setSpinning] = useState(true);
+  const radius = Math.max(0.5, Math.min(width, depth) / 2);
+  const canopyH = Math.min(0.18, height * 0.09);
+  const wingH = Math.max(0.4, height - canopyH - 0.04);
+  const wingW = radius * 0.9;
+
+  useFrame((_, delta) => {
+    if (spinning && rotorRef.current) {
+      rotorRef.current.rotation.y += delta * 0.7;
+    }
+  });
+
+  return (
+    <group
+      onClick={(e) => {
+        if (useSceneStore.getState().orbitMode) return;
+        e.stopPropagation();
+        setSpinning((v) => !v);
+      }}
+    >
+      {/* Top canopy drum cap */}
+      <mesh position={[0, height - canopyH / 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[radius, radius, canopyH, 32]} />
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.6} />
+      </mesh>
+      {/* Slim floor ring track */}
+      <mesh position={[0, 0.02, 0]} receiveShadow>
+        <cylinderGeometry args={[radius, radius, 0.04, 32]} />
+        <meshStandardMaterial color="#1f2937" roughness={0.5} metalness={0.4} />
+      </mesh>
+      {/* Two curved side glass drum walls leaving wide front/back walkthrough openings */}
+      {[Math.PI * 0.22, Math.PI * 1.22].map((startAng, idx) => (
+        <mesh key={idx} position={[0, 0.04 + wingH / 2, 0]}>
+          <cylinderGeometry args={[radius * 0.98, radius * 0.98, wingH, 20, 1, true, startAng, Math.PI * 0.56]} />
+          <meshStandardMaterial
+            color="#bae6fd"
+            transparent
+            opacity={0.32}
+            roughness={0.08}
+            metalness={0.1}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ))}
+      {/* Rotating 4-wing glass door assembly */}
+      <group ref={rotorRef} position={[0, 0.04, 0]}>
+        <mesh position={[0, wingH / 2, 0]} castShadow>
+          <cylinderGeometry args={[0.06, 0.06, wingH, 16]} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.85} />
+        </mesh>
+        {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((ang, i) => (
+          <group key={i} rotation={[0, ang, 0]}>
+            <mesh position={[wingW / 2, wingH / 2, 0]}>
+              <boxGeometry args={[wingW, wingH - 0.04, 0.025]} />
+              <meshStandardMaterial color="#bae6fd" transparent opacity={0.42} roughness={0.08} metalness={0.1} />
+            </mesh>
+            {/* Outer vertical metal stile */}
+            <mesh position={[wingW, wingH / 2, 0]}>
+              <boxGeometry args={[0.045, wingH, 0.045]} />
+              <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} />
+            </mesh>
+            {/* Horizontal push bar */}
+            <mesh position={[wingW * 0.52, wingH * 0.45, 0.03]}>
+              <boxGeometry args={[wingW * 0.65, 0.035, 0.03]} />
+              <meshStandardMaterial color="#e2e8f0" roughness={0.25} metalness={0.85} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/**
+ * Animated 3D Automatic Sliding Door assembly with overhead motion-sensor
+ * header, outer frame jambs, fixed glass sidelights, and two center sliding
+ * glass leaves. Click the door to smoothly slide open or closed.
+ */
+function AutoSlidingDoorMesh({
+  width,
+  depth,
+  height,
+  frameColor,
+}: {
+  width: number;
+  depth: number;
+  height: number;
+  frameColor: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const leftRef = useRef<THREE.Group>(null);
+  const rightRef = useRef<THREE.Group>(null);
+
+  const safeW = Math.max(1.2, width);
+  const frameD = Math.max(0.12, Math.min(0.4, depth));
+  const headerH = Math.min(0.22, height * 0.12);
+  const leafH = Math.max(0.6, height - headerH);
+  const panelW = safeW / 4;
+  const maxSlide = panelW * 0.88;
+
+  useFrame((_, delta) => {
+    const target = open ? maxSlide : 0;
+    const speed = Math.min(1, delta * 6);
+    if (leftRef.current) {
+      leftRef.current.position.x = THREE.MathUtils.lerp(leftRef.current.position.x, -panelW / 2 - target, speed);
+    }
+    if (rightRef.current) {
+      rightRef.current.position.x = THREE.MathUtils.lerp(rightRef.current.position.x, panelW / 2 + target, speed);
+    }
+  });
+
+  return (
+    <group
+      onClick={(e) => {
+        if (useSceneStore.getState().orbitMode) return;
+        e.stopPropagation();
+        setOpen((v) => !v);
+      }}
+    >
+      {/* Overhead automatic operator header beam */}
+      <mesh position={[0, height - headerH / 2, 0]} castShadow>
+        <boxGeometry args={[safeW, headerH, frameD]} />
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.6} />
+      </mesh>
+      {/* Motion sensor module */}
+      <mesh position={[0, height - headerH / 2, frameD / 2 + 0.025]}>
+        <boxGeometry args={[0.32, 0.07, 0.05]} />
+        <meshStandardMaterial color="#09090b" roughness={0.25} metalness={0.5} />
+      </mesh>
+      {/* Left & right outer vertical jambs */}
+      <mesh position={[-safeW / 2 + 0.04, leafH / 2, 0]} castShadow>
+        <boxGeometry args={[0.08, leafH, frameD]} />
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.6} />
+      </mesh>
+      <mesh position={[safeW / 2 - 0.04, leafH / 2, 0]} castShadow>
+        <boxGeometry args={[0.08, leafH, frameD]} />
+        <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.6} />
+      </mesh>
+      {/* Fixed outer glass sidelights */}
+      {[-panelW * 1.5, panelW * 1.5].map((sx, i) => (
+        <mesh key={i} position={[sx, leafH / 2, -0.02]}>
+          <boxGeometry args={[panelW - 0.06, leafH, 0.022]} />
+          <meshStandardMaterial color="#bae6fd" transparent opacity={0.28} roughness={0.08} metalness={0.1} />
+        </mesh>
+      ))}
+      {/* Left sliding glass door leaf */}
+      <group ref={leftRef} position={[-panelW / 2, leafH / 2, 0.02]}>
+        <mesh>
+          <boxGeometry args={[panelW - 0.02, leafH - 0.04, 0.03]} />
+          <meshStandardMaterial color="#bae6fd" transparent opacity={0.44} roughness={0.08} metalness={0.12} />
+        </mesh>
+        <mesh position={[panelW / 2 - 0.03, 0, 0]}>
+          <boxGeometry args={[0.04, leafH, 0.045]} />
+          <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} />
+        </mesh>
+      </group>
+      {/* Right sliding glass door leaf */}
+      <group ref={rightRef} position={[panelW / 2, leafH / 2, 0.02]}>
+        <mesh>
+          <boxGeometry args={[panelW - 0.02, leafH - 0.04, 0.03]} />
+          <meshStandardMaterial color="#bae6fd" transparent opacity={0.44} roughness={0.08} metalness={0.12} />
+        </mesh>
+        <mesh position={[-panelW / 2 + 0.03, 0, 0]}>
+          <boxGeometry args={[0.04, leafH, 0.045]} />
+          <meshStandardMaterial color={frameColor} roughness={0.35} metalness={0.65} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
 
 /** Disposes a procedurally created BufferGeometry when replaced or unmounted to prevent GPU memory leaks. */
 function AutoDisposeGeo({ geometry }: { geometry: THREE.BufferGeometry | null }) {
@@ -409,7 +597,11 @@ export function FurnitureItemMesh({ item }: { item: FurnitureItemType }) {
           position={[0, item.flip_v ? item.height_m : 0, 0]}
           scale={[item.flip_h ? -1 : 1, item.flip_v ? -1 : 1, 1]}
         >
-          {(item.shape === "cylinder") ? (
+          {(item.shape === "revolving_door") ? (
+            <RevolvingDoorMesh width={item.width_m} depth={item.depth_m} height={item.height_m} frameColor={outOfBounds ? "#ef4444" : item.color} />
+          ) : item.shape === "auto_door" ? (
+            <AutoSlidingDoorMesh width={item.width_m} depth={item.depth_m} height={item.height_m} frameColor={outOfBounds ? "#ef4444" : item.color} />
+          ) : (item.shape === "cylinder") ? (
             <mesh position={[0, item.height_m / 2, 0]} castShadow receiveShadow>
               <cylinderGeometry
                 args={[
