@@ -3394,17 +3394,46 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                 variant="secondary"
                 className="h-7 w-full text-[10px]"
                 onClick={() => {
-                  if (scene.walls.length > 0) {
+                  const visibleWalls = scene.walls.filter((w) => !w.hidden);
+                  if (visibleWalls.length > 0) {
+                    const floorY = activeFloor.y ?? 0;
+                    const levelWalls = visibleWalls.filter(
+                      (w) => Math.abs((w.y ?? 0) - floorY) <= 1.5
+                    );
+                    const targetWalls = levelWalls.length > 0 ? levelWalls : visibleWalls;
                     let minX = Infinity;
                     let maxX = -Infinity;
                     let minZ = Infinity;
                     let maxZ = -Infinity;
-                    for (const w of scene.walls) {
-                      const ht = w.thickness_m / 2;
-                      minX = Math.min(minX, w.x1 - ht, w.x2 - ht);
-                      maxX = Math.max(maxX, w.x1 + ht, w.x2 + ht);
-                      minZ = Math.min(minZ, w.z1 - ht, w.z2 - ht);
-                      maxZ = Math.max(maxZ, w.z1 + ht, w.z2 + ht);
+                    for (const w of targetWalls) {
+                      const dx = w.x2 - w.x1;
+                      const dz = w.z2 - w.z1;
+                      const len = Math.hypot(dx, dz) || 1;
+                      const nx = -dz / len;
+                      const nz = dx / len;
+                      const wallShape = w.shape || "straight";
+                      const curveAmp = w.curve_m ?? (wallShape === "straight" ? 0 : 1.0);
+                      const freq = Math.max(
+                        1,
+                        Math.min(12, Math.round(w.wave_frequency ?? (wallShape === "wave" ? 2 : 1)))
+                      );
+                      const samples = wallShape === "straight" ? 1 : 32;
+                      // Use wall centerline (not outer ±ht) so the floor stays tucked cleanly inside walls & rounded corners
+                      for (let i = 0; i <= samples; i++) {
+                        const t = i / samples;
+                        let off = 0;
+                        if (wallShape === "curve" || wallShape === "polygon") {
+                          off = 4 * curveAmp * t * (1 - t);
+                        } else if (wallShape === "s_curve" || wallShape === "wave") {
+                          off = curveAmp * Math.sin(t * Math.PI * 2 * freq);
+                        }
+                        const px = w.x1 + t * dx + nx * off;
+                        const pz = w.z1 + t * dz + nz * off;
+                        minX = Math.min(minX, px);
+                        maxX = Math.max(maxX, px);
+                        minZ = Math.min(minZ, pz);
+                        maxZ = Math.max(maxZ, pz);
+                      }
                     }
                     const wallW = maxX - minX;
                     const wallD = maxZ - minZ;
@@ -3422,7 +3451,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   }
                 }}
               >
-                Snap Floor to Walls
+                Snap Floor to Walls (Exact Fit)
               </Button>
               <Button
                 type="button"
