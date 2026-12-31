@@ -10,7 +10,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ImagePlus, Play, Sparkles, X } from "lucide-react";
+import { ChevronDown, ImagePlus, Play, Settings2, Sparkles, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSceneStore } from "@/store/useSceneStore";
 import type { FlooringConfig, FurnitureItem, Wall } from "@/lib/types";
@@ -39,6 +39,7 @@ export function AiSceneBuilderModal({ open, onClose }: AiSceneBuilderModalProps)
   const [timelapse, setTimelapse] = useState(true);
   const [stepMs, setStepMs] = useState(180);
   const [replaceScene, setReplaceScene] = useState(true);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progressMsg, setProgressMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -196,37 +197,56 @@ export function AiSceneBuilderModal({ open, onClose }: AiSceneBuilderModalProps)
             />
           </div>
 
-          <div className="grid gap-3 rounded-xl border border-white/10 bg-[#141414] p-3.5 text-xs sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center gap-2 text-white/80">
-              <input
-                type="checkbox"
-                checked={timelapse}
-                onChange={(e) => setTimelapse(e.target.checked)}
-                className="h-4 w-4 accent-[#7ee85a]"
+          <div className="rounded-xl border border-white/10 bg-[#141414]">
+            <button
+              type="button"
+              onClick={() => setOptionsOpen((v) => !v)}
+              aria-expanded={optionsOpen}
+              className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-medium text-white/80 transition hover:text-white"
+            >
+              <span className="flex items-center gap-2">
+                <Settings2 className="h-3.5 w-3.5 text-[#7ee85a]" />
+                Options
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-white/50 transition-transform ${optionsOpen ? "rotate-180" : ""}`}
               />
-              <span>Timelapse build animation</span>
-            </label>
-            <label className="flex cursor-pointer items-center gap-2 text-white/80">
-              <input
-                type="checkbox"
-                checked={replaceScene}
-                onChange={(e) => setReplaceScene(e.target.checked)}
-                className="h-4 w-4 accent-[#7ee85a]"
-              />
-              <span>Replace current canvas</span>
-            </label>
-            {timelapse && (
-              <div className="flex items-center justify-between gap-3 sm:col-span-2">
-                <span className="text-[11px] text-white/55">Step speed ({stepMs} ms/piece)</span>
-                <input
-                  type="range"
-                  min={60}
-                  max={500}
-                  step={20}
-                  value={stepMs}
-                  onChange={(e) => setStepMs(Number(e.target.value))}
-                  className="w-40 accent-[#7ee85a]"
-                />
+            </button>
+
+            {optionsOpen && (
+              <div className="grid gap-3 border-t border-white/10 p-3.5 text-xs sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-2 text-white/80">
+                  <input
+                    type="checkbox"
+                    checked={timelapse}
+                    onChange={(e) => setTimelapse(e.target.checked)}
+                    className="h-4 w-4 accent-[#7ee85a]"
+                  />
+                  <span>Timelapse build animation</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 text-white/80">
+                  <input
+                    type="checkbox"
+                    checked={replaceScene}
+                    onChange={(e) => setReplaceScene(e.target.checked)}
+                    className="h-4 w-4 accent-[#7ee85a]"
+                  />
+                  <span>Replace current canvas</span>
+                </label>
+                {timelapse && (
+                  <div className="flex items-center justify-between gap-3 sm:col-span-2">
+                    <span className="text-[11px] text-white/55">Step speed ({stepMs} ms/piece)</span>
+                    <input
+                      type="range"
+                      min={60}
+                      max={500}
+                      step={20}
+                      value={stepMs}
+                      onChange={(e) => setStepMs(Number(e.target.value))}
+                      className="w-40 accent-[#7ee85a]"
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -256,7 +276,7 @@ export function AiSceneBuilderModal({ open, onClose }: AiSceneBuilderModalProps)
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#7ee85a] px-4 text-xs font-semibold text-[#000001] transition hover:bg-[#94f073] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
-              {busy ? "Building..." : timelapse ? "Generate Timelapse" : "Generate Scene"}
+              {busy ? "Building..." : "Generate Scene"}
             </button>
           </div>
         </form>

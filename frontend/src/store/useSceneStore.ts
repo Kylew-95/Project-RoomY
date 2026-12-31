@@ -51,6 +51,8 @@ interface SceneStore {
   setPickingGroupId: (id: string | null) => void;
   setDraggingObject: (dragging: boolean) => void;
   toggleOrbitMode: () => void;
+  rulerMode: boolean;
+  toggleRulerMode: () => void;
   setViewMode: (mode: ViewMode) => void;
   toggleSnap: (key: keyof SnapSettings) => void;
 
@@ -109,6 +111,7 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   pickingGroupId: null,
   isDraggingObject: false,
   orbitMode: false,
+  rulerMode: false,
   snapSettings: {
     grid: true,
     objects: true,
@@ -178,7 +181,18 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   },
   setPickingGroupId: (pickingGroupId) => set({ pickingGroupId }),
   setDraggingObject: (isDraggingObject) => set({ isDraggingObject }),
-  toggleOrbitMode: () => set((state) => ({ orbitMode: !state.orbitMode, selectedId: !state.orbitMode ? null : state.selectedId, selectedType: !state.orbitMode ? null : state.selectedType })),
+  toggleOrbitMode: () =>
+    set((state) => ({
+      orbitMode: !state.orbitMode,
+      rulerMode: !state.orbitMode ? false : state.rulerMode,
+      selectedId: !state.orbitMode ? null : state.selectedId,
+      selectedType: !state.orbitMode ? null : state.selectedType,
+    })),
+  toggleRulerMode: () =>
+    set((state) => ({
+      rulerMode: !state.rulerMode,
+      orbitMode: !state.rulerMode ? false : state.orbitMode,
+    })),
   setViewMode: (viewMode) => set({ viewMode }),
   toggleSnap: (key) =>
     set((state) => ({

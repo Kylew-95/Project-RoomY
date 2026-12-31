@@ -923,20 +923,22 @@ function WallMesh({ wall }: { wall: Wall }) {
                   let nx = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.x) : hitPoint.x;
                   let nz = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.z) : hitPoint.z;
 
-                  // Ortho/axis straightness lock against the wall's own anchor endpoint (keeps walls dead-straight!)
+                  // Ortho/axis straightness lock against the wall's own anchor endpoint (keeps walls dead-straight when extending!)
+                  let lockedAxis: "x" | "z" | null = null;
                   if (!e.shiftKey && !e.altKey) {
-                    const ORTHO_SNAP_M = 0.22;
+                    const ORTHO_SNAP_M = 0.25;
                     const anchorX = end === "start" ? wall.x2 : wall.x1;
                     const anchorZ = end === "start" ? wall.z2 : wall.z1;
                     if (Math.abs(nz - anchorZ) <= ORTHO_SNAP_M) {
                       nz = anchorZ;
-                    }
-                    if (Math.abs(nx - anchorX) <= ORTHO_SNAP_M) {
+                      lockedAxis = "z";
+                    } else if (Math.abs(nx - anchorX) <= ORTHO_SNAP_M) {
                       nx = anchorX;
+                      lockedAxis = "x";
                     }
                   }
 
-                  // Magnetic snapping to other wall endpoints, midpoints, and floor edges (tight enough to not fight grid corners)
+                  // Magnetic snapping to other wall endpoints, midpoints, and floor edges (preserves locked ortho axis when extending)
                   if (snapWalls && !e.shiftKey && !e.altKey) {
                     const ENDPOINT_SNAP_M = CORNER_SNAP_THRESHOLD_M;
                     let bestDist = ENDPOINT_SNAP_M;
@@ -953,8 +955,8 @@ function WallMesh({ wall }: { wall: Wall }) {
                         const dist = Math.hypot(op.x - hitPoint.x, op.z - hitPoint.z);
                         if (dist < bestDist) {
                           bestDist = dist;
-                          snapX = op.x;
-                          snapZ = op.z;
+                          snapX = lockedAxis === "x" ? nx : op.x;
+                          snapZ = lockedAxis === "z" ? nz : op.z;
                           hitExactCorner = true;
                         }
                       }
@@ -967,8 +969,8 @@ function WallMesh({ wall }: { wall: Wall }) {
                       ];
                       const flSnap = findNearestFloorEdgeSnap(hitPoint.x, hitPoint.z, floorsNow, bestDist);
                       if (flSnap) {
-                        snapX = hitPoint.x + flSnap.dx;
-                        snapZ = hitPoint.z + flSnap.dz;
+                        snapX = lockedAxis === "x" ? nx : hitPoint.x + flSnap.dx;
+                        snapZ = lockedAxis === "z" ? nz : hitPoint.z + flSnap.dz;
                       }
                     }
                     nx = snapX;

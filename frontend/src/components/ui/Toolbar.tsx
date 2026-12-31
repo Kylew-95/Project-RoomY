@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Save, Sparkles, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Ruler, Save, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiSceneBuilderModal } from "./AiSceneBuilderModal";
 import { ScaleBadge } from "./ScaleBadge";
@@ -51,6 +51,8 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
   const setViewMode = useSceneStore((s) => s.setViewMode);
   const orbitMode = useSceneStore((s) => s.orbitMode);
   const toggleOrbitMode = useSceneStore((s) => s.toggleOrbitMode);
+  const rulerMode = useSceneStore((s) => s.rulerMode);
+  const toggleRulerMode = useSceneStore((s) => s.toggleRulerMode);
   const resetScene = useSceneStore((s) => s.resetScene);
   const undo = useSceneStore((s) => s.undo);
   const redo = useSceneStore((s) => s.redo);
@@ -130,17 +132,6 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
 
         <Button
           size="sm"
-          variant="outline"
-          onClick={() => setAiModalOpen(true)}
-          className="h-8 gap-1.5 border-[#7ee85a]/40 bg-[#7ee85a]/10 text-xs font-medium text-[#7ee85a] hover:bg-[#7ee85a] hover:text-[#000001]"
-          title="Generate a 3D scene from a text prompt or blueprint with optional timelapse animation"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          AI Build
-        </Button>
-
-        <Button
-          size="sm"
           variant={orbitMode ? "default" : "outline"}
           onClick={toggleOrbitMode}
           className={`h-8 gap-1.5 text-xs ${
@@ -152,6 +143,32 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
         >
           <Orbit className="h-3.5 w-3.5" />
           {orbitMode ? "Orbit 360 ON" : "Orbit 360"}
+        </Button>
+
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setAiModalOpen(true)}
+          className="h-8 gap-1.5 border-[#7ee85a]/40 bg-[#7ee85a]/10 text-xs font-medium text-[#7ee85a] hover:bg-[#7ee85a] hover:text-[#000001]"
+          title="Generate a 3D scene from a text prompt or blueprint"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          AI Build
+        </Button>
+
+        <Button
+          size="sm"
+          variant={rulerMode ? "default" : "outline"}
+          onClick={toggleRulerMode}
+          className={`h-8 gap-1.5 text-xs ${
+            rulerMode
+              ? "border-[#7ee85a] bg-[#7ee85a] font-semibold text-[#000001] hover:bg-[#7ee85a]/90"
+              : "border-white/15 hover:border-[#7ee85a]/60 hover:text-[#7ee85a]"
+          }`}
+          title="Ruler tool — click two points in 3D to measure exact distance"
+        >
+          <Ruler className="h-3.5 w-3.5" />
+          {rulerMode ? "Ruler ON" : "Ruler"}
         </Button>
       </div>
 

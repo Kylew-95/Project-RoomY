@@ -6,6 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Grid, OrbitControls } from "@react-three/drei";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { Architecture } from "./Architecture";
+import { RulerTool } from "./RulerTool";
 import { Blueprint2DView } from "./Blueprint2DView";
 import { DistanceGuides } from "./DistanceGuides";
 import { Flooring } from "./Flooring";
@@ -46,6 +47,8 @@ function CameraController() {
 function WalkControls() {
   const { camera, controls } = useThree();
   const orbitMode = useSceneStore((s) => s.orbitMode);
+  const rulerMode = useSceneStore((s) => s.rulerMode);
+  const toggleRulerMode = useSceneStore((s) => s.toggleRulerMode);
   const keysRef = useRef<Set<string>>(new Set());
 
   // When entering Orbit/Walk mode indoors, pull OrbitControls target close (0.35m) ahead of the camera
@@ -220,6 +223,8 @@ export function SceneCanvas({
   const groups = useSceneStore((s) => s.scene.groups);
   const select = useSceneStore((s) => s.select);
   const orbitMode = useSceneStore((s) => s.orbitMode);
+  const rulerMode = useSceneStore((s) => s.rulerMode);
+  const toggleRulerMode = useSceneStore((s) => s.toggleRulerMode);
   const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
 
@@ -278,6 +283,19 @@ export function SceneCanvas({
           );
         })}
       </div>
+      {rulerMode && (
+        <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
+          <span className="h-2 w-2 rounded-full bg-[#7ee85a]" />
+          <span>Ruler active — click two points to measure (hold Shift for freehand)</span>
+          <button
+            type="button"
+            onClick={toggleRulerMode}
+            className="rounded-lg bg-[#7ee85a] px-2.5 py-1 text-[11px] font-semibold text-[#000001] hover:bg-[#94f073]"
+          >
+            Done
+          </button>
+        </div>
+      )}
       {pickingGroup && (
         <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
           <span className="h-2 w-2 rounded-full bg-[#7ee85a]" />
@@ -404,6 +422,7 @@ export function SceneCanvas({
 
         <Flooring />
         <Architecture />
+        <RulerTool />
         <DistanceGuides />
         <group name="furniture-group">
           {furniture
