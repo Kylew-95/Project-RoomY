@@ -342,6 +342,12 @@ function CurvedWindowPane({
   );
 }
 
+/**
+ * Renders the wall spandrel infill mesh around shaped openings (arch, circle,
+ * diamond). When `curveConfig` is provided for a curved/shaped wall, every
+ * vertex is bent along the exact wall curve and normal so the cutout mesh wraps
+ * seamlessly around the curved window.
+ */
 function OpeningShapeSpandrel({
   shape,
   width,
@@ -350,6 +356,7 @@ function OpeningShapeSpandrel({
   bottomY,
   color,
   isSelected,
+  curveConfig,
 }: {
   shape: "arch" | "circle" | "diamond";
   width: number;
@@ -358,6 +365,13 @@ function OpeningShapeSpandrel({
   bottomY: number;
   color: string;
   isSelected: boolean;
+  curveConfig?: {
+    offsetM: number;
+    wallLength: number;
+    wallShape: string;
+    curveAmp: number;
+    freq: number;
+  };
 }) {
   const geometry = useMemo(() => {
     const hw = width / 2;
@@ -389,10 +403,52 @@ function OpeningShapeSpandrel({
       hole.closePath();
     }
     outer.holes.push(hole);
-    const geo = new THREE.ExtrudeGeometry(outer, { depth: thickness, bevelEnabled: false });
+    const geo = new THREE.ExtrudeGeometry(outer, {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 24,
+    });
     geo.translate(0, 0, -thickness / 2);
+
+    if (curveConfig) {
+      const { offsetM, wallLength, wallShape, curveAmp, freq } = curveConfig;
+      const safeLen = Math.max(0.01, wallLength);
+      const zAt = (t: number) => {
+        if (wallShape === "curve" || wallShape === "polygon") return 4 * curveAmp * t * (1 - t);
+        if (wallShape === "s_curve" || wallShape === "wave") return curveAmp * Math.sin(t * Math.PI * 2 * freq);
+        return 0;
+      };
+      const pos = geo.attributes.position;
+      const cx = offsetM + width / 2 - safeLen / 2;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const localX = cx + vx;
+        const t = Math.max(0, Math.min(1, localX / safeLen + 0.5));
+        const eps = 0.002;
+        const t0 = Math.max(0, t - eps);
+        const t1 = Math.min(1, t + eps);
+        const tx = (t1 - t0) * safeLen;
+        const tz = zAt(t1) - zAt(t0);
+        const tLen = Math.hypot(tx, tz) || 1;
+        const nx = -tz / tLen;
+        const nz = tx / tLen;
+        const zCenter = zAt(t);
+        pos.setXYZ(i, localX + nx * vz, vy, zCenter + nz * vz);
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+
     return geo;
-  }, [shape, width, height, thickness]);
+  }, [shape, width, height, thickness, curveConfig]);
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
 
   return (
     <mesh position={[0, bottomY, 0]} geometry={geometry} castShadow receiveShadow>
@@ -1069,9 +1125,35 @@ function WallMesh({ wall }: { wall: Wall }) {
         .filter((o) => (o.shape && o.shape !== "rect") || o.arched)
         .map((op) => {
           const cx = op.offset_m + op.width_m / 2 - length / 2;
-          const wp = sampleWallPointAndAngle(cx);
           const sillH = op.type === "door" && op.has_door !== false ? 0 : op.sill_height_m;
           const effShape = op.shape && op.shape !== "rect" ? op.shape : "arch";
+          const useCurve = isShapedWall && wallShape !== "zigzag";
+          const freq = Math.max(
+            1,
+            Math.min(12, Math.round(wall.wave_frequency ?? (wallShape === "wave" ? 2 : 1)))
+          );
+          if (useCurve) {
+            return (
+              <OpeningShapeSpandrel
+                key={`${wall.id}-shape-${op.id}`}
+                shape={effShape}
+                width={op.width_m}
+                height={Math.min(wall.height_m - sillH, op.height_m)}
+                thickness={wall.thickness_m}
+                bottomY={sillH}
+                color={wall.color}
+                isSelected={isSelected}
+                curveConfig={{
+                  offsetM: op.offset_m,
+                  wallLength: length,
+                  wallShape,
+                  curveAmp,
+                  freq,
+                }}
+              />
+            );
+          }
+          const wp = sampleWallPointAndAngle(cx);
           return (
             <group key={`${wall.id}-shape-${op.id}`} position={[cx, 0, wp.z]} rotation={[0, wp.yaw, 0]}>
               <OpeningShapeSpandrel

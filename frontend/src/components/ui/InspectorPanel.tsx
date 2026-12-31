@@ -149,6 +149,25 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   const [linkPlanks, setLinkPlanks] = React.useState(true);
   const [linkFloor, setLinkFloor] = React.useState(true);
+  const [shiftHeld, setShiftHeld] = React.useState(false);
+
+  React.useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key === "Shift") setShiftHeld(true);
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.key === "Shift") setShiftHeld(false);
+    };
+    const onBlur = () => setShiftHeld(false);
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
   const updateFlooring = useSceneStore((s) => s.updateFlooring);
   const updateFloorById = useSceneStore((s) => s.updateFloorById);
   const setFlooring = useSceneStore((s) => s.setFlooring);
@@ -3471,15 +3490,31 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
               {(activeFloor.floor_shape ?? "rect") === "curved" && (
                 <div className="space-y-2 pt-1.5">
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className={CTRL_LABEL}>Curve / Sweep Angle</span>
-                      <span className={CTRL_LABEL}>{Math.round(activeFloor.curve_deg ?? 90)}°</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={CTRL_LABEL}>
+                        Curve / Sweep Angle{shiftHeld ? " (Fine 0.1°)" : ""}
+                      </span>
+                      <input
+                        type="number"
+                        min={-360}
+                        max={360}
+                        step={shiftHeld ? 0.1 : 0.5}
+                        value={Number((activeFloor.curve_deg ?? 90).toFixed(1))}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v)) {
+                            updateActiveFloor({ curve_deg: Math.max(-360, Math.min(360, v)) });
+                          }
+                        }}
+                        aria-label="Sweep angle in degrees"
+                        className="h-6 w-16 rounded border border-white/15 bg-background px-1.5 text-right text-[10px] text-foreground outline-none focus:border-[#7ee85a]"
+                      />
                     </div>
                     <input
                       type="range"
                       min={-360}
                       max={360}
-                      step={1}
+                      step={shiftHeld ? 0.1 : 1}
                       value={activeFloor.curve_deg ?? 90}
                       onChange={(e) => updateActiveFloor({ curve_deg: Number(e.target.value) })}
                       className="w-full accent-[#7ee85a]"
@@ -4032,7 +4067,55 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                   </CollapsibleSection>
 
                   <CollapsibleSection title="Edge Curves (Match Wall)" defaultOpen={false}>
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fx = activeFloor.x ?? 0;
+                          const fz = activeFloor.z ?? 0;
+                          const hw = (activeFloor.width_m ?? 8) / 2;
+                          const hd = (activeFloor.depth_m ?? 8) / 2;
+                          const edgeCenters: [number, number][] = [
+                            [fx, fz - hd], // Back (-Z)
+                            [fx + hw, fz], // Right (+X)
+                            [fx, fz + hd], // Front (+Z)
+                            [fx - hw, fz], // Left (-X)
+                          ];
+                          const next: [number, number, number, number] = [...edges] as [
+                            number,
+                            number,
+                            number,
+                            number,
+                          ];
+                          const curvedWalls = scene.walls.filter(
+                            (w) => (w.shape || "straight") !== "straight" && Math.abs(w.curve_m ?? 0) >= 0.01
+                          );
+                          let matched = false;
+                          edgeCenters.forEach(([ex, ez], idx) => {
+                            let bestWall: (typeof curvedWalls)[number] | null = null;
+                            let bestDist = 2.0;
+                            for (const w of curvedWalls) {
+                              const mx = (w.x1 + w.x2) / 2;
+                              const mz = (w.z1 + w.z2) / 2;
+                              const d = Math.hypot(mx - ex, mz - ez);
+                              if (d < bestDist) {
+                                bestDist = d;
+                                bestWall = w;
+                              }
+                            }
+                            if (bestWall) {
+                              next[idx] = Number((bestWall.curve_m ?? 0).toFixed(3));
+                              matched = true;
+                            }
+                          });
+                          if (matched) {
+                            updateActiveFloor({ edge_curves_m: next });
+                          }
+                        }}
+                        className="flex h-8 w-full items-center justify-center rounded-md border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-3 text-[11px] font-semibold text-[#7ee85a] transition hover:bg-[#7ee85a] hover:text-[#000001]"
+                      >
+                        Match curvature of the wall
+                      </button>
                       {(["Back Edge (-Z)", "Right Edge (+X)", "Front Edge (+Z)", "Left Edge (-X)"] as const).map(
                         (label, idx) => (
                           <label key={label} className="block space-y-0.5">
