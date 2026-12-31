@@ -75,6 +75,26 @@ export const api = {
   authConfig: () => apiFetch<{ provider: string; configured: boolean }>("/api/auth/config"),
   me: () => apiFetch<User>("/api/auth/me"),
 
+  // AI Prompt & Blueprint to 3D Scene Builder
+  buildSceneWithAI: (prompt: string, file?: File | null) => {
+    const form = new FormData();
+    form.append("prompt", prompt);
+    if (file) form.append("file", file);
+    return apiFetch<{
+      status: "completed" | "unavailable";
+      message: string;
+      scene: {
+        summary: string;
+        walls: import("./types").Wall[];
+        floorings: import("./types").FlooringConfig[];
+        furniture: import("./types").FurnitureItem[];
+      } | null;
+    }>("/api/ai/build-scene", {
+      method: "POST",
+      body: form,
+    });
+  },
+
   // Profile & Data Subject Rights
   updateProfile: (payload: { full_name?: string; current_password?: string; new_password?: string }) =>
     apiFetch<User>("/api/users/me", {

@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from config import STATIC_DIR, settings
 from db import init_db
-from routers import auth, billing, flooring, floorplan, furniture, projects, room_vision, users
+from routers import ai_builder, auth, billing, flooring, floorplan, furniture, projects, room_vision, users
 
 logger = logging.getLogger("roomy.security")
 
@@ -107,6 +107,7 @@ app.include_router(projects.router)
 app.include_router(billing.router)
 app.include_router(furniture.router)
 app.include_router(floorplan.router)
+app.include_router(ai_builder.router)
 app.include_router(room_vision.router)
 app.include_router(flooring.router)
 

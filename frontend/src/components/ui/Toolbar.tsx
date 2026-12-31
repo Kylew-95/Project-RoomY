@@ -2,8 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Save, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AiSceneBuilderModal } from "./AiSceneBuilderModal";
 import { ScaleBadge } from "./ScaleBadge";
 import { TeamPresenceStack } from "@/components/team/TeamPresenceStack";
 import { useSceneStore, type ViewMode } from "@/store/useSceneStore";
@@ -27,6 +28,7 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
   const dirty = useSceneStore((s) => s.dirty);
   const [nameDraft, setNameDraft] = useState(projectName);
   const [renaming, setRenaming] = useState(false);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
 
   useEffect(() => {
     setNameDraft(projectName);
@@ -128,6 +130,17 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
 
         <Button
           size="sm"
+          variant="outline"
+          onClick={() => setAiModalOpen(true)}
+          className="h-8 gap-1.5 border-[#7ee85a]/40 bg-[#7ee85a]/10 text-xs font-medium text-[#7ee85a] hover:bg-[#7ee85a] hover:text-[#000001]"
+          title="Generate a 3D scene from a text prompt or blueprint with optional timelapse animation"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          AI Build
+        </Button>
+
+        <Button
+          size="sm"
           variant={orbitMode ? "default" : "outline"}
           onClick={toggleOrbitMode}
           className={`h-8 gap-1.5 text-xs ${
@@ -163,6 +176,7 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
           {saving ? "Saving..." : "Save"}
         </Button>
       </div>
+      <AiSceneBuilderModal open={aiModalOpen} onClose={() => setAiModalOpen(false)} />
     </header>
   );
 }
