@@ -83,6 +83,8 @@ interface SceneStore {
   addGroup: (name?: string) => string;
   renameGroup: (id: string, name: string) => void;
   removeGroup: (id: string) => void;
+  /** Dissolve a group while keeping all of its member items in the scene. */
+  ungroupGroup: (id: string) => void;
   toggleItemInGroup: (groupId: string, itemId: string) => void;
   moveGroup: (groupId: string, dx: number, dz: number) => void;
   moveGroupLive: (groupId: string, dx: number, dz: number) => void;
@@ -459,6 +461,18 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
         dirty: true,
       };
     }),
+  /** Dissolve a group without deleting any of its walls, dividers, furniture, or floors. */
+  ungroupGroup: (id) =>
+    set((state) => ({
+      past: pushHistory(state.past, state.scene),
+      future: [],
+      scene: {
+        ...state.scene,
+        groups: (state.scene.groups || []).filter((g) => g.id !== id),
+      },
+      pickingGroupId: state.pickingGroupId === id ? null : state.pickingGroupId,
+      dirty: true,
+    })),
   toggleItemInGroup: (groupId, itemId) =>
     set((state) => ({
       scene: {

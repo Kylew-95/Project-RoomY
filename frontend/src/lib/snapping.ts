@@ -9,9 +9,9 @@
 import type { FlooringConfig, FurnitureItem, Wall } from "./types";
 
 export const GRID_SNAP_M = 0.05; // 5 cm fine snap (hits every 0.5 m grid line cleanly)
-export const OBJECT_SNAP_THRESHOLD_M = 0.15; // 15 cm magnetic flush pull
-export const WALL_SNAP_THRESHOLD_M = 0.18; // 18 cm magnetic flush pull
-export const CORNER_SNAP_THRESHOLD_M = 0.32; // 32 cm magnetic snap for walls & endpoints
+export const OBJECT_SNAP_THRESHOLD_M = 0.08; // 8 cm magnetic flush pull
+export const WALL_SNAP_THRESHOLD_M = 0.1; // 10 cm magnetic flush pull
+export const CORNER_SNAP_THRESHOLD_M = 0.12; // 12 cm magnetic snap so grid corners remain easy to hit
 
 export interface SnapSettings {
   grid: boolean;

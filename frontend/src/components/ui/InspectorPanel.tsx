@@ -15,6 +15,7 @@ import {
   RotateCcw,
   RotateCw,
   Trash2,
+  Ungroup,
   Unlink2,
   Unlock,
 } from "lucide-react";
@@ -153,6 +154,7 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const addGroup = useSceneStore((s) => s.addGroup);
   const renameGroup = useSceneStore((s) => s.renameGroup);
   const removeGroup = useSceneStore((s) => s.removeGroup);
+  const ungroupGroup = useSceneStore((s) => s.ungroupGroup);
   const toggleItemInGroup = useSceneStore((s) => s.toggleItemInGroup);
   const moveGroup = useSceneStore((s) => s.moveGroup);
   const moveGroupY = useSceneStore((s) => s.moveGroupY);
@@ -443,6 +445,19 @@ export function InspectorPanel({ onCollapse }: { onCollapse?: () => void }) {
                       onClick={() => duplicateGroup(grp.id)}
                     >
                       <Copy className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      title="Ungroup (keep all items)"
+                      className="h-6 w-6 shrink-0"
+                      onClick={() => {
+                        ungroupGroup(grp.id);
+                        if (expandedGroupId === grp.id) setExpandedGroupId(null);
+                      }}
+                    >
+                      <Ungroup className="h-3 w-3" />
                     </Button>
                     <Button
                       type="button"

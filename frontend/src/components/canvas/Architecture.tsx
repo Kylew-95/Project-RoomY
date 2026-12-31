@@ -923,9 +923,9 @@ function WallMesh({ wall }: { wall: Wall }) {
                   let nx = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.x) : hitPoint.x;
                   let nz = snapGrid && !e.shiftKey && !e.altKey ? snapToGrid(hitPoint.z) : hitPoint.z;
 
-                  // Magnetic snapping to other wall endpoints, midpoints, and floor edges (including curved floors)
+                  // Magnetic snapping to other wall endpoints, midpoints, and floor edges (tight enough to not fight grid corners)
                   if (snapWalls && !e.shiftKey && !e.altKey) {
-                    const ENDPOINT_SNAP_M = Math.max(0.35, CORNER_SNAP_THRESHOLD_M);
+                    const ENDPOINT_SNAP_M = CORNER_SNAP_THRESHOLD_M;
                     let bestDist = ENDPOINT_SNAP_M;
                     let snapX = nx;
                     let snapZ = nz;
