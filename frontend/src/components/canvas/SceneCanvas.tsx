@@ -285,8 +285,7 @@ export function SceneCanvas({
       </div>
       {rulerMode && (
         <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
-          <span className="h-2 w-2 rounded-full bg-[#7ee85a]" />
-          <span>Ruler active — click two points to measure (hold Shift for freehand)</span>
+          <span>Ruler active — drag ends to extend/tilt in 3D, drag blade to move (Alt: flat, Shift: freehand)</span>
           <button
             type="button"
             onClick={toggleRulerMode}
