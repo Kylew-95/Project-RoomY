@@ -13,7 +13,65 @@ import { Minus, MousePointer2, Maximize2, Plus, Tag, BrickWall } from "lucide-re
 import { getSortedFloors, isHiddenByLevel } from "@/lib/levels";
 import { snapToGrid } from "@/lib/snapping";
 import { useSceneStore } from "@/store/useSceneStore";
-import type { Wall } from "@/lib/types";
+import type { FlooringConfig, Wall } from "@/lib/types";
+
+/** Build an SVG path string for a curved/spiral floor slab matching Flooring.tsx 3D math. */
+function buildCurvedFloorSvgPath(
+  fl: FlooringConfig,
+  toScreen: (wx: number, wz: number) => { x: number; y: number }
+): string {
+  const cx = fl.x ?? 0;
+  const cz = fl.z ?? 0;
+  const deg = Math.abs(fl.curve_deg ?? 90) < 1 ? 1 : Math.max(-360, Math.min(360, fl.curve_deg ?? 90));
+  const totalRad = (deg * Math.PI) / 180;
+  const rIn = Math.max(0.1, fl.curve_inner_radius_m ?? 2.0);
+  const rOut = rIn + Math.max(0.2, fl.curve_width_m ?? 3.0);
+  const arcSegs = Math.max(24, Math.min(96, Math.round(Math.abs(deg) * 0.5)));
+  const leadLen = Math.max(0, fl.curve_lead_m ?? 0);
+  const tailLen = Math.max(0, fl.curve_tail_m ?? 0);
+  const flipWinding = totalRad < 0;
+  const leadDir = flipWinding ? 1 : -1;
+  const forwardSign = flipWinding ? -1 : 1;
+  const rotRad = (-(fl.rotation_y_deg ?? 0) * Math.PI) / 180;
+  const cosR = Math.cos(rotRad);
+  const sinR = Math.sin(rotRad);
+  const scaleX = fl.flip_h ? -1 : 1;
+
+  const toWorld = (lx: number, lz: number): { x: number; y: number } => {
+    const sx = lx * scaleX;
+    // Match Three.js Y rotation: x' = x*cos + z*sin, z' = -x*sin + z*cos
+    const wx = cx + sx * cosR + lz * sinR;
+    const wz = cz - sx * sinR + lz * cosR;
+    return toScreen(wx, wz);
+  };
+
+  const innerPts: { x: number; y: number }[] = [];
+  const outerPts: { x: number; y: number }[] = [];
+
+  if (leadLen > 0.01) {
+    const z = leadDir * leadLen;
+    innerPts.push(toWorld(rIn, z));
+    outerPts.push(toWorld(rOut, z));
+  }
+  for (let i = 0; i <= arcSegs; i++) {
+    const a = (i / arcSegs) * totalRad;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    innerPts.push(toWorld(rIn * ca, rIn * sa));
+    outerPts.push(toWorld(rOut * ca, rOut * sa));
+  }
+  if (tailLen > 0.01) {
+    const cosE = Math.cos(totalRad);
+    const sinE = Math.sin(totalRad);
+    const tx = forwardSign * -sinE;
+    const tz = forwardSign * cosE;
+    innerPts.push(toWorld(rIn * cosE + tx * tailLen, rIn * sinE + tz * tailLen));
+    outerPts.push(toWorld(rOut * cosE + tx * tailLen, rOut * sinE + tz * tailLen));
+  }
+
+  const allPts = [...innerPts, ...outerPts.reverse()];
+  return allPts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ") + " Z";
+}
 
 type ToolMode = "select" | "draw_wall";
 
@@ -288,7 +346,7 @@ export function Blueprint2DView() {
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
       >
-        {/* Floor slabs (with rotation, cutouts, and area readout) */}
+        {/* Floor slabs (curved arc paths or rotated rects, cutouts, and area readout) */}
         {sortedFloors
           .filter((fl) => !fl.hidden)
           .map((fl) => {
@@ -301,6 +359,40 @@ export function Blueprint2DView() {
             const r = Math.min((fl.corner_radius_m ?? 0) * scale, w / 2, d / 2);
             const rot = fl.rotation_y_deg ?? 0;
             const area = (fw * fd).toFixed(1);
+
+            if (fl.floor_shape === "curved") {
+              const pathD = buildCurvedFloorSvgPath(fl, toScreen);
+              return (
+                <path
+                  key={fl.id}
+                  d={pathD}
+                  fill={fl.base_color || "#b8a898"}
+                  fillOpacity={0.78}
+                  stroke={isSel ? "#7ee85a" : "#475569"}
+                  strokeWidth={isSel ? 3 : 1.5}
+                  className={tool === "select" ? "cursor-move" : ""}
+                  onPointerDown={(e) => {
+                    if (tool !== "select") return;
+                    e.stopPropagation();
+                    select(fl.id, "floor");
+                    commitHistory();
+                    const world = clientToWorld(e.clientX, e.clientY);
+                    if (world) {
+                      dragRef.current = {
+                        kind: "floor",
+                        floorId: fl.id,
+                        sx: world.x,
+                        sz: world.z,
+                        origX: fl.x ?? 0,
+                        origZ: fl.z ?? 0,
+                      };
+                      svgRef.current?.setPointerCapture(e.pointerId);
+                    }
+                  }}
+                />
+              );
+            }
+
             return (
               <g key={fl.id} transform={`rotate(${rot} ${p.x} ${p.y})`}>
                 <rect
