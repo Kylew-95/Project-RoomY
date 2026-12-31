@@ -64,6 +64,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const [savedAssets, setSavedAssets] = useState<SavedAsset[]>([]);
   const [savedMaterials, setSavedMaterials] = useState<SavedMaterial[]>([]);
   const [materialModalOpen, setMaterialModalOpen] = useState(false);
+  const [importTab, setImportTab] = useState<"furniture" | "materials" | "scan">("furniture");
 
   const refreshLibrary = useCallback(async () => {
     if (!supabase || !user) {
@@ -936,134 +937,161 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
         )}
       </CollapsibleSection>
 
-      <CollapsibleSection
-        title="URL-to-Furniture"
-        icon={<Link2 className="h-3.5 w-3.5" />}
-        defaultOpen
-      >
-        <form onSubmit={handleScrapeUrl} className="space-y-1.5">
-          <input
-            type="url"
-            placeholder="Paste furniture product URL..."
-            value={productUrl}
-            onChange={(e) => setProductUrl(e.target.value)}
-            className="h-8 w-full rounded border bg-background px-2 text-xs"
-          />
-          <Button type="submit" size="sm" className="h-8 w-full text-xs" disabled={busy === "scrape"}>
-            {busy === "scrape" ? "Scraping..." : "Import Product"}
-          </Button>
-        </form>
-        <label className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed text-[11px] text-muted-foreground hover:bg-secondary">
-          Upload .glb / .gltf directly
-          <input
-            type="file"
-            accept=".glb,.gltf"
-            className="hidden"
-            onChange={(e) => handleGlbUpload(e.target.files?.[0] || null)}
-          />
-        </label>
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Textures & Materials"
-        icon={<Layers className="h-3.5 w-3.5" />}
-        defaultOpen
-      >
-        <p className="text-[10px] leading-snug text-muted-foreground">
-          Paste a floor image URL or upload a photo to generate a seamless tiled floor texture.
-        </p>
-        <div className="flex gap-1.5">
-          <input
-            type="url"
-            placeholder="Swatch image URL..."
-            value={floorUrl}
-            onChange={(e) => setFloorUrl(e.target.value)}
-            className="h-8 flex-1 rounded border bg-background px-2 text-xs"
-          />
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-8 px-2 text-xs"
-            disabled={busy === "flooring" || !floorUrl.trim()}
-            onClick={() => handleFlooringSource({ source_url: floorUrl.trim() })}
-          >
-            Go
-          </Button>
+      {/* Compact Tabbed Import Hub */}
+      <div className="space-y-3 rounded-xl border border-white/10 bg-[#0d0d0d]/90 p-2.5">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-black/50 p-1">
+          {[
+            { id: "furniture" as const, label: "Furniture", icon: Link2 },
+            { id: "materials" as const, label: "Materials", icon: Layers },
+            { id: "scan" as const, label: "2D → 3D", icon: ScanLine },
+          ].map((tabItem) => {
+            const Icon = tabItem.icon;
+            const active = importTab === tabItem.id;
+            return (
+              <button
+                key={tabItem.id}
+                type="button"
+                onClick={() => setImportTab(tabItem.id)}
+                className={`flex h-7 items-center justify-center gap-1 rounded-md text-[10px] font-medium transition ${
+                  active
+                    ? "bg-[#7ee85a]/15 text-[#7ee85a] ring-1 ring-[#7ee85a]/35"
+                    : "text-white/55 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <Icon className="h-3 w-3 shrink-0" />
+                <span className="truncate">{tabItem.label}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setMaterialModalOpen(true)}
-            className="flex h-8 cursor-pointer items-center justify-center rounded border border-dashed text-[11px] text-muted-foreground hover:bg-secondary"
-          >
-            Upload Asset
-          </button>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-8 text-[11px]"
-            onClick={() =>
-              setFlooring({
-                id: `floor-${Date.now()}`,
-                name: "Natural Oak",
-                pattern: "herringbone",
-                rotation_deg: 0,
-                plank_width_m: 0.16,
-                plank_length_m: 0.9,
-                grout_width_m: 0.004,
-                grout_color: "#5b554c",
-                base_color: "#b8956a",
-                roughness: 0.65,
-                metalness: 0.0,
-                width_m: 8,
-                depth_m: 8,
-                thickness_m: 0.04,
-                x: 0,
-                z: 0,
-              })
-            }
-          >
-            Quick Pattern
-          </Button>
-        </div>
-      </CollapsibleSection>
 
-      <CollapsibleSection
-        title="2D to 3D Room Upload"
-        icon={<ScanLine className="h-3.5 w-3.5" />}
-        defaultOpen
-      >
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded border border-dashed px-2.5 text-[11px] hover:bg-secondary">
-          <ScanLine className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>Floorplan Image → 3D Walls</span>
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => handleFloorplanUpload(e.target.files?.[0] || null)}
-          />
-        </label>
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded border border-dashed px-2.5 text-[11px] hover:bg-secondary">
-          <ImagePlus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>Room Photo → 3D Scene</span>
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => handleRoomPhotoUpload(e.target.files?.[0] || null)}
-          />
-        </label>
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded border border-dashed px-2.5 text-[11px] hover:bg-secondary">
-          <Video className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>Walkthrough Video (.mp4/.mov)</span>
-          <input
-            type="file"
-            accept="video/*"
-            className="hidden"
-            onChange={(e) => handleVideoUpload(e.target.files?.[0] || null)}
-          />
-        </label>
-      </CollapsibleSection>
+        {importTab === "furniture" && (
+          <div className="space-y-2">
+            <form onSubmit={handleScrapeUrl} className="flex gap-1.5">
+              <input
+                type="url"
+                placeholder="Paste product URL..."
+                value={productUrl}
+                onChange={(e) => setProductUrl(e.target.value)}
+                className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#151515] px-2.5 text-xs text-white placeholder-white/35 outline-none transition focus:border-[#7ee85a]"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                className="h-8 shrink-0 rounded-lg bg-[#7ee85a] px-3 text-[11px] font-semibold text-[#000001] hover:bg-[#94f073]"
+                disabled={busy === "scrape"}
+              >
+                {busy === "scrape" ? "..." : "Import"}
+              </Button>
+            </form>
+            <label className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] text-[11px] text-white/65 transition hover:border-[#7ee85a]/40 hover:bg-white/[0.05] hover:text-white">
+              <ImagePlus className="h-3.5 w-3.5 text-[#7ee85a]" />
+              <span>Upload .glb / .gltf model</span>
+              <input
+                type="file"
+                accept=".glb,.gltf"
+                className="hidden"
+                onChange={(e) => handleGlbUpload(e.target.files?.[0] || null)}
+              />
+            </label>
+          </div>
+        )}
+
+        {importTab === "materials" && (
+          <div className="space-y-2">
+            <div className="flex gap-1.5">
+              <input
+                type="url"
+                placeholder="Swatch image URL..."
+                value={floorUrl}
+                onChange={(e) => setFloorUrl(e.target.value)}
+                className="h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#151515] px-2.5 text-xs text-white placeholder-white/35 outline-none transition focus:border-[#7ee85a]"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 shrink-0 rounded-lg border-white/15 px-3 text-[11px] hover:border-[#7ee85a]/50 hover:text-[#7ee85a]"
+                disabled={busy === "flooring" || !floorUrl.trim()}
+                onClick={() => handleFlooringSource({ source_url: floorUrl.trim() })}
+              >
+                Apply
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setMaterialModalOpen(true)}
+                className="flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-white/15 bg-white/[0.02] text-[11px] text-white/70 transition hover:border-[#7ee85a]/40 hover:bg-white/[0.05] hover:text-white"
+              >
+                <Layers className="h-3.5 w-3.5 text-[#7ee85a]" />
+                <span>Upload Map</span>
+              </button>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-9 rounded-lg border border-white/10 bg-white/5 text-[11px] text-white hover:bg-white/10"
+                onClick={() =>
+                  setFlooring({
+                    id: `floor-${Date.now()}`,
+                    name: "Natural Oak",
+                    pattern: "herringbone",
+                    rotation_deg: 0,
+                    plank_width_m: 0.16,
+                    plank_length_m: 0.9,
+                    grout_width_m: 0.004,
+                    grout_color: "#5b554c",
+                    base_color: "#b8956a",
+                    roughness: 0.65,
+                    metalness: 0.0,
+                    width_m: 8,
+                    depth_m: 8,
+                    thickness_m: 0.04,
+                    x: 0,
+                    z: 0,
+                  })
+                }
+              >
+                Quick Oak
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {importTab === "scan" && (
+          <div className="grid grid-cols-3 gap-1.5">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#151515] px-1.5 py-2.5 text-center transition hover:border-[#7ee85a]/45 hover:bg-white/[0.06]">
+              <ScanLine className="h-4 w-4 text-[#7ee85a]" />
+              <span className="text-[10px] font-medium leading-tight text-white/85">Floorplan</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleFloorplanUpload(e.target.files?.[0] || null)}
+              />
+            </label>
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#151515] px-1.5 py-2.5 text-center transition hover:border-[#7ee85a]/45 hover:bg-white/[0.06]">
+              <ImagePlus className="h-4 w-4 text-[#7ee85a]" />
+              <span className="text-[10px] font-medium leading-tight text-white/85">Room Photo</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleRoomPhotoUpload(e.target.files?.[0] || null)}
+              />
+            </label>
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-white/10 bg-[#151515] px-1.5 py-2.5 text-center transition hover:border-[#7ee85a]/45 hover:bg-white/[0.06]">
+              <Video className="h-4 w-4 text-[#7ee85a]" />
+              <span className="text-[10px] font-medium leading-tight text-white/85">Video</span>
+              <input
+                type="file"
+                accept="video/*"
+                className="hidden"
+                onChange={(e) => handleVideoUpload(e.target.files?.[0] || null)}
+              />
+            </label>
+          </div>
+        )}
+      </div>
 
       {statusMessage && (
         <div className="mt-auto rounded-md border bg-secondary/70 p-2.5 text-[11px] leading-relaxed text-foreground">
