@@ -957,9 +957,79 @@ function WallMesh({ wall }: { wall: Wall }) {
         />
       </mesh>
 
-      {/* One-side draggable endpoint handles when selected */}
+      {/* One-side draggable endpoint handles & top blue height handle when selected */}
       {isSelected && (
         <>
+          <mesh
+            key={`wall-height-handle-${wall.id}`}
+            position={[midX, wall.height_m + 0.16, midZ]}
+            onPointerDown={(e) => {
+              if (useSceneStore.getState().orbitMode || e.button !== 0) return;
+              e.stopPropagation();
+              commitHistory();
+
+              const baseY = wall.y ?? 0;
+              const normal = new THREE.Vector3(camera.position.x - midX, 0, camera.position.z - midZ);
+              if (normal.lengthSq() < 1e-6) normal.set(0, 0, 1);
+              normal.normalize();
+              const origin = new THREE.Vector3(midX, baseY + wall.height_m, midZ);
+              const vPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin);
+
+              const orbit = controls as { enabled?: boolean } | null;
+              if (orbit) orbit.enabled = false;
+              setDraggingObject(true);
+              const dom = gl.domElement;
+              dom.style.cursor = "ns-resize";
+
+              const onMove = (moveEv: PointerEvent) => {
+                const rect = dom.getBoundingClientRect();
+                ndc.set(
+                  ((moveEv.clientX - rect.left) / rect.width) * 2 - 1,
+                  -((moveEv.clientY - rect.top) / rect.height) * 2 + 1
+                );
+                raycaster.setFromCamera(ndc, camera);
+                if (!raycaster.ray.intersectPlane(vPlane, hitPoint)) return;
+                const bypass = moveEv.shiftKey || moveEv.altKey;
+                const step = bypass || !useSceneStore.getState().snapSettings.grid ? 0.01 : 0.05;
+                const rawH = Math.max(0.2, Math.min(25, hitPoint.y - baseY));
+                const nextH = Number(Math.max(0.2, Math.round(rawH / step) * step).toFixed(3));
+
+                const st = useSceneStore.getState();
+                const singleOnly = moveEv.altKey || moveEv.ctrlKey || moveEv.metaKey;
+                const parentGrp = !singleOnly
+                  ? (st.scene.groups || []).find((g) => g.memberIds.includes(wall.id))
+                  : undefined;
+
+                if (parentGrp) {
+                  const members = new Set(parentGrp.memberIds);
+                  st.scene.walls.forEach((w) => {
+                    if (members.has(w.id)) st.updateWall(w.id, { height_m: nextH });
+                  });
+                  st.scene.dividers.forEach((d) => {
+                    if (members.has(d.id)) st.updateDivider(d.id, { height_m: nextH });
+                  });
+                } else {
+                  updateWall(wall.id, { height_m: nextH });
+                }
+              };
+
+              const stopHeight = () => {
+                if (orbit) orbit.enabled = true;
+                setDraggingObject(false);
+                dom.style.cursor = "auto";
+                window.removeEventListener("pointermove", onMove);
+                window.removeEventListener("pointerup", stopHeight);
+                window.removeEventListener("pointercancel", stopHeight);
+              };
+
+              window.addEventListener("pointermove", onMove);
+              window.addEventListener("pointerup", stopHeight);
+              window.addEventListener("pointercancel", stopHeight);
+            }}
+          >
+            <sphereGeometry args={[0.125, 16, 16]} />
+            <meshBasicMaterial color="#38bdf8" />
+          </mesh>
           {(["start", "end"] as const).map((end) => {
             const hx = end === "start" ? wall.x1 : wall.x2;
             const hz = end === "start" ? wall.z1 : wall.z2;
@@ -1637,8 +1707,23 @@ function DividerMesh({ divider }: { divider: Divider }) {
       const bypass = moveEv.shiftKey || moveEv.altKey;
       const step = bypass || !useSceneStore.getState().snapSettings.grid ? 0.01 : 0.05;
       const rawH = Math.max(0.2, Math.min(12, hitPoint.y - baseY));
-      const nextH = Math.max(0.2, Math.round(rawH / step) * step);
-      updateDivider(divider.id, { height_m: Number(nextH.toFixed(3)) });
+      const nextH = Number(Math.max(0.2, Math.round(rawH / step) * step).toFixed(3));
+      const st = useSceneStore.getState();
+      const singleOnly = moveEv.altKey || moveEv.ctrlKey || moveEv.metaKey;
+      const parentGrp = !singleOnly
+        ? (st.scene.groups || []).find((g) => g.memberIds.includes(divider.id))
+        : undefined;
+      if (parentGrp) {
+        const members = new Set(parentGrp.memberIds);
+        st.scene.dividers.forEach((d) => {
+          if (members.has(d.id)) st.updateDivider(d.id, { height_m: nextH });
+        });
+        st.scene.walls.forEach((w) => {
+          if (members.has(w.id)) st.updateWall(w.id, { height_m: nextH });
+        });
+      } else {
+        updateDivider(divider.id, { height_m: nextH });
+      }
     };
 
     const stopResize = () => {
