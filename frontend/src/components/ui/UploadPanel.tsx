@@ -65,6 +65,7 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
   const [savedMaterials, setSavedMaterials] = useState<SavedMaterial[]>([]);
   const [materialModalOpen, setMaterialModalOpen] = useState(false);
   const [importTab, setImportTab] = useState<"furniture" | "materials" | "scan">("furniture");
+  const [stockTab, setStockTab] = useState<"interior" | "exterior">("interior");
 
   const refreshLibrary = useCallback(async () => {
     if (!supabase || !user) {
@@ -750,23 +751,116 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
 
       <CollapsibleSection title="Stock Assets" icon={<Box className="h-3.5 w-3.5" />} defaultOpen>
         <div className="space-y-2.5">
-          {[
-            {
-              group: "Circulation",
-              items: [
-                { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266", curve: 0 },
-                { name: "Spiral Stairs", shape: "stairs" as const, w: 1.4, d: 1.4, h: 2.7, color: "#8c7258", curve: 360 },
-              ],
-            },
-            {
-              group: "Structure",
-              items: [
-                { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
-                { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
-                { name: "Hollow Block", shape: "hollow_box" as const, w: 1.4, d: 1.4, h: 2.7, color: "#cbd5e1", curve: 0 },
-              ],
-            },
-          ].map(({ group, items }) => (
+          {/* Interior / Exterior category switch */}
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-black/50 p-1">
+            {(
+              [
+                { id: "interior" as const, label: "Interior" },
+                { id: "exterior" as const, label: "Exterior" },
+              ]
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStockTab(tab.id)}
+                className={`h-7 rounded-md text-[10px] font-semibold transition ${
+                  stockTab === tab.id
+                    ? "bg-[#7ee85a]/15 text-[#7ee85a] ring-1 ring-[#7ee85a]/35"
+                    : "text-white/55 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {(stockTab === "interior"
+            ? [
+                {
+                  group: "Circulation",
+                  items: [
+                    { name: "Stairs", shape: "stairs" as const, w: 1.0, d: 2.8, h: 2.7, color: "#9c8266", curve: 0 },
+                    { name: "Spiral Stairs", shape: "stairs" as const, w: 1.4, d: 1.4, h: 2.7, color: "#8c7258", curve: 360 },
+                    { name: "Grand Stairs", shape: "stairs" as const, w: 2.8, d: 4.2, h: 3.2, color: "#cfc6b8", curve: 0 },
+                    { name: "Mezzanine Slab", shape: "box" as const, w: 4.0, d: 2.5, h: 0.18, color: "#b8a898", curve: 0 },
+                  ],
+                },
+                {
+                  group: "Classical & Chapel",
+                  items: [
+                    { name: "Tall Column", shape: "column" as const, w: 0.65, d: 0.65, h: 6.5, color: "#e5dfd3", curve: 0 },
+                    { name: "Grand Arch", shape: "arch_block" as const, w: 2.8, d: 0.6, h: 4.5, color: "#d8cec0", curve: 0 },
+                    { name: "Nave Pier", shape: "box" as const, w: 0.9, d: 0.9, h: 8.0, color: "#dfd7ca", curve: 0 },
+                    { name: "Pilaster", shape: "box" as const, w: 0.45, d: 0.16, h: 5.5, color: "#eae3d7", curve: 0 },
+                    { name: "Vault Rib", shape: "arch_block" as const, w: 5.0, d: 0.35, h: 2.4, color: "#e2dacb", curve: 0 },
+                    { name: "Cornice Beam", shape: "box" as const, w: 4.0, d: 0.4, h: 0.32, color: "#d6cdbe", curve: 0 },
+                    { name: "Altar Plinth", shape: "box" as const, w: 2.8, d: 1.4, h: 0.95, color: "#c9beb0", curve: 0 },
+                    { name: "Pedestal", shape: "cylinder" as const, w: 0.55, d: 0.55, h: 1.1, color: "#e6e0d6", curve: 0 },
+                  ],
+                },
+                {
+                  group: "Structure & Trim",
+                  items: [
+                    { name: "Column", shape: "column" as const, w: 0.35, d: 0.35, h: 2.7, color: "#d6d1c7", curve: 0 },
+                    { name: "Arch Block", shape: "arch_block" as const, w: 1.2, d: 0.45, h: 2.1, color: "#cbbba7", curve: 0 },
+                    { name: "Hollow Block", shape: "hollow_box" as const, w: 1.4, d: 1.4, h: 2.7, color: "#cbd5e1", curve: 0 },
+                    { name: "L-Corner", shape: "l_shape" as const, w: 1.6, d: 1.6, h: 2.7, color: "#d1cbc2", curve: 0 },
+                  ],
+                },
+                {
+                  group: "Furniture Blocks",
+                  items: [
+                    { name: "Sofa Block", shape: "l_shape" as const, w: 2.4, d: 1.6, h: 0.78, color: "#7f8c8d", curve: 0 },
+                    { name: "Dining Table", shape: "box" as const, w: 2.0, d: 1.0, h: 0.75, color: "#8d6e4c", curve: 0 },
+                    { name: "Bed Frame", shape: "box" as const, w: 1.8, d: 2.1, h: 0.55, color: "#a89f91", curve: 0 },
+                    { name: "Kitchen Island", shape: "box" as const, w: 2.4, d: 1.0, h: 0.9, color: "#d6d3cd", curve: 0 },
+                    { name: "Bookshelf", shape: "box" as const, w: 1.2, d: 0.35, h: 2.2, color: "#6b543c", curve: 0 },
+                    { name: "Wardrobe", shape: "box" as const, w: 1.6, d: 0.6, h: 2.3, color: "#c2b9ae", curve: 0 },
+                    { name: "Bench", shape: "box" as const, w: 1.8, d: 0.45, h: 0.48, color: "#7d6044", curve: 0 },
+                    { name: "Coffee Table", shape: "cylinder" as const, w: 0.95, d: 0.95, h: 0.42, color: "#917254", curve: 0 },
+                  ],
+                },
+              ]
+            : [
+                {
+                  group: "Skyscraper & Facade",
+                  items: [
+                    { name: "Tower Core", shape: "hollow_box" as const, w: 6.0, d: 6.0, h: 18.0, color: "#64748b", curve: 0 },
+                    { name: "Curtain Mullion", shape: "box" as const, w: 0.14, d: 0.28, h: 12.0, color: "#334155", curve: 0 },
+                    { name: "Steel I-Beam", shape: "box" as const, w: 0.28, d: 0.28, h: 6.0, color: "#475569", curve: 0 },
+                    { name: "Cantilever Slab", shape: "box" as const, w: 5.5, d: 2.2, h: 0.28, color: "#94a3b8", curve: 0 },
+                    { name: "Louver Fin", shape: "box" as const, w: 0.1, d: 0.55, h: 3.6, color: "#6b7280", curve: 0 },
+                    { name: "Skybridge", shape: "hollow_box" as const, w: 8.0, d: 2.8, h: 3.2, color: "#9ca3af", curve: 0 },
+                    { name: "Elevator Shaft", shape: "hollow_box" as const, w: 2.4, d: 2.4, h: 12.0, color: "#4b5563", curve: 0 },
+                    { name: "Penthouse Box", shape: "box" as const, w: 5.0, d: 4.5, h: 3.4, color: "#cbd5e1", curve: 0 },
+                  ],
+                },
+                {
+                  group: "Roofing & Tops",
+                  items: [
+                    { name: "Flat Roof Cap", shape: "box" as const, w: 6.0, d: 6.0, h: 0.24, color: "#4b5563", curve: 0 },
+                    { name: "Parapet Wall", shape: "box" as const, w: 6.0, d: 0.28, h: 0.9, color: "#9ca3af", curve: 0 },
+                    { name: "Roof Spire", shape: "cylinder" as const, w: 0.5, d: 0.5, h: 7.5, color: "#cbd5e1", curve: 0 },
+                    { name: "Dome Base", shape: "cylinder" as const, w: 5.0, d: 5.0, h: 1.6, color: "#d6cfc2", curve: 0 },
+                    { name: "Pergola Beam", shape: "box" as const, w: 4.5, d: 0.18, h: 0.22, color: "#7a5b3e", curve: 0 },
+                    { name: "Skylight Frame", shape: "hollow_box" as const, w: 2.6, d: 1.8, h: 0.35, color: "#64748b", curve: 0 },
+                    { name: "Chimney Stack", shape: "box" as const, w: 0.75, d: 0.75, h: 2.6, color: "#9f3a2c", curve: 0 },
+                    { name: "Entry Canopy", shape: "box" as const, w: 3.4, d: 1.6, h: 0.14, color: "#334155", curve: 0 },
+                  ],
+                },
+                {
+                  group: "Grounds & Landscape",
+                  items: [
+                    { name: "Garden Planter", shape: "box" as const, w: 1.8, d: 0.7, h: 0.55, color: "#78716c", curve: 0 },
+                    { name: "Boundary Wall", shape: "box" as const, w: 5.0, d: 0.24, h: 1.8, color: "#b5aaa0", curve: 0 },
+                    { name: "Retaining Block", shape: "box" as const, w: 3.0, d: 0.45, h: 1.2, color: "#8c857b", curve: 0 },
+                    { name: "Stone Bollard", shape: "cylinder" as const, w: 0.28, d: 0.28, h: 0.9, color: "#9ca3af", curve: 0 },
+                    { name: "Fountain Basin", shape: "cylinder" as const, w: 2.4, d: 2.4, h: 0.55, color: "#cbd5e1", curve: 0 },
+                    { name: "Patio Step", shape: "box" as const, w: 3.0, d: 0.6, h: 0.18, color: "#a8a29e", curve: 0 },
+                  ],
+                },
+              ]
+          ).map(({ group, items }) => (
             <div key={group} className="space-y-1">
               <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                 {group}
