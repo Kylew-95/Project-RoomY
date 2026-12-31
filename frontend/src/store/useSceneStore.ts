@@ -23,7 +23,7 @@ export const EMPTY_SCENE_STATE: SceneState = {
   calibration_references: [],
 };
 
-export type ViewMode = "perspective" | "top" | "front";
+export type ViewMode = "perspective" | "top" | "front" | "back" | "left" | "right";
 
 interface SceneStore {
   scene: SceneState;

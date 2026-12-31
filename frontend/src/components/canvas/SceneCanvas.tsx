@@ -21,7 +21,11 @@ const ORBIT_MOUSE_BUTTONS = {
   RIGHT: THREE.MOUSE.PAN,
 };
 
-function CameraController() {
+function CameraController({
+  controlsRef,
+}: {
+  controlsRef: React.RefObject<React.ComponentRef<typeof OrbitControls> | null>;
+}) {
   const viewMode = useSceneStore((s) => s.viewMode);
   const { camera } = useThree();
 
@@ -29,12 +33,23 @@ function CameraController() {
     if (viewMode === "top") {
       camera.position.set(0, 11, 0.01);
     } else if (viewMode === "front") {
-      camera.position.set(0, 2.2, 9);
+      camera.position.set(0, 2.0, 10);
+    } else if (viewMode === "back") {
+      camera.position.set(0, 2.0, -10);
+    } else if (viewMode === "left") {
+      camera.position.set(-10, 2.0, 0);
+    } else if (viewMode === "right") {
+      camera.position.set(10, 2.0, 0);
     } else {
       camera.position.set(6.5, 5.2, 6.5);
     }
-    camera.lookAt(0, 1.5, 0);
-  }, [viewMode, camera]);
+    const targetY = viewMode === "top" ? 0 : 1.5;
+    camera.lookAt(0, targetY, 0);
+    if (controlsRef.current?.target) {
+      controlsRef.current.target.set(0, targetY, 0);
+      controlsRef.current.update?.();
+    }
+  }, [viewMode, camera, controlsRef]);
 
   return null;
 }
@@ -402,7 +417,7 @@ export function SceneCanvas({
         <directionalLight position={[-7, 8, -6]} intensity={0.22} color="#dbeafe" />
 
         <Environment preset="apartment" environmentIntensity={0.5} />
-        <CameraController />
+        <CameraController controlsRef={controlsRef} />
         <WalkControls />
         <SceneExporterHandle onRegisterExport={onRegisterExport} />
 

@@ -22,6 +22,9 @@ const VIEW_MODES: { value: ViewMode; label: string }[] = [
   { value: "perspective", label: "3D" },
   { value: "top", label: "Top" },
   { value: "front", label: "Front" },
+  { value: "back", label: "Back" },
+  { value: "left", label: "Left" },
+  { value: "right", label: "Right" },
 ];
 
 export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, onRenameProject }: ToolbarProps) {
