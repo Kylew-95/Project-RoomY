@@ -329,18 +329,22 @@ class StripeService:
         pmc_id = "pmc_1UrSTWK7tWqsWLFCobxRkrTW"
 
         if plan == "topup":
+            qty = max(1, min(1000, int(quantity or TOPUP_CREDITS_AMOUNT)))
+            per_credit_amount = max(1, int(round(unit_amount / TOPUP_CREDITS_AMOUNT)))
+            total_amount = per_credit_amount * qty
+            plan_name = f"RoomY AI Credits ({qty})"
             pi = stripe.PaymentIntent.create(
-                amount=unit_amount,
+                amount=total_amount,
                 currency=currency,
                 customer=customer_id,
                 payment_method_configuration=pmc_id,
-                metadata={"user_id": user["id"], "plan": "topup"},
+                metadata={"user_id": user["id"], "plan": "topup", "credits": str(qty)},
             )
             return {
                 "status": "ready",
                 "client_secret": pi.client_secret,
                 "mode": "payment",
-                "amount": unit_amount,
+                "amount": total_amount,
                 "currency": currency,
                 "plan_name": plan_name,
                 "message": "Payment intent ready.",
@@ -781,6 +785,10 @@ class StripeService:
                         subscription_id=None,
                     )
                     if user_id:
+                        try:
+                            credits_to_add = max(1, int(meta.get("credits") or TOPUP_CREDITS_AMOUNT))
+                        except (TypeError, ValueError):
+                            credits_to_add = TOPUP_CREDITS_AMOUNT
                         conn.execute(
                             """
                             UPDATE users
@@ -789,7 +797,7 @@ class StripeService:
                                 updated_at = ?
                             WHERE id = ?
                             """,
-                            (TOPUP_CREDITS_AMOUNT, customer_id, utc_now_iso(), user_id),
+                            (credits_to_add, customer_id, utc_now_iso(), user_id),
                         )
                         processed = True
 

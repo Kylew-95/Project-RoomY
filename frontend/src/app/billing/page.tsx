@@ -23,6 +23,7 @@ export default function BillingPage() {
   const [audience, setAudience] = useState<AudienceTab>("my_plan");
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
   const [teamSeats, setTeamSeats] = useState<number>(3);
+  const [topupCredits, setTopupCredits] = useState<number>(10);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [intentPlan, setIntentPlan] = useState<"pro" | "studio" | null>(null);
@@ -143,12 +144,19 @@ export default function BillingPage() {
 
   const handleCheckout = async (plan: "pro" | "studio" | "team" | "team_plus" | "topup") => {
     setNotice(null);
-    const qty = plan === "team" || plan === "team_plus" ? teamSeats : 1;
+    const qty =
+      plan === "team" || plan === "team_plus"
+        ? teamSeats
+        : plan === "topup"
+          ? Math.max(1, Math.min(1000, Math.round(topupCredits)))
+          : 1;
     if (process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) {
       const qs = new URLSearchParams({ plan });
       if (plan === "team" || plan === "team_plus") {
         qs.set("seats", String(qty));
         qs.set("cycle", cycle);
+      } else if (plan === "topup") {
+        qs.set("credits", String(qty));
       }
       window.location.replace(`/billing/checkout?${qs.toString()}`);
       return;
@@ -492,23 +500,77 @@ export default function BillingPage() {
           All prices shown include VAT.
         </p>
 
-        {/* One-time credit top-up pack */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0e0e0e] p-6">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-[#7ee85a]">Need more models?</p>
-            <h2 className="mt-1 text-lg font-semibold">Top-up Pack — 10 AI 3D Credits</h2>
-            <p className="mt-1 text-xs text-white/55">
-              One-time £10 purchase. Bonus credits never expire and apply after your monthly allowance.
-            </p>
+        {/* Adjustable one-time credit top-up pack */}
+        <div className="space-y-4 rounded-2xl border border-white/10 bg-[#0e0e0e] p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-[#7ee85a]">Need more models?</p>
+              <h2 className="mt-1 text-lg font-semibold">
+                Top-up Pack — {topupCredits} AI 3D {topupCredits === 1 ? "Credit" : "Credits"}
+              </h2>
+              <p className="mt-1 text-xs text-white/55">
+                One-time £1 per credit (includes VAT). Bonus credits never expire and apply after your monthly allowance.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy === "topup"}
+              onClick={() => void handleCheckout("topup")}
+              className="h-10 shrink-0 rounded-md border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-5 text-xs font-semibold text-[#7ee85a] transition hover:bg-[#7ee85a] hover:text-[#000001] disabled:opacity-50"
+            >
+              {busy === "topup" ? "Opening..." : `Buy ${topupCredits} ${topupCredits === 1 ? "Credit" : "Credits"} — £${topupCredits}`}
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={busy === "topup"}
-            onClick={() => void handleCheckout("topup")}
-            className="h-10 shrink-0 rounded-md border border-[#7ee85a]/50 bg-[#7ee85a]/10 px-5 text-xs font-semibold text-[#7ee85a] transition hover:bg-[#7ee85a] hover:text-[#000001] disabled:opacity-50"
-          >
-            {busy === "topup" ? "Opening..." : "Buy 10 Credits — £10"}
-          </button>
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
+            <div className="inline-flex items-center rounded-lg border border-white/15 bg-[#151515]">
+              <button
+                type="button"
+                aria-label="Decrease credits"
+                onClick={() => setTopupCredits((c) => Math.max(1, c - (c <= 10 ? 1 : 5)))}
+                className="h-9 w-9 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                value={topupCredits}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isFinite(val)) setTopupCredits(Math.max(1, Math.min(1000, Math.round(val))));
+                }}
+                aria-label="Credit quantity"
+                className="h-9 w-16 bg-transparent text-center text-sm font-semibold text-white outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                aria-label="Increase credits"
+                onClick={() => setTopupCredits((c) => Math.min(1000, c + (c < 10 ? 1 : 5)))}
+                className="h-9 w-9 text-sm font-medium text-white/80 transition hover:bg-white/10 hover:text-white"
+              >
+                +
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[10, 25, 50, 100].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setTopupCredits(preset)}
+                  className={`h-8 rounded-md border px-3 text-xs font-medium transition ${
+                    topupCredits === preset
+                      ? "border-[#7ee85a]/60 bg-[#7ee85a]/15 text-[#7ee85a]"
+                      : "border-white/10 bg-[#151515] text-white/65 hover:border-white/25 hover:text-white"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </main>
       {notice && (

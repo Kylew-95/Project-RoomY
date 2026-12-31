@@ -203,6 +203,7 @@ export default function CustomCheckoutPage() {
   const { user, loading } = useAuth();
   const [plan, setPlan] = useState<CheckoutPlan>("pro");
   const [seats, setSeats] = useState<number>(3);
+  const [credits, setCredits] = useState<number>(10);
   const [cycle, setCycle] = useState<"monthly" | "annual">("monthly");
   const [tab, setTab] = useState<"payment" | "details">("payment");
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -224,6 +225,8 @@ export default function CustomCheckoutPage() {
     }
     const s = Number(params.get("seats") || "0");
     if (s >= 2 && s <= 100) setSeats(s);
+    const cr = Number(params.get("credits") || "0");
+    if (cr >= 1 && cr <= 1000) setCredits(Math.round(cr));
     const c = params.get("cycle");
     if (c === "annual" || c === "monthly") setCycle(c);
   }, []);
@@ -241,8 +244,10 @@ export default function CustomCheckoutPage() {
     let cancelled = false;
     setFetching(true);
     setServerError(null);
+    const intentQty =
+      plan === "team" || plan === "team_plus" ? seats : plan === "topup" ? credits : 1;
     api
-      .createElementsIntent(plan, plan === "team" || plan === "team_plus" ? seats : 1, cycle)
+      .createElementsIntent(plan, intentQty, cycle)
       .then((res) => {
         if (cancelled) return;
         if (res.status === "ready" && res.client_secret) {
@@ -272,11 +277,11 @@ export default function CustomCheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, plan, seats, cycle]);
+  }, [user, plan, seats, credits, cycle]);
 
   const copy = PLAN_COPY[plan];
-  const displayAmount = liveAmount || copy.price;
-  const displayName = liveName || copy.name;
+  const displayAmount = liveAmount || (plan === "topup" ? `£${credits}` : copy.price);
+  const displayName = liveName || (plan === "topup" ? `RoomY AI Credits (${credits})` : copy.name);
   const todayStr = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
