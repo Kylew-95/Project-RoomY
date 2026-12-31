@@ -699,7 +699,8 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
   const curveWallHeight = floor.curve_wall_height_m ?? 1.0;
   const curveWallThickness = Math.max(0.06, floor.curve_wall_thickness_m ?? 0.18);
   const curveWallColor = floor.curve_wall_color || "#8f857b";
-  const slabRotYRad = ((floor.rotation_y_deg ?? 0) * Math.PI) / 180;
+  // Negate Y rotation so positive degrees rotate clockwise when viewed from above
+  const slabRotYRad = (-(floor.rotation_y_deg ?? 0) * Math.PI) / 180;
   const slabScaleX = floor.flip_h ? -1 : 1;
   const effectiveRise = floor.flip_v ? -curveRise : curveRise;
 
@@ -1169,7 +1170,14 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
             }
           }}
         >
-          <meshStandardMaterial color={curveWallColor} roughness={0.82} metalness={0.04} />
+          <meshStandardMaterial
+            color={curveWallColor}
+            roughness={0.82}
+            metalness={0.04}
+            polygonOffset
+            polygonOffsetFactor={1}
+            polygonOffsetUnits={1}
+          />
         </mesh>
       )}
       {isSelected && (

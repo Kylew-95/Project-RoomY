@@ -184,14 +184,12 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   toggleOrbitMode: () =>
     set((state) => ({
       orbitMode: !state.orbitMode,
-      rulerMode: !state.orbitMode ? false : state.rulerMode,
       selectedId: !state.orbitMode ? null : state.selectedId,
       selectedType: !state.orbitMode ? null : state.selectedType,
     })),
   toggleRulerMode: () =>
     set((state) => ({
       rulerMode: !state.rulerMode,
-      orbitMode: !state.rulerMode ? false : state.orbitMode,
     })),
   setViewMode: (viewMode) => set({ viewMode }),
   toggleSnap: (key) =>
