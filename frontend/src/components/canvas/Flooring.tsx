@@ -630,6 +630,52 @@ function FloorSlab({ floor }: { floor: FlooringConfig }) {
           }
         }
 
+        // Floor-to-floor bounding snap: butt-flush edges (zero gap/overlap) and co-linear side alignment
+        if (!bypass) {
+          const FLOOR_SNAP = 0.18;
+          const sceneState = useSceneStore.getState().scene;
+          const otherFloors = [
+            ...(sceneState.flooring ? [sceneState.flooring] : []),
+            ...(sceneState.floorings || []),
+          ].filter((of) => of.id !== floor.id && !of.hidden);
+          const hw = curW / 2;
+          const hd = curD / 2;
+          let bestFdx = FLOOR_SNAP;
+          let bestFdz = FLOOR_SNAP;
+
+          for (const ofl of otherFloors) {
+            const ox = ofl.x ?? 0;
+            const oz = ofl.z ?? 0;
+            const ohw = (ofl.width_m ?? 8) / 2;
+            const ohd = (ofl.depth_m ?? 8) / 2;
+            const oMinX = ox - ohw;
+            const oMaxX = ox + ohw;
+            const oMinZ = oz - ohd;
+            const oMaxZ = oz + ohd;
+
+            // Only snap along X when reasonably close/overlapping in Z
+            if (Math.abs(nz - oz) <= hd + ohd + 0.5) {
+              for (const tx of [oMaxX + hw, oMinX - hw, oMinX + hw, oMaxX - hw]) {
+                const dx = Math.abs(nx - tx);
+                if (dx < bestFdx) {
+                  bestFdx = dx;
+                  fx = tx;
+                }
+              }
+            }
+            // Only snap along Z when reasonably close/overlapping in X
+            if (Math.abs(nx - ox) <= hw + ohw + 0.5) {
+              for (const tz of [oMaxZ + hd, oMinZ - hd, oMinZ + hd, oMaxZ - hd]) {
+                const dz = Math.abs(nz - tz);
+                if (dz < bestFdz) {
+                  bestFdz = dz;
+                  fz = tz;
+                }
+              }
+            }
+          }
+        }
+
         const curLive = getCurrentSlab();
         const nextFx = Number(fx.toFixed(3));
         const nextFz = Number(fz.toFixed(3));
