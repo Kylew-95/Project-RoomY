@@ -53,6 +53,8 @@ interface SceneStore {
   toggleOrbitMode: () => void;
   rulerMode: boolean;
   toggleRulerMode: () => void;
+  rulerElevateMode: boolean;
+  toggleRulerElevateMode: () => void;
   setViewMode: (mode: ViewMode) => void;
   toggleSnap: (key: keyof SnapSettings) => void;
 
@@ -112,6 +114,7 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   isDraggingObject: false,
   orbitMode: false,
   rulerMode: false,
+  rulerElevateMode: false,
   snapSettings: {
     grid: true,
     objects: true,
@@ -190,6 +193,10 @@ export const useSceneStore = create<SceneStore>((set, get) => ({
   toggleRulerMode: () =>
     set((state) => ({
       rulerMode: !state.rulerMode,
+    })),
+  toggleRulerElevateMode: () =>
+    set((state) => ({
+      rulerElevateMode: !state.rulerElevateMode,
     })),
   setViewMode: (viewMode) => set({ viewMode }),
   toggleSnap: (key) =>

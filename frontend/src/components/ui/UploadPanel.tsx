@@ -9,6 +9,7 @@ import { useAuth } from "@/components/layout/AuthProvider";
 import { api, pollJobUntilDone, resolveAssetUrl } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import type { FlooringPattern } from "@/lib/types";
+import { STOCK_ASSEMBLIES } from "@/lib/stockAssemblies";
 import { useSceneStore } from "@/store/useSceneStore";
 
 interface SavedAsset {
@@ -786,16 +787,16 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                   ],
                 },
                 {
-                  group: "Classical & Chapel",
+                  group: "Arches & Columns",
                   items: [
                     { name: "Tall Column", shape: "column" as const, w: 0.65, d: 0.65, h: 6.5, color: "#e5dfd3", curve: 0 },
-                    { name: "Grand Arch", shape: "arch_block" as const, w: 2.8, d: 0.6, h: 4.5, color: "#d8cec0", curve: 0 },
-                    { name: "Nave Pier", shape: "box" as const, w: 0.9, d: 0.9, h: 8.0, color: "#dfd7ca", curve: 0 },
-                    { name: "Pilaster", shape: "box" as const, w: 0.45, d: 0.16, h: 5.5, color: "#eae3d7", curve: 0 },
-                    { name: "Vault Rib", shape: "arch_block" as const, w: 5.0, d: 0.35, h: 2.4, color: "#e2dacb", curve: 0 },
-                    { name: "Cornice Beam", shape: "box" as const, w: 4.0, d: 0.4, h: 0.32, color: "#d6cdbe", curve: 0 },
-                    { name: "Altar Plinth", shape: "box" as const, w: 2.8, d: 1.4, h: 0.95, color: "#c9beb0", curve: 0 },
-                    { name: "Pedestal", shape: "cylinder" as const, w: 0.55, d: 0.55, h: 1.1, color: "#e6e0d6", curve: 0 },
+                    { name: "Wide Arch", shape: "arch_block" as const, w: 2.8, d: 0.6, h: 4.5, color: "#d8cec0", curve: 0 },
+                    { name: "Tall Pillar", shape: "box" as const, w: 0.9, d: 0.9, h: 8.0, color: "#dfd7ca", curve: 0 },
+                    { name: "Wall Trim", shape: "box" as const, w: 0.45, d: 0.16, h: 5.5, color: "#eae3d7", curve: 0 },
+                    { name: "Arch Rib", shape: "arch_block" as const, w: 5.0, d: 0.35, h: 2.4, color: "#e2dacb", curve: 0 },
+                    { name: "Top Beam", shape: "box" as const, w: 4.0, d: 0.4, h: 0.32, color: "#d6cdbe", curve: 0 },
+                    { name: "Platform Block", shape: "box" as const, w: 2.8, d: 1.4, h: 0.95, color: "#c9beb0", curve: 0 },
+                    { name: "Stand", shape: "cylinder" as const, w: 0.55, d: 0.55, h: 1.1, color: "#e6e0d6", curve: 0 },
                   ],
                 },
                 {
@@ -808,11 +809,11 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                   ],
                 },
                 {
-                  group: "Furniture Blocks",
+                  group: "Furniture Sets",
                   items: [
-                    { name: "Sofa Block", shape: "l_shape" as const, w: 2.4, d: 1.6, h: 0.78, color: "#7f8c8d", curve: 0 },
-                    { name: "Dining Table", shape: "box" as const, w: 2.0, d: 1.0, h: 0.75, color: "#8d6e4c", curve: 0 },
-                    { name: "Bed Frame", shape: "box" as const, w: 1.8, d: 2.1, h: 0.55, color: "#a89f91", curve: 0 },
+                    { name: "Sofa", shape: "box" as const, w: 2.2, d: 0.9, h: 0.8, color: "#64748b", curve: 0 },
+                    { name: "Dining Table", shape: "box" as const, w: 2.0, d: 1.0, h: 0.78, color: "#9c7a54", curve: 0 },
+                    { name: "Bed", shape: "box" as const, w: 1.8, d: 2.1, h: 1.1, color: "#5c4631", curve: 0 },
                     { name: "Kitchen Island", shape: "box" as const, w: 2.4, d: 1.0, h: 0.9, color: "#d6d3cd", curve: 0 },
                     { name: "Bookshelf", shape: "box" as const, w: 1.2, d: 0.35, h: 2.2, color: "#6b543c", curve: 0 },
                     { name: "Wardrobe", shape: "box" as const, w: 1.6, d: 0.6, h: 2.3, color: "#c2b9ae", curve: 0 },
@@ -823,26 +824,22 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
               ]
             : [
                 {
-                  group: "Skyscraper & Facade",
+                  group: "Walk-in Structures",
                   items: [
-                    { name: "Tower Core", shape: "hollow_box" as const, w: 6.0, d: 6.0, h: 18.0, color: "#64748b", curve: 0 },
-                    { name: "Curtain Mullion", shape: "box" as const, w: 0.14, d: 0.28, h: 12.0, color: "#334155", curve: 0 },
-                    { name: "Steel I-Beam", shape: "box" as const, w: 0.28, d: 0.28, h: 6.0, color: "#475569", curve: 0 },
-                    { name: "Cantilever Slab", shape: "box" as const, w: 5.5, d: 2.2, h: 0.28, color: "#94a3b8", curve: 0 },
-                    { name: "Louver Fin", shape: "box" as const, w: 0.1, d: 0.55, h: 3.6, color: "#6b7280", curve: 0 },
-                    { name: "Skybridge", shape: "hollow_box" as const, w: 8.0, d: 2.8, h: 3.2, color: "#9ca3af", curve: 0 },
-                    { name: "Elevator Shaft", shape: "hollow_box" as const, w: 2.4, d: 2.4, h: 12.0, color: "#4b5563", curve: 0 },
-                    { name: "Penthouse Box", shape: "box" as const, w: 5.0, d: 4.5, h: 3.4, color: "#cbd5e1", curve: 0 },
+                    { name: "Tower Core", shape: "hollow_box" as const, w: 6.0, d: 6.0, h: 3.2, color: "#94a3b8", curve: 0 },
+                    { name: "Elevator Shaft", shape: "hollow_box" as const, w: 2.4, d: 2.4, h: 3.2, color: "#475569", curve: 0 },
+                    { name: "Skybridge", shape: "hollow_box" as const, w: 8.0, d: 2.6, h: 2.6, color: "#cbd5e1", curve: 0 },
+                    { name: "Penthouse Room", shape: "box" as const, w: 6.0, d: 5.0, h: 3.0, color: "#e2e8f0", curve: 0 },
                   ],
                 },
                 {
                   group: "Roofing & Tops",
                   items: [
+                    { name: "Pergola", shape: "box" as const, w: 4.5, d: 3.2, h: 2.6, color: "#7a5b3e", curve: 0 },
                     { name: "Flat Roof Cap", shape: "box" as const, w: 6.0, d: 6.0, h: 0.24, color: "#4b5563", curve: 0 },
                     { name: "Parapet Wall", shape: "box" as const, w: 6.0, d: 0.28, h: 0.9, color: "#9ca3af", curve: 0 },
                     { name: "Roof Spire", shape: "cylinder" as const, w: 0.5, d: 0.5, h: 7.5, color: "#cbd5e1", curve: 0 },
                     { name: "Dome Base", shape: "cylinder" as const, w: 5.0, d: 5.0, h: 1.6, color: "#d6cfc2", curve: 0 },
-                    { name: "Pergola Beam", shape: "box" as const, w: 4.5, d: 0.18, h: 0.22, color: "#7a5b3e", curve: 0 },
                     { name: "Skylight Frame", shape: "hollow_box" as const, w: 2.6, d: 1.8, h: 0.35, color: "#64748b", curve: 0 },
                     { name: "Chimney Stack", shape: "box" as const, w: 0.75, d: 0.75, h: 2.6, color: "#9f3a2c", curve: 0 },
                     { name: "Entry Canopy", shape: "box" as const, w: 3.4, d: 1.6, h: 0.14, color: "#334155", curve: 0 },
@@ -874,6 +871,29 @@ export function UploadPanel({ onCollapse }: { onCollapse?: () => void }) {
                     size="sm"
                     className="h-8 justify-start gap-1.5 px-2 text-[10px]"
                     onClick={() => {
+                      const assemblyBuilder = STOCK_ASSEMBLIES[preset.name];
+                      if (assemblyBuilder) {
+                        const built = assemblyBuilder();
+                        const store = useSceneStore.getState();
+                        const memberIds: string[] = [];
+                        built.walls.forEach((w) => {
+                          store.addWall(w);
+                          memberIds.push(w.id);
+                        });
+                        built.floorings.forEach((fl) => {
+                          store.addExtraFloor(fl);
+                          memberIds.push(fl.id);
+                        });
+                        built.furniture.forEach((item) => {
+                          store.addFurniture(item);
+                          memberIds.push(item.id);
+                        });
+                        if (memberIds.length > 1) {
+                          const grpId = store.addGroup(built.name);
+                          memberIds.forEach((mid) => store.toggleItemInGroup(grpId, mid));
+                        }
+                        return;
+                      }
                       const state = useSceneStore.getState().scene;
                       let autoHeight = preset.h;
                       if (preset.shape === "stairs") {

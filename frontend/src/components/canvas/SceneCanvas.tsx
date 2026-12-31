@@ -64,6 +64,8 @@ function WalkControls() {
   const orbitMode = useSceneStore((s) => s.orbitMode);
   const rulerMode = useSceneStore((s) => s.rulerMode);
   const toggleRulerMode = useSceneStore((s) => s.toggleRulerMode);
+  const rulerElevateMode = useSceneStore((s) => s.rulerElevateMode);
+  const toggleRulerElevateMode = useSceneStore((s) => s.toggleRulerElevateMode);
   const keysRef = useRef<Set<string>>(new Set());
 
   // When entering Orbit/Walk mode indoors, pull OrbitControls target close (0.35m) ahead of the camera
@@ -240,6 +242,8 @@ export function SceneCanvas({
   const orbitMode = useSceneStore((s) => s.orbitMode);
   const rulerMode = useSceneStore((s) => s.rulerMode);
   const toggleRulerMode = useSceneStore((s) => s.toggleRulerMode);
+  const rulerElevateMode = useSceneStore((s) => s.rulerElevateMode);
+  const toggleRulerElevateMode = useSceneStore((s) => s.toggleRulerElevateMode);
   const isDraggingObject = useSceneStore((s) => s.isDraggingObject);
   const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
 
@@ -299,8 +303,23 @@ export function SceneCanvas({
         })}
       </div>
       {rulerMode && (
-        <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
-          <span>Ruler active — drag ends to extend/tilt in 3D, drag blade to move (Alt: flat, Shift: freehand)</span>
+        <div className="pointer-events-auto absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[#7ee85a]/60 bg-[#0d0d0d]/90 px-3.5 py-2 text-xs text-white shadow-lg backdrop-blur">
+          <span className="hidden sm:inline">
+            {rulerElevateMode
+              ? "Ruler Elevate/Tilt ON — drag to adjust height"
+              : "Ruler Flat — drag ends or blade across X/Z"}
+          </span>
+          <button
+            type="button"
+            onClick={toggleRulerElevateMode}
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+              rulerElevateMode
+                ? "border-[#7ee85a] bg-[#7ee85a]/20 text-[#7ee85a]"
+                : "border-white/20 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"
+            }`}
+          >
+            {rulerElevateMode ? "Elevation: ON" : "Elevation: OFF"}
+          </button>
           <button
             type="button"
             onClick={toggleRulerMode}

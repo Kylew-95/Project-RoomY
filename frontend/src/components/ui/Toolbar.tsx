@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, Orbit, Redo2, RotateCcw, Ruler, Save, Sparkles, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Orbit, Redo2, RotateCcw, Ruler, Save, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AiSceneBuilderModal } from "./AiSceneBuilderModal";
 import { ScaleBadge } from "./ScaleBadge";
@@ -21,10 +21,6 @@ interface ToolbarProps {
 const VIEW_MODES: { value: ViewMode; label: string }[] = [
   { value: "perspective", label: "3D" },
   { value: "top", label: "Top" },
-  { value: "front", label: "Front" },
-  { value: "back", label: "Back" },
-  { value: "left", label: "Left" },
-  { value: "right", label: "Right" },
 ];
 
 export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, onRenameProject }: ToolbarProps) {
@@ -131,6 +127,82 @@ export function Toolbar({ projectId, projectName, saving, onSave, onExportGlb, o
               {m.label}
             </button>
           ))}
+        </div>
+
+        {/* Compact D-pad for Front / Back / Left / Right side elevations */}
+        <div
+          className="grid grid-cols-3 grid-rows-3 gap-px rounded-md border bg-background p-0.5"
+          title="Side Elevation Views"
+        >
+          <span />
+          <button
+            type="button"
+            onClick={() => setViewMode("back")}
+            title="Back elevation"
+            aria-label="Back elevation"
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm transition ${
+              viewMode === "back"
+                ? "bg-[#7ee85a] text-[#000001]"
+                : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            }`}
+          >
+            <ChevronUp className="h-3 w-3" />
+          </button>
+          <span />
+          <button
+            type="button"
+            onClick={() => setViewMode("left")}
+            title="Left elevation"
+            aria-label="Left elevation"
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm transition ${
+              viewMode === "left"
+                ? "bg-[#7ee85a] text-[#000001]"
+                : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            }`}
+          >
+            <ChevronLeft className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("top")}
+            title="Top view"
+            aria-label="Top view"
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm transition ${
+              viewMode === "top"
+                ? "bg-[#7ee85a] text-[#000001]"
+                : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            }`}
+          >
+            <span className="h-1 w-1 rounded-full bg-current" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("right")}
+            title="Right elevation"
+            aria-label="Right elevation"
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm transition ${
+              viewMode === "right"
+                ? "bg-[#7ee85a] text-[#000001]"
+                : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            }`}
+          >
+            <ChevronRight className="h-3 w-3" />
+          </button>
+          <span />
+          <button
+            type="button"
+            onClick={() => setViewMode("front")}
+            title="Front elevation"
+            aria-label="Front elevation"
+            className={`flex h-3.5 w-3.5 items-center justify-center rounded-sm transition ${
+              viewMode === "front"
+                ? "bg-[#7ee85a] text-[#000001]"
+                : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+            }`}
+          >
+            <ChevronDown className="h-3 w-3" />
+          </button>
+          <span />
         </div>
 
         <Button
