@@ -33,6 +33,15 @@ class AdminLoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+@router.get("/auth-config")
+def admin_auth_config() -> dict[str, Any]:
+    """Expose non-secret Supabase Auth URL so the standalone console can launch Google OAuth."""
+    return {
+        "supabase_url": settings.supabase_url.rstrip("/"),
+        "google_oauth_enabled": bool(settings.supabase_url.strip()),
+    }
+
+
 @router.post("/login")
 def admin_login(payload: AdminLoginRequest) -> dict[str, Any]:
     """Authenticate an allowlisted operator directly via Supabase Auth password grant.
@@ -46,6 +55,11 @@ def admin_login(payload: AdminLoginRequest) -> dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin Dashboard is disabled. Set ADMIN_EMAILS in your backend environment variables.",
+        )
+    if not email.endswith("@gmail.com"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Gmail accounts are allowed to sign in to the Admin Console.",
         )
     if email not in allowlist:
         log_security_event(
@@ -167,11 +181,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     <h1 style="margin:0 0 6px;font-size:18px;">Operator Sign In</h1>
     <p class="muted" style="margin:0 0 18px;">Standalone backend console — separate from the RoomY website.</p>
     <div id="loginError" class="err hidden" style="margin-bottom:12px;"></div>
-    <form id="loginForm" style="display:grid;gap:10px;">
-      <input id="emailInput" type="email" placeholder="Operator email" required autocomplete="username" />
-      <input id="passwordInput" type="password" placeholder="Password" required autocomplete="current-password" />
-      <button class="btn btn-primary" type="submit" id="loginBtn">Sign in</button>
-    </form>
+    <div id="loginForm" style="display:grid;gap:10px;">
+      <button class="btn btn-primary" type="button" id="googleBtn" style="display:flex;align-items:center;justify-content:center;gap:8px;height:40px;">
+        Continue with Google (Gmail)
+      </button>
+      <p class="muted" style="text-align:center;font-size:11px;margin:4px 0 0;">Gmail-only operator sign-in.</p>
+    </div>
   </section>
 
   <main id="appView" class="hidden">
@@ -396,30 +411,6 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       }
     }
 
-    el("loginForm").onsubmit = async (e) => {
-      e.preventDefault();
-      el("loginError").classList.add("hidden");
-      el("loginBtn").disabled = true;
-      try {
-        const res = await fetch("/api/admin/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: el("emailInput").value.trim(),
-            password: el("passwordInput").value,
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.detail || "Sign-in failed.");
-        setAuthed(data.access_token, data.email);
-      } catch (err) {
-        el("loginError").textContent = err.message;
-        el("loginError").classList.remove("hidden");
-      } finally {
-        el("loginBtn").disabled = false;
-      }
-    };
-
     el("searchForm").onsubmit = (e) => {
       e.preventDefault();
       loadData(el("searchInput").value.trim());
@@ -427,8 +418,43 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     el("refreshBtn").onclick = () => loadData(el("searchInput").value.trim());
     el("logoutBtn").onclick = () => setAuthed(null, null);
 
-    const existing = sessionStorage.getItem(TOKEN_KEY);
-    if (existing) setAuthed(existing, sessionStorage.getItem(EMAIL_KEY));
+    el("googleBtn").onclick = async () => {
+      el("loginError").classList.add("hidden");
+      try {
+        const res = await fetch("/api/admin/auth-config");
+        const cfg = await res.json().catch(() => ({}));
+        if (!cfg.supabase_url) {
+          throw new Error("Google sign-in is not configured on this backend.");
+        }
+        const redirectTo = window.location.origin + "/admin";
+        const url =
+          cfg.supabase_url +
+          "/auth/v1/authorize?provider=google&redirect_to=" +
+          encodeURIComponent(redirectTo);
+        window.location.href = url;
+      } catch (err) {
+        el("loginError").textContent = err.message;
+        el("loginError").classList.remove("hidden");
+      }
+    };
+
+    // Capture Supabase Google OAuth implicit callback token from URL hash.
+    if (window.location.hash && window.location.hash.includes("access_token=")) {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      const hashToken = params.get("access_token");
+      history.replaceState(null, "", window.location.pathname);
+      if (hashToken) {
+        let email = "";
+        try {
+          const payload = JSON.parse(atob(hashToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+          email = payload.email || "";
+        } catch {}
+        setAuthed(hashToken, email);
+      }
+    } else {
+      const existing = sessionStorage.getItem(TOKEN_KEY);
+      if (existing) setAuthed(existing, sessionStorage.getItem(EMAIL_KEY));
+    }
   </script>
 </body>
 </html>
@@ -450,7 +476,7 @@ def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> d
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin Dashboard is disabled. Set ADMIN_EMAILS in your backend environment variables.",
         )
-    if email not in allowlist:
+    if not email.endswith("@gmail.com") or email not in allowlist:
         log_security_event(
             user_id=current_user.get("id"),
             action="admin_access_denied",
