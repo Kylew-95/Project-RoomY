@@ -469,9 +469,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               <option value="warning">warning</option>
             </select>
             <div class="row" style="justify-content:flex-start;">
-              <button class="btn btn-primary" type="submit">Save Banner</button>
+              <button class="btn btn-primary" type="submit" title="Push this message live on the site right now">Save Banner</button>
               <input id="bannerPresetName" type="text" placeholder="Preset name (optional)" style="width:190px;" />
-              <button class="btn" type="button" id="savePresetBtn">Save as Preset</button>
+              <button class="btn" type="button" id="savePresetBtn" title="Save as a reusable draft without changing the live banner">Save as Preset</button>
             </div>
           </form>
           <div style="margin-top:8px;">
@@ -524,7 +524,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", teams:"Teams & Memberships", recovery:"Project Recovery", coupons:"Stripe Coupons", banner:"System Banner", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
     const el = (id) => document.getElementById(id);
 
-    let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [], teams: [] };
+    let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [], teams: [], loadedPresetId: null };
 
     function startPolling() {}
     function stopPolling() {}
@@ -536,6 +536,13 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     }
 
     function switchTab(tab) {
+      if (state.tab === "banner" && tab !== "banner") {
+        if (el("bannerMsg")) el("bannerMsg").value = "";
+        if (el("bannerDesc")) el("bannerDesc").value = "";
+        if (el("bannerPresetName")) el("bannerPresetName").value = "";
+        state.loadedPresetId = null;
+        if (el("savePresetBtn")) el("savePresetBtn").textContent = "Save as Preset";
+      }
       state.tab = tab;
       el("pageTitle").textContent = TAB_TITLES[tab] || tab;
       async function downloadCsv(path, filename) {
@@ -697,9 +704,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           loadBtn.className = "btn-sm";
           loadBtn.textContent = "Load";
           loadBtn.onclick = () => {
+            el("bannerPresetName").value = p.name || "";
             el("bannerMsg").value = p.message || "";
             el("bannerDesc").value = p.description || "";
             el("bannerTone").value = p.tone || "info";
+            state.loadedPresetId = p.id;
+            el("savePresetBtn").textContent = "Update Preset";
             showToast("Loaded preset: " + p.name);
           };
           const delBtn = document.createElement("button");
@@ -724,10 +734,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const name = el("bannerPresetName").value.trim() || el("bannerMsg").value.trim().slice(0, 40);
       const message = el("bannerMsg").value.trim();
       if (!message) { showToast("Enter a banner message first."); return; }
+      const editingId = state.loadedPresetId || null;
       try {
         await apiFetch("/api/admin/announcement/presets", {
           method: "POST",
           body: JSON.stringify({
+            id: editingId,
             name,
             message,
             description: el("bannerDesc").value.trim(),
@@ -735,7 +747,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           }),
         });
         el("bannerPresetName").value = "";
-        showToast("Saved banner preset: " + name);
+        state.loadedPresetId = null;
+        el("savePresetBtn").textContent = "Save as Preset";
+        showToast((editingId ? "Updated preset: " : "Saved banner preset: ") + name);
         loadBannerPresets();
       } catch (err) { showToast(err.message); }
     };
@@ -1531,9 +1545,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           loadBtn.className = "btn-sm";
           loadBtn.textContent = "Load";
           loadBtn.onclick = () => {
+            el("bannerPresetName").value = p.name || "";
             el("bannerMsg").value = p.message || "";
             el("bannerDesc").value = p.description || "";
             el("bannerTone").value = p.tone || "info";
+            state.loadedPresetId = p.id;
+            el("savePresetBtn").textContent = "Update Preset";
             showToast("Loaded preset: " + p.name);
           };
           const delBtn = document.createElement("button");
@@ -1558,10 +1575,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const name = el("bannerPresetName").value.trim() || el("bannerMsg").value.trim().slice(0, 40);
       const message = el("bannerMsg").value.trim();
       if (!message) { showToast("Enter a banner message first."); return; }
+      const editingId = state.loadedPresetId || null;
       try {
         await apiFetch("/api/admin/announcement/presets", {
           method: "POST",
           body: JSON.stringify({
+            id: editingId,
             name,
             message,
             description: el("bannerDesc").value.trim(),
@@ -1569,7 +1588,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           }),
         });
         el("bannerPresetName").value = "";
-        showToast("Saved banner preset: " + name);
+        state.loadedPresetId = null;
+        el("savePresetBtn").textContent = "Save as Preset";
+        showToast((editingId ? "Updated preset: " : "Saved banner preset: ") + name);
         loadBannerPresets();
       } catch (err) { showToast(err.message); }
     };
@@ -1765,6 +1786,7 @@ def set_announcement(
 class BannerPresetRequest(BaseModel):
     """Saved reusable banner preset payload."""
 
+    id: str | None = Field(default=None, max_length=40)
     name: str = Field(min_length=1, max_length=80)
     message: str = Field(min_length=1, max_length=280)
     description: str = Field(default="", max_length=1000)
@@ -1795,15 +1817,27 @@ def save_banner_preset(
 
     _ensure_subadmins_table()
     presets = list_banner_presets(_=owner)
-    preset = {
-        "id": uuid.uuid4().hex[:10],
-        "name": payload.name.strip(),
-        "message": payload.message.strip(),
-        "description": payload.description.strip(),
-        "tone": payload.tone,
-        "created_at": utc_now_iso(),
-    }
-    presets.insert(0, preset)
+    updated = False
+    if payload.id:
+        for p in presets:
+            if str(p.get("id")) == payload.id:
+                p["name"] = payload.name.strip()
+                p["message"] = payload.message.strip()
+                p["description"] = payload.description.strip()
+                p["tone"] = payload.tone
+                p["updated_at"] = utc_now_iso()
+                updated = True
+                break
+    if not updated:
+        preset = {
+            "id": uuid.uuid4().hex[:10],
+            "name": payload.name.strip(),
+            "message": payload.message.strip(),
+            "description": payload.description.strip(),
+            "tone": payload.tone,
+            "created_at": utc_now_iso(),
+        }
+        presets.insert(0, preset)
     with get_connection() as conn:
         conn.execute(
             """
