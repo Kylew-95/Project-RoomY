@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/layout/AuthProvider";
 import { Navbar } from "@/components/layout/Navbar";
+import { SystemAnnouncementBanner } from "@/components/layout/SystemAnnouncementBanner";
 import { CookieConsentBanner } from "@/components/layout/CookieConsentBanner";
 import { ConsentGatedAnalytics } from "@/components/layout/ConsentGatedAnalytics";
 
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={inter.className}>
         <AuthProvider>
           <div className="flex min-h-screen flex-col">
+            <SystemAnnouncementBanner />
             <Navbar />
             <main className="flex-1">{children}</main>
           </div>

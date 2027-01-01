@@ -360,7 +360,6 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       <header class="topbar">
         <div id="pageTitle" class="page-title">Overview</div>
         <div class="row">
-          <span id="liveBadge" class="muted" style="font-size:11px;display:inline-flex;align-items:center;"><span class="status-dot ok"></span>Live · auto-syncs every 15s</span>
           <button id="refreshBtn" class="btn" type="button">Refresh</button>
         </div>
       </header>
@@ -463,13 +462,22 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               Enable live banner
             </label>
             <input id="bannerMsg" type="text" placeholder="e.g. Scheduled maintenance tonight at 11 PM UTC..." maxlength="280" />
+            <textarea id="bannerDesc" rows="3" maxlength="1000" placeholder="Optional extra description or details..." style="border-radius:7px;border:1px solid var(--border);background:var(--panel2);color:var(--text);padding:8px 10px;font:inherit;font-size:12px;resize:vertical;outline:none;"></textarea>
             <select id="bannerTone" style="width:160px;">
               <option value="info">info</option>
               <option value="success">success</option>
               <option value="warning">warning</option>
             </select>
-            <div><button class="btn btn-primary" type="submit">Save Banner</button></div>
+            <div class="row" style="justify-content:flex-start;">
+              <button class="btn btn-primary" type="submit">Save Banner</button>
+              <input id="bannerPresetName" type="text" placeholder="Preset name (optional)" style="width:190px;" />
+              <button class="btn" type="button" id="savePresetBtn">Save as Preset</button>
+            </div>
           </form>
+          <div style="margin-top:8px;">
+            <div class="muted" style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;">Saved Banner Presets</div>
+            <div id="bannerPresetsList" class="log-list"></div>
+          </div>
         </section>
 
         <!-- SUB-ADMINS TAB (Owner Admin only) -->
@@ -517,20 +525,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     const el = (id) => document.getElementById(id);
 
     let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [], teams: [] };
-    let pollTimer = null;
 
-    function startPolling() {
-      stopPolling();
-      pollTimer = setInterval(() => {
-        if (!document.hidden && sessionStorage.getItem(TOKEN_KEY)) {
-          loadData(true);
-        }
-      }, 15000);
-    }
-
-    function stopPolling() {
-      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    }
+    function startPolling() {}
+    function stopPolling() {}
 
     function showToast(msg) {
       el("toast").textContent = msg;
@@ -647,9 +644,101 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         const b = await fetch("/api/admin/announcement").then((r) => r.json());
         el("bannerEnabled").checked = Boolean(b.enabled);
         el("bannerMsg").value = b.message || "";
+        el("bannerDesc").value = b.description || "";
         el("bannerTone").value = b.tone || "info";
+        await loadBannerPresets();
       } catch {}
     }
+
+    async function loadBannerPresets() {
+      const box = el("bannerPresetsList");
+      if (!box) return;
+      try {
+        const list = await apiFetch("/api/admin/announcement/presets");
+        box.innerHTML = "";
+        if (!list.length) {
+          box.innerHTML = '<div class="muted">No saved banner presets yet.</div>';
+          return;
+        }
+        for (const p of list) {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const left = document.createElement("div");
+          left.innerHTML = '<div style="font-weight:600;color:#fff;"></div><div class="muted"></div>';
+          left.children[0].textContent = p.name + " [" + p.tone + "]";
+          left.children[1].textContent = p.message + (p.description ? " — " + p.description : "");
+          const right = document.createElement("div");
+          right.style.cssText = "display:flex;gap:6px;";
+          const enableBtn = document.createElement("button");
+          enableBtn.type = "button";
+          enableBtn.className = "btn-sm";
+          enableBtn.style.cssText = "background:var(--accent);color:#050505;font-weight:700;";
+          enableBtn.textContent = "Enable";
+          enableBtn.onclick = async () => {
+            try {
+              await apiFetch("/api/admin/announcement", {
+                method: "POST",
+                body: JSON.stringify({
+                  enabled: true,
+                  message: p.message || "",
+                  description: p.description || "",
+                  tone: p.tone || "info",
+                }),
+              });
+              el("bannerEnabled").checked = true;
+              el("bannerMsg").value = p.message || "";
+              el("bannerDesc").value = p.description || "";
+              el("bannerTone").value = p.tone || "info";
+              showToast("Banner enabled live: " + p.name);
+            } catch (err) { showToast(err.message); }
+          };
+          const loadBtn = document.createElement("button");
+          loadBtn.type = "button";
+          loadBtn.className = "btn-sm";
+          loadBtn.textContent = "Load";
+          loadBtn.onclick = () => {
+            el("bannerMsg").value = p.message || "";
+            el("bannerDesc").value = p.description || "";
+            el("bannerTone").value = p.tone || "info";
+            showToast("Loaded preset: " + p.name);
+          };
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn-sm btn-neg";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = async () => {
+            try {
+              await apiFetch("/api/admin/announcement/presets/" + encodeURIComponent(p.id), { method: "DELETE" });
+              showToast("Deleted preset: " + p.name);
+              loadBannerPresets();
+            } catch (err) { showToast(err.message); }
+          };
+          right.append(enableBtn, loadBtn, delBtn);
+          div.append(left, right);
+          box.append(div);
+        }
+      } catch {}
+    }
+
+    el("savePresetBtn").onclick = async () => {
+      const name = el("bannerPresetName").value.trim() || el("bannerMsg").value.trim().slice(0, 40);
+      const message = el("bannerMsg").value.trim();
+      if (!message) { showToast("Enter a banner message first."); return; }
+      try {
+        await apiFetch("/api/admin/announcement/presets", {
+          method: "POST",
+          body: JSON.stringify({
+            name,
+            message,
+            description: el("bannerDesc").value.trim(),
+            tone: el("bannerTone").value,
+          }),
+        });
+        el("bannerPresetName").value = "";
+        showToast("Saved banner preset: " + name);
+        loadBannerPresets();
+      } catch (err) { showToast(err.message); }
+    };
 
     el("exportUsersBtn").onclick = () => downloadCsv("/api/admin/export/users.csv", "roomy-customers.csv");
     el("exportLogsBtn").onclick = () => downloadCsv("/api/admin/export/logs.csv", "roomy-audit-logs.csv");
@@ -678,6 +767,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           body: JSON.stringify({
             enabled: el("bannerEnabled").checked,
             message: el("bannerMsg").value.trim(),
+            description: el("bannerDesc").value.trim(),
             tone: el("bannerTone").value,
           }),
         });
@@ -797,7 +887,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         loadRecovery();
         if (state.role === "owner") {
           loadCoupons();
-          loadBanner();
+          if (!silent) loadBanner();
         }
         renderPlanBars(overview.plan_breakdown || {}, overview.metrics.total_users || 0);
         renderLogs(el("recentLogs"), state.logs.slice(0, 6));
@@ -1388,9 +1478,101 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         const b = await fetch("/api/admin/announcement").then((r) => r.json());
         el("bannerEnabled").checked = Boolean(b.enabled);
         el("bannerMsg").value = b.message || "";
+        el("bannerDesc").value = b.description || "";
         el("bannerTone").value = b.tone || "info";
+        await loadBannerPresets();
       } catch {}
     }
+
+    async function loadBannerPresets() {
+      const box = el("bannerPresetsList");
+      if (!box) return;
+      try {
+        const list = await apiFetch("/api/admin/announcement/presets");
+        box.innerHTML = "";
+        if (!list.length) {
+          box.innerHTML = '<div class="muted">No saved banner presets yet.</div>';
+          return;
+        }
+        for (const p of list) {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const left = document.createElement("div");
+          left.innerHTML = '<div style="font-weight:600;color:#fff;"></div><div class="muted"></div>';
+          left.children[0].textContent = p.name + " [" + p.tone + "]";
+          left.children[1].textContent = p.message + (p.description ? " — " + p.description : "");
+          const right = document.createElement("div");
+          right.style.cssText = "display:flex;gap:6px;";
+          const enableBtn = document.createElement("button");
+          enableBtn.type = "button";
+          enableBtn.className = "btn-sm";
+          enableBtn.style.cssText = "background:var(--accent);color:#050505;font-weight:700;";
+          enableBtn.textContent = "Enable";
+          enableBtn.onclick = async () => {
+            try {
+              await apiFetch("/api/admin/announcement", {
+                method: "POST",
+                body: JSON.stringify({
+                  enabled: true,
+                  message: p.message || "",
+                  description: p.description || "",
+                  tone: p.tone || "info",
+                }),
+              });
+              el("bannerEnabled").checked = true;
+              el("bannerMsg").value = p.message || "";
+              el("bannerDesc").value = p.description || "";
+              el("bannerTone").value = p.tone || "info";
+              showToast("Banner enabled live: " + p.name);
+            } catch (err) { showToast(err.message); }
+          };
+          const loadBtn = document.createElement("button");
+          loadBtn.type = "button";
+          loadBtn.className = "btn-sm";
+          loadBtn.textContent = "Load";
+          loadBtn.onclick = () => {
+            el("bannerMsg").value = p.message || "";
+            el("bannerDesc").value = p.description || "";
+            el("bannerTone").value = p.tone || "info";
+            showToast("Loaded preset: " + p.name);
+          };
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn-sm btn-neg";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = async () => {
+            try {
+              await apiFetch("/api/admin/announcement/presets/" + encodeURIComponent(p.id), { method: "DELETE" });
+              showToast("Deleted preset: " + p.name);
+              loadBannerPresets();
+            } catch (err) { showToast(err.message); }
+          };
+          right.append(enableBtn, loadBtn, delBtn);
+          div.append(left, right);
+          box.append(div);
+        }
+      } catch {}
+    }
+
+    el("savePresetBtn").onclick = async () => {
+      const name = el("bannerPresetName").value.trim() || el("bannerMsg").value.trim().slice(0, 40);
+      const message = el("bannerMsg").value.trim();
+      if (!message) { showToast("Enter a banner message first."); return; }
+      try {
+        await apiFetch("/api/admin/announcement/presets", {
+          method: "POST",
+          body: JSON.stringify({
+            name,
+            message,
+            description: el("bannerDesc").value.trim(),
+            tone: el("bannerTone").value,
+          }),
+        });
+        el("bannerPresetName").value = "";
+        showToast("Saved banner preset: " + name);
+        loadBannerPresets();
+      } catch (err) { showToast(err.message); }
+    };
 
     el("exportUsersBtn").onclick = () => downloadCsv("/api/admin/export/users.csv", "roomy-customers.csv");
     el("exportLogsBtn").onclick = () => downloadCsv("/api/admin/export/logs.csv", "roomy-audit-logs.csv");
@@ -1419,6 +1601,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           body: JSON.stringify({
             enabled: el("bannerEnabled").checked,
             message: el("bannerMsg").value.trim(),
+            description: el("bannerDesc").value.trim(),
             tone: el("bannerTone").value,
           }),
         });
@@ -1530,11 +1713,12 @@ def get_announcement() -> dict[str, Any]:
     with get_connection() as conn:
         row = conn.execute("SELECT value_json, updated_at FROM admin_settings WHERE key = 'announcement'").fetchone()
     if not row:
-        return {"enabled": False, "message": "", "tone": "info", "updated_at": None}
+        return {"enabled": False, "message": "", "description": "", "tone": "info", "updated_at": None}
     data = json.loads(row["value_json"] or "{}")
     return {
         "enabled": bool(data.get("enabled")),
         "message": str(data.get("message") or ""),
+        "description": str(data.get("description") or ""),
         "tone": str(data.get("tone") or "info"),
         "updated_at": row["updated_at"],
     }
@@ -1550,7 +1734,12 @@ def set_announcement(
 
     _ensure_subadmins_table()
     now_iso = utc_now_iso()
-    value = {"enabled": payload.enabled, "message": payload.message.strip(), "tone": payload.tone}
+    value = {
+        "enabled": payload.enabled,
+        "message": payload.message.strip(),
+        "description": payload.description.strip(),
+        "tone": payload.tone,
+    }
     with get_connection() as conn:
         conn.execute(
             """
@@ -1571,6 +1760,90 @@ def set_announcement(
         metadata=value,
     )
     return {**value, "updated_at": now_iso}
+
+
+class BannerPresetRequest(BaseModel):
+    """Saved reusable banner preset payload."""
+
+    name: str = Field(min_length=1, max_length=80)
+    message: str = Field(min_length=1, max_length=280)
+    description: str = Field(default="", max_length=1000)
+    tone: str = Field(default="info", pattern="^(info|success|warning)$")
+
+
+@router.get("/announcement/presets")
+def list_banner_presets(_: dict[str, Any] = Depends(require_owner_admin)) -> list[dict[str, Any]]:
+    """Return saved reusable announcement banner presets (Owner Admin only)."""
+    import json
+
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        row = conn.execute("SELECT value_json FROM admin_settings WHERE key = 'announcement_presets'").fetchone()
+    if not row:
+        return []
+    return json.loads(row["value_json"] or "[]")
+
+
+@router.post("/announcement/presets")
+def save_banner_preset(
+    payload: BannerPresetRequest,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> list[dict[str, Any]]:
+    """Save a reusable announcement banner preset (Owner Admin only)."""
+    import json
+    import uuid
+
+    _ensure_subadmins_table()
+    presets = list_banner_presets(_=owner)
+    preset = {
+        "id": uuid.uuid4().hex[:10],
+        "name": payload.name.strip(),
+        "message": payload.message.strip(),
+        "description": payload.description.strip(),
+        "tone": payload.tone,
+        "created_at": utc_now_iso(),
+    }
+    presets.insert(0, preset)
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_settings (key, value_json, updated_by, updated_at)
+            VALUES ('announcement_presets', ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value_json = excluded.value_json,
+                updated_by = excluded.updated_by,
+                updated_at = excluded.updated_at
+            """,
+            (json.dumps(presets[:50]), str(owner.get("email") or ""), utc_now_iso()),
+        )
+        conn.commit()
+    return presets[:50]
+
+
+@router.delete("/announcement/presets/{preset_id}")
+def delete_banner_preset(
+    preset_id: str,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> list[dict[str, Any]]:
+    """Delete a saved banner preset (Owner Admin only)."""
+    import json
+
+    _ensure_subadmins_table()
+    presets = [p for p in list_banner_presets(_=owner) if str(p.get("id")) != preset_id]
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_settings (key, value_json, updated_by, updated_at)
+            VALUES ('announcement_presets', ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value_json = excluded.value_json,
+                updated_by = excluded.updated_by,
+                updated_at = excluded.updated_at
+            """,
+            (json.dumps(presets), str(owner.get("email") or ""), utc_now_iso()),
+        )
+        conn.commit()
+    return presets
 
 
 @router.get("/recovery")
@@ -1875,6 +2148,7 @@ class AnnouncementRequest(BaseModel):
 
     enabled: bool = False
     message: str = Field(default="", max_length=280)
+    description: str = Field(default="", max_length=1000)
     tone: str = Field(default="info", pattern="^(info|success|warning)$")
 
 
