@@ -1189,13 +1189,15 @@ class UpdatePlanRequest(BaseModel):
 
 
 def _supabase_admin_headers() -> dict[str, str]:
-    """Build service-role headers for Supabase Admin REST API calls."""
+    """Build admin headers compatible with both new sb_secret_ keys and legacy JWT service_role keys."""
     key = settings.supabase_service_role_key.strip()
-    return {
+    headers = {
         "apikey": key,
-        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
     }
+    if key.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def _fetch_supabase_state() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
