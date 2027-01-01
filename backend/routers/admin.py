@@ -14,11 +14,12 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from config import settings
 from db import get_connection, parse_json_field, utc_now_iso
+from routers.projects import ensure_deleted_projects_table
 from security import get_current_user
 from services.audit import log_security_event
 
@@ -44,6 +45,21 @@ def _ensure_subadmins_table() -> None:
                 user_id TEXT PRIMARY KEY,
                 custom_seats INTEGER,
                 custom_price_gbp REAL,
+                custom_uploads_limit INTEGER,
+                updated_by TEXT,
+                updated_at TEXT
+            )
+            """
+        )
+        # Ensure custom_uploads_limit exists on older SQLite DBs created before this upgrade
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(admin_user_overrides)").fetchall()]
+        if "custom_uploads_limit" not in cols:
+            conn.execute("ALTER TABLE admin_user_overrides ADD COLUMN custom_uploads_limit INTEGER")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admin_settings (
+                key TEXT PRIMARY KEY,
+                value_json TEXT NOT NULL,
                 updated_by TEXT,
                 updated_at TEXT
             )
@@ -96,11 +112,11 @@ def _log_admin_event(
 
 
 def _get_overrides_map() -> dict[str, dict[str, Any]]:
-    """Return custom seat/price overrides keyed by user_id."""
+    """Return custom seat/price/upload overrides keyed by user_id."""
     _ensure_subadmins_table()
     with get_connection() as conn:
         rows = conn.execute(
-            "SELECT user_id, custom_seats, custom_price_gbp, updated_by, updated_at FROM admin_user_overrides"
+            "SELECT user_id, custom_seats, custom_price_gbp, custom_uploads_limit, updated_by, updated_at FROM admin_user_overrides"
         ).fetchall()
     return {str(r["user_id"]): dict(r) for r in rows}
 
@@ -327,6 +343,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         <button class="nav-btn active" data-tab="overview" type="button">Overview</button>
         <button class="nav-btn" data-tab="customers" type="button"><span>Customers</span><span id="navCustCount" class="muted"></span></button>
         <button class="nav-btn" data-tab="teams" type="button"><span>Teams</span><span id="navTeamCount" class="muted"></span></button>
+        <button class="nav-btn" data-tab="recovery" type="button"><span>Recovery</span><span id="navRecCount" class="muted"></span></button>
+        <button class="nav-btn hidden" id="navCoupons" data-tab="coupons" type="button">Coupons</button>
+        <button class="nav-btn hidden" id="navBanner" data-tab="banner" type="button">Banner</button>
         <button class="nav-btn hidden" id="navSubAdmins" data-tab="subadmins" type="button"><span>Sub-Admins</span><span id="navSubCount" class="muted"></span></button>
         <button class="nav-btn" data-tab="logs" type="button">Audit Logs</button>
         <button class="nav-btn" data-tab="system" type="button">System Status</button>
@@ -379,8 +398,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           <div class="row">
             <div class="pills" id="planFilterPills"></div>
             <form id="searchForm" class="row">
-              <input id="searchInput" type="text" placeholder="Search email or name..." style="width:230px;" />
+              <input id="searchInput" type="text" placeholder="Search email or name..." style="width:210px;" />
               <button class="btn btn-primary" type="submit">Search</button>
+              <button class="btn" type="button" id="exportUsersBtn">Export CSV</button>
             </form>
           </div>
           <div style="overflow-x:auto;">
@@ -406,6 +426,52 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           <div id="teamsList" style="display:grid;gap:12px;"></div>
         </section>
 
+        <!-- RECOVERY TAB (7-day soft-delete archive) -->
+        <section id="tab-recovery" class="card hidden" style="display:grid;gap:14px;">
+          <div class="row">
+            <div>
+              <h2 style="margin:0;font-size:15px;">Project Recovery (7-day retention)</h2>
+              <p class="muted" style="margin:4px 0 0;">Deleted projects stay here for 7 days before automatic permanent purge.</p>
+            </div>
+          </div>
+          <div id="recoveryList" class="log-list"></div>
+        </section>
+
+        <!-- COUPONS TAB (Owner Admin only) -->
+        <section id="tab-coupons" class="card hidden" style="display:grid;gap:14px;">
+          <h2 style="margin:0;font-size:15px;">Stripe Promo Codes &amp; Coupons</h2>
+          <form id="createCouponForm" class="row" style="justify-content:flex-start;">
+            <input id="couponCode" type="text" placeholder="CODE (e.g. LAUNCH20)" required style="width:170px;" />
+            <input id="couponPct" type="number" min="1" max="100" step="1" placeholder="% off" required style="width:86px;" />
+            <select id="couponDuration">
+              <option value="once">once</option>
+              <option value="repeating">repeating (3 mo)</option>
+              <option value="forever">forever</option>
+            </select>
+            <button class="btn btn-primary" type="submit">Create Coupon</button>
+          </form>
+          <div id="couponsList" class="log-list"></div>
+        </section>
+
+        <!-- ANNOUNCEMENT BANNER TAB (Owner Admin only) -->
+        <section id="tab-banner" class="card hidden" style="display:grid;gap:14px;">
+          <h2 style="margin:0;font-size:15px;">Live System Announcement Banner</h2>
+          <p class="muted" style="margin:0;">Push a live banner message to RoomY Studio without redeploying the frontend.</p>
+          <form id="bannerForm" style="display:grid;gap:10px;max-width:560px;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;">
+              <input id="bannerEnabled" type="checkbox" style="width:16px;height:16px;" />
+              Enable live banner
+            </label>
+            <input id="bannerMsg" type="text" placeholder="e.g. Scheduled maintenance tonight at 11 PM UTC..." maxlength="280" />
+            <select id="bannerTone" style="width:160px;">
+              <option value="info">info</option>
+              <option value="success">success</option>
+              <option value="warning">warning</option>
+            </select>
+            <div><button class="btn btn-primary" type="submit">Save Banner</button></div>
+          </form>
+        </section>
+
         <!-- SUB-ADMINS TAB (Owner Admin only) -->
         <section id="tab-subadmins" class="card hidden" style="display:grid;gap:16px;">
           <div class="row">
@@ -425,7 +491,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         <section id="tab-logs" class="card hidden" style="display:grid;gap:12px;">
           <div class="row">
             <h2 style="margin:0;font-size:15px;">Security &amp; Admin Audit Logs</h2>
-            <input id="logFilterInput" type="text" placeholder="Filter action or email..." style="width:220px;" />
+            <div class="row">
+              <input id="logFilterInput" type="text" placeholder="Filter action or email..." style="width:200px;" />
+              <button class="btn" type="button" id="exportLogsBtn">Export CSV</button>
+            </div>
           </div>
           <div id="logsList" class="log-list"></div>
         </section>
@@ -444,7 +513,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     const EMAIL_KEY = "roomy_admin_console_email";
     const PLANS = ["free", "pro", "studio", "team", "team_plus", "enterprise"];
     const STATUSES = ["active", "trialing", "past_due", "paused", "canceled", "inactive"];
-    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", teams:"Teams & Memberships", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
+    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", teams:"Teams & Memberships", recovery:"Project Recovery", coupons:"Stripe Coupons", banner:"System Banner", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
     const el = (id) => document.getElementById(id);
 
     let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [], teams: [] };
@@ -472,10 +541,154 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     function switchTab(tab) {
       state.tab = tab;
       el("pageTitle").textContent = TAB_TITLES[tab] || tab;
-      for (const b of document.querySelectorAll(".nav-btn")) {
+      async function downloadCsv(path, filename) {
+      try {
+        const token = sessionStorage.getItem(TOKEN_KEY);
+        const res = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {} });
+        if (!res.ok) throw new Error("Export failed.");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function loadRecovery() {
+      try {
+        const rows = await apiFetch("/api/admin/recovery");
+        el("navRecCount").textContent = rows.length || "";
+        const box = el("recoveryList");
+        box.innerHTML = "";
+        if (!rows.length) {
+          box.innerHTML = '<div class="muted">No deleted projects waiting for recovery.</div>';
+          return;
+        }
+        for (const p of rows) {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const left = document.createElement("div");
+          left.innerHTML = '<div style="font-weight:600;color:#fff;"></div><div class="muted"></div>';
+          left.children[0].textContent = p.name + " (" + (p.owner_email || p.user_id) + ")";
+          left.children[1].textContent = "Purges " + new Date(p.purge_at).toLocaleString();
+          const right = document.createElement("div");
+          right.style.cssText = "display:flex;gap:6px;";
+          const resBtn = document.createElement("button");
+          resBtn.type = "button";
+          resBtn.className = "btn-sm";
+          resBtn.textContent = "Restore";
+          resBtn.onclick = async () => {
+            try {
+              await apiFetch("/api/admin/recovery/" + encodeURIComponent(p.id) + "/restore", { method: "POST" });
+              showToast("Restored project " + p.name + ".");
+              loadRecovery();
+            } catch (err) { showToast(err.message); }
+          };
+          right.append(resBtn);
+          if (state.role === "owner") {
+            const purgeBtn = document.createElement("button");
+            purgeBtn.type = "button";
+            purgeBtn.className = "btn-sm btn-neg";
+            purgeBtn.textContent = "Purge Now";
+            purgeBtn.onclick = async () => {
+              if (!window.confirm("Permanently purge " + p.name + " right now?")) return;
+              try {
+                await apiFetch("/api/admin/recovery/" + encodeURIComponent(p.id), { method: "DELETE" });
+                showToast("Purged " + p.name + ".");
+                loadRecovery();
+              } catch (err) { showToast(err.message); }
+            };
+            right.append(purgeBtn);
+          }
+          div.append(left, right);
+          box.append(div);
+        }
+      } catch {}
+    }
+
+    async function loadCoupons() {
+      try {
+        const list = await apiFetch("/api/admin/coupons");
+        const box = el("couponsList");
+        box.innerHTML = "";
+        if (!list.length) {
+          box.innerHTML = '<div class="muted">No Stripe coupons found.</div>';
+          return;
+        }
+        for (const c of list) {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const left = document.createElement("div");
+          left.textContent = c.id + " · " + (c.percent_off || 0) + "% off · " + c.duration + " · " + c.times_redeemed + " used";
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "btn-sm btn-neg";
+          del.textContent = "Delete";
+          del.onclick = async () => {
+            if (!window.confirm("Delete Stripe coupon " + c.id + "?")) return;
+            try {
+              await apiFetch("/api/admin/coupons/" + encodeURIComponent(c.id), { method: "DELETE" });
+              showToast("Deleted coupon " + c.id + ".");
+              loadCoupons();
+            } catch (err) { showToast(err.message); }
+          };
+          div.append(left, del);
+          box.append(div);
+        }
+      } catch {}
+    }
+
+    async function loadBanner() {
+      try {
+        const b = await fetch("/api/admin/announcement").then((r) => r.json());
+        el("bannerEnabled").checked = Boolean(b.enabled);
+        el("bannerMsg").value = b.message || "";
+        el("bannerTone").value = b.tone || "info";
+      } catch {}
+    }
+
+    el("exportUsersBtn").onclick = () => downloadCsv("/api/admin/export/users.csv", "roomy-customers.csv");
+    el("exportLogsBtn").onclick = () => downloadCsv("/api/admin/export/logs.csv", "roomy-audit-logs.csv");
+    el("createCouponForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/coupons", {
+          method: "POST",
+          body: JSON.stringify({
+            code: el("couponCode").value.trim().toUpperCase(),
+            percent_off: Number(el("couponPct").value),
+            duration: el("couponDuration").value,
+          }),
+        });
+        el("couponCode").value = "";
+        el("couponPct").value = "";
+        showToast("Created Stripe coupon.");
+        loadCoupons();
+      } catch (err) { showToast(err.message); }
+    };
+    el("bannerForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/announcement", {
+          method: "POST",
+          body: JSON.stringify({
+            enabled: el("bannerEnabled").checked,
+            message: el("bannerMsg").value.trim(),
+            tone: el("bannerTone").value,
+          }),
+        });
+        showToast("Saved live announcement banner.");
+      } catch (err) { showToast(err.message); }
+    };
+
+    for (const b of document.querySelectorAll(".nav-btn")) {
         b.classList.toggle("active", b.dataset.tab === tab);
       }
-      for (const t of ["overview", "customers", "teams", "subadmins", "logs", "system"]) {
+      for (const t of ["overview", "customers", "teams", "recovery", "coupons", "banner", "subadmins", "logs", "system"]) {
         el("tab-" + t).classList.toggle("hidden", t !== tab);
       }
     }
@@ -574,11 +787,18 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         state.subAdmins = overview.sub_admins || [];
         state.teams = overview.teams || [];
         el("navSubAdmins").classList.toggle("hidden", state.role !== "owner");
+        el("navCoupons").classList.toggle("hidden", state.role !== "owner");
+        el("navBanner").classList.toggle("hidden", state.role !== "owner");
         el("navSubCount").textContent = state.subAdmins.length || "";
         el("navTeamCount").textContent = state.teams.length || "";
         el("whoami").textContent = ((overview.current_admin && overview.current_admin.email) || "") + (state.role === "owner" ? " (Owner)" : " (Sub-Admin)");
         renderTeams(state.teams);
         renderSubAdmins(state.subAdmins);
+        loadRecovery();
+        if (state.role === "owner") {
+          loadCoupons();
+          loadBanner();
+        }
         renderPlanBars(overview.plan_breakdown || {}, overview.metrics.total_users || 0);
         renderLogs(el("recentLogs"), state.logs.slice(0, 6));
         renderLogs(el("logsList"), filterLogs(el("logFilterInput").value));
@@ -651,7 +871,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         mail.className = "muted";
         mail.textContent = u.email;
         txt.append(name, mail);
-        if ((u.teams && u.teams.length) || (u.sources && u.sources.length)) {
+        if (u.teams && u.teams.length) {
           const tags = document.createElement("div");
           tags.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;";
           for (const tm of (u.teams || [])) {
@@ -659,12 +879,6 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             tb.className = "plan-badge paid";
             tb.textContent = tm.name + " (" + tm.role + ")";
             tags.append(tb);
-          }
-          for (const src of (u.sources || [])) {
-            const sb = document.createElement("span");
-            sb.className = "plan-badge";
-            sb.textContent = src;
-            tags.append(sb);
           }
           txt.append(tags);
         }
@@ -697,20 +911,19 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         const tdAdj = document.createElement("td");
         const adjWrap = document.createElement("div");
         adjWrap.style.cssText = "display:flex;align-items:center;gap:4px;flex-wrap:wrap;";
+        const customInput = document.createElement("input");
+        customInput.type = "number";
+        customInput.placeholder = "+/-";
+        customInput.style.cssText = "width:68px;height:26px;font-size:11px;padding:0 6px;";
         for (const amt of [-50, -10, 10, 50, 100]) {
           const b = document.createElement("button");
           b.type = "button";
           b.className = "btn-sm" + (amt < 0 ? " btn-neg" : "");
           b.textContent = (amt > 0 ? "+" : "") + amt;
-          b.onclick = async () => {
-            try {
-              const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits", {
-                method: "POST",
-                body: JSON.stringify({ delta: amt, email: u.email }),
-              });
-              bonusEl.textContent = r.bonus_ai_credits + " bonus";
-              showToast("Updated " + u.email + " bonus credits to " + r.bonus_ai_credits + ".");
-            } catch (err) { showToast(err.message); }
+          b.onclick = () => {
+            const current = Math.round(Number(customInput.value || 0)) || 0;
+            const next = current + amt;
+            customInput.value = String(next);
           };
           adjWrap.append(b);
         }
@@ -725,14 +938,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               body: JSON.stringify({ email: u.email }),
             });
             bonusEl.textContent = r.bonus_ai_credits + " bonus";
+            customInput.value = "";
             showToast("Reset " + u.email + " bonus credits to 0.");
           } catch (err) { showToast(err.message); }
         };
-        adjWrap.append(resetBtn);
-        const customInput = document.createElement("input");
-        customInput.type = "number";
-        customInput.placeholder = "+/-";
-        customInput.style.cssText = "width:64px;height:26px;font-size:11px;padding:0 6px;";
         const applyBtn = document.createElement("button");
         applyBtn.type = "button";
         applyBtn.className = "btn-sm";
@@ -748,9 +957,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             bonusEl.textContent = r.bonus_ai_credits + " bonus";
             customInput.value = "";
             showToast("Updated " + u.email + " bonus credits to " + r.bonus_ai_credits + ".");
+            loadData(true);
           } catch (err) { showToast(err.message); }
         };
-        adjWrap.append(customInput, applyBtn);
+        adjWrap.append(customInput, applyBtn, resetBtn);
         tdAdj.append(adjWrap);
 
         const tdSeats = document.createElement("td");
@@ -771,8 +981,18 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         priceInput.step = "0.01";
         priceInput.placeholder = "£/mo";
         if (u.custom_price_gbp != null) priceInput.value = String(u.custom_price_gbp);
-        priceInput.style.width = "74px";
+        priceInput.style.width = "70px";
         priceInput.style.height = "28px";
+
+        const uploadsInput = document.createElement("input");
+        uploadsInput.type = "number";
+        uploadsInput.min = "0";
+        uploadsInput.max = "100000";
+        uploadsInput.placeholder = "Upl";
+        uploadsInput.title = "Custom uploads/month limit";
+        if (u.custom_uploads_limit != null) uploadsInput.value = String(u.custom_uploads_limit);
+        uploadsInput.style.width = "58px";
+        uploadsInput.style.height = "28px";
 
         const statusSel = document.createElement("select");
         statusSel.style.height = "28px";
@@ -804,6 +1024,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             const parsedSeats = rawSeats ? Math.max(1, Math.min(500, Math.round(Number(rawSeats)))) : null;
             const rawPrice = priceInput.value.trim();
             const parsedPrice = rawPrice !== "" ? Math.max(0, Number(rawPrice)) : null;
+            const rawUpl = uploadsInput.value.trim();
+            const parsedUpl = rawUpl !== "" ? Math.max(0, Math.round(Number(rawUpl))) : null;
             const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/plan", {
               method: "POST",
               body: JSON.stringify({
@@ -811,6 +1033,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
                 subscription_status: statusSel.value,
                 stripe_seats: parsedSeats,
                 custom_price_gbp: parsedPrice,
+                custom_uploads_limit: parsedUpl,
                 email: u.email,
               }),
             });
@@ -840,9 +1063,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               loadData();
             } catch (err) { showToast(err.message); }
           };
-          sWrap.append(seatsInput, priceInput, statusSel, sel, saveBtn, delBtn);
+          sWrap.append(seatsInput, priceInput, uploadsInput, statusSel, sel, saveBtn, delBtn);
         } else {
-          sWrap.append(seatsInput, priceInput, statusSel, sel, saveBtn);
+          sWrap.append(seatsInput, priceInput, uploadsInput, statusSel, sel, saveBtn);
         }
         tdSeats.append(sWrap);
 
@@ -1037,7 +1260,6 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         ["Supabase Auth", Boolean(sys.supabase_configured), sys.supabase_configured ? "Connected" : "Missing env"],
         ["Supabase Live Sync", Boolean(sys.supabase_synced), sys.supabase_synced ? "Profiles, teams & subs synced" : "Set SUPABASE_SERVICE_ROLE_KEY"],
         ["Stripe Live Sync", Boolean(sys.stripe_synced), sys.stripe_synced ? "Customers & subs synced" : (sys.stripe_enabled ? "Key set, 0 customers yet" : "Set STRIPE_SECRET_KEY")],
-        ["Gemini AI Scene Builder", Boolean(sys.gemini_configured), sys.gemini_configured ? "Key configured" : "Not configured"],
         ["Supabase Service Role", Boolean(sys.service_role_configured), sys.service_role_configured ? "Configured" : "Not set (needed for Auth deletion)"],
       ];
       const box = el("sysGrid");
@@ -1059,6 +1281,150 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         box.append(card);
       }
     }
+
+    async function downloadCsv(path, filename) {
+      try {
+        const token = sessionStorage.getItem(TOKEN_KEY);
+        const res = await fetch(path, { headers: token ? { Authorization: "Bearer " + token } : {} });
+        if (!res.ok) throw new Error("Export failed.");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) { showToast(err.message); }
+    }
+
+    async function loadRecovery() {
+      try {
+        const rows = await apiFetch("/api/admin/recovery");
+        el("navRecCount").textContent = rows.length || "";
+        const box = el("recoveryList");
+        box.innerHTML = "";
+        if (!rows.length) {
+          box.innerHTML = '<div class="muted">No deleted projects waiting for recovery.</div>';
+          return;
+        }
+        for (const p of rows) {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const left = document.createElement("div");
+          left.innerHTML = '<div style="font-weight:600;color:#fff;"></div><div class="muted"></div>';
+          left.children[0].textContent = p.name + " (" + (p.owner_email || p.user_id) + ")";
+          left.children[1].textContent = "Purges " + new Date(p.purge_at).toLocaleString();
+          const right = document.createElement("div");
+          right.style.cssText = "display:flex;gap:6px;";
+          const resBtn = document.createElement("button");
+          resBtn.type = "button";
+          resBtn.className = "btn-sm";
+          resBtn.textContent = "Restore";
+          resBtn.onclick = async () => {
+            try {
+              await apiFetch("/api/admin/recovery/" + encodeURIComponent(p.id) + "/restore", { method: "POST" });
+              showToast("Restored project " + p.name + ".");
+              loadRecovery();
+            } catch (err) { showToast(err.message); }
+          };
+          right.append(resBtn);
+          if (state.role === "owner") {
+            const purgeBtn = document.createElement("button");
+            purgeBtn.type = "button";
+            purgeBtn.className = "btn-sm btn-neg";
+            purgeBtn.textContent = "Purge Now";
+            purgeBtn.onclick = async () => {
+              if (!window.confirm("Permanently purge " + p.name + " right now?")) return;
+              try {
+                await apiFetch("/api/admin/recovery/" + encodeURIComponent(p.id), { method: "DELETE" });
+                showToast("Purged " + p.name + ".");
+                loadRecovery();
+              } catch (err) { showToast(err.message); }
+            };
+            right.append(purgeBtn);
+          }
+          div.append(left, right);
+          box.append(div);
+        }
+      } catch {}
+    }
+
+    async function loadCoupons() {
+      try {
+        const list = await apiFetch("/api/admin/coupons");
+        const box = el("couponsList");
+        box.innerHTML = "";
+        if (!list.length) {
+          box.innerHTML = '<div class="muted">No Stripe coupons found.</div>';
+          return;
+        }
+        for (const c of list) {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const left = document.createElement("div");
+          left.textContent = c.id + " · " + (c.percent_off || 0) + "% off · " + c.duration + " · " + c.times_redeemed + " used";
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "btn-sm btn-neg";
+          del.textContent = "Delete";
+          del.onclick = async () => {
+            if (!window.confirm("Delete Stripe coupon " + c.id + "?")) return;
+            try {
+              await apiFetch("/api/admin/coupons/" + encodeURIComponent(c.id), { method: "DELETE" });
+              showToast("Deleted coupon " + c.id + ".");
+              loadCoupons();
+            } catch (err) { showToast(err.message); }
+          };
+          div.append(left, del);
+          box.append(div);
+        }
+      } catch {}
+    }
+
+    async function loadBanner() {
+      try {
+        const b = await fetch("/api/admin/announcement").then((r) => r.json());
+        el("bannerEnabled").checked = Boolean(b.enabled);
+        el("bannerMsg").value = b.message || "";
+        el("bannerTone").value = b.tone || "info";
+      } catch {}
+    }
+
+    el("exportUsersBtn").onclick = () => downloadCsv("/api/admin/export/users.csv", "roomy-customers.csv");
+    el("exportLogsBtn").onclick = () => downloadCsv("/api/admin/export/logs.csv", "roomy-audit-logs.csv");
+    el("createCouponForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/coupons", {
+          method: "POST",
+          body: JSON.stringify({
+            code: el("couponCode").value.trim().toUpperCase(),
+            percent_off: Number(el("couponPct").value),
+            duration: el("couponDuration").value,
+          }),
+        });
+        el("couponCode").value = "";
+        el("couponPct").value = "";
+        showToast("Created Stripe coupon.");
+        loadCoupons();
+      } catch (err) { showToast(err.message); }
+    };
+    el("bannerForm").onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch("/api/admin/announcement", {
+          method: "POST",
+          body: JSON.stringify({
+            enabled: el("bannerEnabled").checked,
+            message: el("bannerMsg").value.trim(),
+            tone: el("bannerTone").value,
+          }),
+        });
+        showToast("Saved live announcement banner.");
+      } catch (err) { showToast(err.message); }
+    };
 
     for (const b of document.querySelectorAll(".nav-btn")) {
       b.onclick = () => switchTab(b.dataset.tab);
@@ -1155,6 +1521,271 @@ def require_owner_admin(admin: dict[str, Any] = Depends(require_admin)) -> dict[
     return admin
 
 
+@router.get("/announcement")
+def get_announcement() -> dict[str, Any]:
+    """Return the active system announcement banner (public read for Studio)."""
+    import json
+
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        row = conn.execute("SELECT value_json, updated_at FROM admin_settings WHERE key = 'announcement'").fetchone()
+    if not row:
+        return {"enabled": False, "message": "", "tone": "info", "updated_at": None}
+    data = json.loads(row["value_json"] or "{}")
+    return {
+        "enabled": bool(data.get("enabled")),
+        "message": str(data.get("message") or ""),
+        "tone": str(data.get("tone") or "info"),
+        "updated_at": row["updated_at"],
+    }
+
+
+@router.post("/announcement")
+def set_announcement(
+    payload: AnnouncementRequest,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> dict[str, Any]:
+    """Update the live system announcement banner (Owner Admin only)."""
+    import json
+
+    _ensure_subadmins_table()
+    now_iso = utc_now_iso()
+    value = {"enabled": payload.enabled, "message": payload.message.strip(), "tone": payload.tone}
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_settings (key, value_json, updated_by, updated_at)
+            VALUES ('announcement', ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value_json = excluded.value_json,
+                updated_by = excluded.updated_by,
+                updated_at = excluded.updated_at
+            """,
+            (json.dumps(value), str(owner.get("email") or ""), now_iso),
+        )
+        conn.commit()
+    _log_admin_event(
+        action="admin_announcement_updated",
+        actor_email=owner.get("email"),
+        actor_role="owner",
+        metadata=value,
+    )
+    return {**value, "updated_at": now_iso}
+
+
+@router.get("/recovery")
+def admin_list_deleted_projects(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+    """List soft-deleted projects inside their 7-day recovery window (auto-purging expired rows)."""
+    ensure_deleted_projects_table()
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, user_id, owner_email, name, description, deleted_at, purge_at
+            FROM deleted_projects
+            ORDER BY deleted_at DESC
+            LIMIT 200
+            """
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.post("/recovery/{project_id}/restore")
+def admin_restore_project(
+    project_id: str,
+    admin: dict[str, Any] = Depends(require_admin),
+) -> dict[str, Any]:
+    """Restore a soft-deleted project back into the user's active projects table."""
+    ensure_deleted_projects_table()
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM deleted_projects WHERE id = ?", (project_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Deleted project not found or already purged.")
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO projects (
+                id, user_id, name, description, scene_json, thumbnail_url, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                row["id"],
+                row["user_id"],
+                row["name"],
+                row["description"],
+                row["scene_json"],
+                row["thumbnail_url"],
+                row["created_at"],
+                utc_now_iso(),
+            ),
+        )
+        conn.execute("DELETE FROM deleted_projects WHERE id = ?", (project_id,))
+        conn.commit()
+    _log_admin_event(
+        action="project_restored",
+        actor_email=admin.get("email"),
+        actor_role=admin.get("_admin_role"),
+        target_email=row["owner_email"],
+        metadata={"project_id": project_id, "project_name": row["name"]},
+    )
+    return {"restored": True, "id": project_id, "name": row["name"]}
+
+
+@router.delete("/recovery/{project_id}")
+def admin_purge_project(
+    project_id: str,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> dict[str, Any]:
+    """Permanently purge a soft-deleted project immediately (Owner Admin only)."""
+    ensure_deleted_projects_table()
+    with get_connection() as conn:
+        row = conn.execute("SELECT id, name, owner_email FROM deleted_projects WHERE id = ?", (project_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Deleted project not found.")
+        conn.execute("DELETE FROM deleted_projects WHERE id = ?", (project_id,))
+        conn.commit()
+    _log_admin_event(
+        action="project_purged",
+        actor_email=owner.get("email"),
+        actor_role="owner",
+        target_email=row["owner_email"],
+        metadata={"project_id": project_id, "project_name": row["name"]},
+    )
+    return {"purged": True, "id": project_id}
+
+
+@router.get("/coupons")
+def admin_list_coupons(_: dict[str, Any] = Depends(require_owner_admin)) -> list[dict[str, Any]]:
+    """List Stripe coupons (Owner Admin only)."""
+    if not settings.stripe_secret_key.strip():
+        return []
+    try:
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        res = stripe.Coupon.list(limit=50)
+        return [
+            {
+                "id": c.id,
+                "name": getattr(c, "name", None) or c.id,
+                "percent_off": getattr(c, "percent_off", None),
+                "duration": getattr(c, "duration", "once"),
+                "duration_in_months": getattr(c, "duration_in_months", None),
+                "times_redeemed": int(getattr(c, "times_redeemed", 0) or 0),
+                "valid": bool(getattr(c, "valid", True)),
+            }
+            for c in res.data
+        ]
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Stripe coupon lookup failed: {exc}") from exc
+
+
+@router.post("/coupons")
+def admin_create_coupon(
+    payload: CreateCouponRequest,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> dict[str, Any]:
+    """Create a Stripe percentage coupon (Owner Admin only)."""
+    if not settings.stripe_secret_key.strip():
+        raise HTTPException(status_code=400, detail="STRIPE_SECRET_KEY is not configured.")
+    try:
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        params: dict[str, Any] = {
+            "id": payload.code.strip().upper(),
+            "name": payload.code.strip().upper(),
+            "percent_off": payload.percent_off,
+            "duration": payload.duration,
+        }
+        if payload.duration == "repeating":
+            params["duration_in_months"] = payload.duration_in_months or 3
+        c = stripe.Coupon.create(**params)
+        _log_admin_event(
+            action="stripe_coupon_created",
+            actor_email=owner.get("email"),
+            actor_role="owner",
+            metadata={"code": c.id, "percent_off": payload.percent_off, "duration": payload.duration},
+        )
+        return {"id": c.id, "percent_off": c.percent_off, "duration": c.duration}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not create coupon: {exc}") from exc
+
+
+@router.delete("/coupons/{coupon_id}")
+def admin_delete_coupon(
+    coupon_id: str,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> dict[str, Any]:
+    """Delete a Stripe coupon (Owner Admin only)."""
+    if not settings.stripe_secret_key.strip():
+        raise HTTPException(status_code=400, detail="STRIPE_SECRET_KEY is not configured.")
+    try:
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        stripe.Coupon.delete(coupon_id)
+        _log_admin_event(
+            action="stripe_coupon_deleted",
+            actor_email=owner.get("email"),
+            actor_role="owner",
+            metadata={"code": coupon_id},
+        )
+        return {"deleted": True, "id": coupon_id}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not delete coupon: {exc}") from exc
+
+
+@router.get("/export/users.csv")
+def admin_export_users_csv(_: dict[str, Any] = Depends(require_admin)) -> Response:
+    """Export unified customer records as a downloadable CSV file."""
+    import csv
+    import io
+
+    users = admin_list_users(q="", plan="", include_admins=False, _=_)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["email", "full_name", "plan", "status", "ai_credits_used", "bonus_ai_credits", "uploads_used", "custom_uploads_limit", "custom_seats", "custom_price_gbp", "sources", "teams"])
+    for u in users:
+        writer.writerow([
+            u.get("email", ""),
+            u.get("full_name", ""),
+            u.get("plan", ""),
+            u.get("subscription_status", ""),
+            u.get("ai_credits_used", 0),
+            u.get("bonus_ai_credits", 0),
+            u.get("uploads_used", 0),
+            u.get("custom_uploads_limit", ""),
+            u.get("custom_seats", ""),
+            u.get("custom_price_gbp", ""),
+            ",".join(u.get("sources") or []),
+            ",".join(f"{t['name']}({t['role']})" for t in (u.get("teams") or [])),
+        ])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=roomy-customers.csv"},
+    )
+
+
+@router.get("/export/logs.csv")
+def admin_export_logs_csv(admin: dict[str, Any] = Depends(require_admin)) -> Response:
+    """Export admin activity and audit logs as a downloadable CSV file."""
+    import csv
+    import io
+    import json
+
+    overview = admin_overview(admin=admin)
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["created_at", "action", "actor", "target", "metadata"])
+    for l in overview.get("audit_logs") or []:
+        writer.writerow([l.get("created_at", ""), l.get("action", ""), l.get("actor", ""), l.get("target", ""), json.dumps(l.get("metadata") or {})])
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=roomy-audit-logs.csv"},
+    )
+
+
 @router.get("/sub-admins")
 def admin_list_sub_admins(_: dict[str, Any] = Depends(require_owner_admin)) -> list[dict[str, str]]:
     """Return all active sub-admins (Owner Admin only)."""
@@ -1235,7 +1866,25 @@ class UpdatePlanRequest(BaseModel):
     subscription_status: str = Field(default="active", min_length=2, max_length=32)
     stripe_seats: int | None = Field(default=None, ge=1, le=500)
     custom_price_gbp: float | None = Field(default=None, ge=0, le=100000)
+    custom_uploads_limit: int | None = Field(default=None, ge=0, le=100000)
     email: str | None = Field(default=None, max_length=254)
+
+
+class AnnouncementRequest(BaseModel):
+    """Live system announcement banner payload."""
+
+    enabled: bool = False
+    message: str = Field(default="", max_length=280)
+    tone: str = Field(default="info", pattern="^(info|success|warning)$")
+
+
+class CreateCouponRequest(BaseModel):
+    """Stripe coupon creation payload."""
+
+    code: str = Field(min_length=2, max_length=40)
+    percent_off: float = Field(gt=0, le=100)
+    duration: str = Field(default="once", pattern="^(once|repeating|forever)$")
+    duration_in_months: int | None = Field(default=None, ge=1, le=36)
 
 
 def _resolve_or_sync_sqlite_user(user_id: str, email_hint: str | None = None) -> dict[str, Any] | None:
@@ -1566,6 +2215,7 @@ def _build_unified_users(
         if ov:
             item["custom_seats"] = ov.get("custom_seats")
             item["custom_price_gbp"] = ov.get("custom_price_gbp")
+            item["custom_uploads_limit"] = ov.get("custom_uploads_limit")
 
     return sorted(by_email.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)
 
@@ -1783,7 +2433,7 @@ def admin_delete_user(
         target_email = str(row["email"] or "").strip().lower()
         if target_email in settings.admin_email_list or user_id == admin.get("id"):
             raise HTTPException(status_code=400, detail="Admin accounts cannot be deleted from the console.")
-        conn.execute("DELETE FROM projects WHERE owner_id = ?", (user_id,))
+        conn.execute("DELETE FROM projects WHERE user_id = ?", (user_id,))
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         conn.commit()
 
@@ -1919,18 +2569,19 @@ def admin_update_plan(
             "UPDATE users SET plan = ?, subscription_status = ?, updated_at = ? WHERE id = ?",
             (payload.plan, clean_status, now_iso, user_id),
         )
-        if payload.stripe_seats is not None or payload.custom_price_gbp is not None:
+        if payload.stripe_seats is not None or payload.custom_price_gbp is not None or payload.custom_uploads_limit is not None:
             conn.execute(
                 """
-                INSERT INTO admin_user_overrides (user_id, custom_seats, custom_price_gbp, updated_by, updated_at)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO admin_user_overrides (user_id, custom_seats, custom_price_gbp, custom_uploads_limit, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id) DO UPDATE SET
                     custom_seats = COALESCE(excluded.custom_seats, admin_user_overrides.custom_seats),
                     custom_price_gbp = COALESCE(excluded.custom_price_gbp, admin_user_overrides.custom_price_gbp),
+                    custom_uploads_limit = COALESCE(excluded.custom_uploads_limit, admin_user_overrides.custom_uploads_limit),
                     updated_by = excluded.updated_by,
                     updated_at = excluded.updated_at
                 """,
-                (user_id, payload.stripe_seats, payload.custom_price_gbp, str(admin.get("email") or ""), now_iso),
+                (user_id, payload.stripe_seats, payload.custom_price_gbp, payload.custom_uploads_limit, str(admin.get("email") or ""), now_iso),
             )
         conn.commit()
 
@@ -1966,12 +2617,15 @@ def admin_update_plan(
         parts.append(f"{payload.stripe_seats} seats")
     if payload.custom_price_gbp is not None:
         parts.append(f"£{payload.custom_price_gbp:,.2f}/mo")
+    if payload.custom_uploads_limit is not None:
+        parts.append(f"{payload.custom_uploads_limit} uploads/mo")
     return {
         "user_id": user_id,
         "plan": payload.plan,
         "subscription_status": clean_status,
         "stripe_seats": payload.stripe_seats,
         "custom_price_gbp": payload.custom_price_gbp,
+        "custom_uploads_limit": payload.custom_uploads_limit,
         "stripe_updated": stripe_updated,
         "message": stripe_note or ("Updated — " + " · ".join(parts)),
     }
