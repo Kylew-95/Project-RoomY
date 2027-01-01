@@ -30,6 +30,7 @@
     "policy-lens-workspace": "file:C:/Users/yeait/.gemini/antigravity/worktrees/Project-Meret/ai_decision_assistant",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-fast-marquee": "^1.6.5",
     "tailwind-merge": "^2.6.0",
     "three": "^0.170.0",
     "zustand": "^5.0.2"
