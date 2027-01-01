@@ -133,107 +133,217 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>RoomY Admin Console</title>
   <style>
-    :root { --bg:#050505; --panel:#0e0e0e; --border:rgba(255,255,255,.12); --text:#f5f5f5; --muted:rgba(255,255,255,.55); --accent:#7ee85a; --danger:#f87171; }
-    * { box-sizing: border-box; }
+    :root {
+      --bg:#050505; --sidebar:#080808; --panel:#0d0d0d; --panel2:#141414;
+      --border:rgba(255,255,255,.10); --text:#f5f5f5; --muted:rgba(255,255,255,.52);
+      --accent:#7ee85a; --accent-soft:rgba(126,232,90,.12); --danger:#f87171;
+    }
+    * { box-sizing:border-box; }
     body { margin:0; font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
-    header { height:60px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid var(--border); background:#080808; }
-    .brand { font-size:13px; font-weight:700; letter-spacing:.2em; color:var(--accent); }
-    .muted { color:var(--muted); font-size:12px; }
-    button { cursor:pointer; font:inherit; }
-    .btn { height:34px; padding:0 12px; border-radius:6px; border:1px solid var(--border); background:rgba(255,255,255,.06); color:var(--text); font-size:12px; font-weight:500; }
-    .btn:hover { background:rgba(255,255,255,.12); }
-    .btn-primary { background:var(--accent); color:#000; border-color:var(--accent); font-weight:700; }
-    .btn-primary:hover { filter:brightness(1.05); }
-    .btn-sm { height:26px; padding:0 8px; font-size:11px; border-radius:5px; border:1px solid rgba(126,232,90,.4); background:rgba(126,232,90,.12); color:var(--accent); }
-    .btn-sm:hover { background:var(--accent); color:#000; }
-    input, select { height:34px; border-radius:6px; border:1px solid var(--border); background:#151515; color:var(--text); padding:0 10px; font-size:12px; outline:none; }
-    input:focus, select:focus { border-color:var(--accent); }
-    main { max-width:1160px; margin:0 auto; padding:28px 20px; display:grid; gap:20px; }
-    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:20px; }
-    .login-wrap { max-width:400px; margin:12vh auto; }
-    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
-    .kpi-label { font-size:12px; color:var(--muted); }
-    .kpi-val { font-size:28px; font-weight:700; margin-top:6px; }
-    .row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-    table { width:100%; border-collapse:collapse; font-size:12px; }
-    th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:8px 8px 10px 0; border-bottom:1px solid var(--border); }
-    td { padding:10px 8px 10px 0; border-bottom:1px solid rgba(255,255,255,.06); vertical-align:middle; }
-    .pill { display:inline-block; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,.1); font-size:10px; text-transform:capitalize; }
-    .toast { padding:10px 14px; border-radius:8px; border:1px solid rgba(126,232,90,.4); background:rgba(126,232,90,.1); color:var(--accent); font-size:12px; }
-    .err { padding:10px 14px; border-radius:8px; border:1px solid rgba(248,113,113,.45); background:rgba(127,29,29,.22); color:#fecaca; font-size:12px; }
-    .logs { max-height:280px; overflow:auto; display:grid; gap:6px; }
-    .log-item { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:8px 12px; border-radius:8px; border:1px solid rgba(255,255,255,.06); background:#141414; font-size:11px; }
-    .code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--accent); background:rgba(126,232,90,.12); padding:2px 6px; border-radius:4px; }
+    button, input, select { font:inherit; }
+    button { cursor:pointer; }
     .hidden { display:none !important; }
+    .muted { color:var(--muted); font-size:12px; }
+    .shell { display:grid; grid-template-columns:232px 1fr; min-height:100vh; }
+    @media (max-width:860px) { .shell { grid-template-columns:1fr; } .sidebar { border-right:none; border-bottom:1px solid var(--border); } }
+    .sidebar { background:var(--sidebar); border-right:1px solid var(--border); padding:20px 14px; display:flex; flex-direction:column; gap:20px; }
+    .brand { padding:0 8px; display:flex; align-items:center; justify-content:space-between; }
+    .brand-title { font-size:12px; font-weight:800; letter-spacing:.22em; color:var(--accent); }
+    .brand-badge { font-size:10px; padding:2px 7px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
+    .nav { display:grid; gap:4px; }
+    .nav-btn { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; height:36px; padding:0 12px; border-radius:8px; border:1px solid transparent; background:transparent; color:var(--muted); font-size:13px; font-weight:500; transition:.15s; }
+    .nav-btn:hover { color:var(--text); background:rgba(255,255,255,.05); }
+    .nav-btn.active { color:var(--accent); background:var(--accent-soft); border-color:rgba(126,232,90,.28); }
+    .side-foot { margin-top:auto; padding:12px 8px 0; border-top:1px solid var(--border); display:grid; gap:8px; }
+    .topbar { height:58px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid var(--border); background:#080808; }
+    .page-title { font-size:15px; font-weight:650; }
+    .content { padding:24px; display:grid; gap:20px; max-width:1280px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:20px; }
+    .btn { height:32px; padding:0 12px; border-radius:7px; border:1px solid var(--border); background:rgba(255,255,255,.06); color:var(--text); font-size:12px; font-weight:500; }
+    .btn:hover { background:rgba(255,255,255,.12); }
+    .btn-primary { background:var(--accent); color:#050505; border-color:var(--accent); font-weight:700; }
+    .btn-primary:hover { filter:brightness(1.06); }
+    .btn-sm { height:26px; padding:0 8px; font-size:11px; border-radius:6px; border:1px solid rgba(126,232,90,.35); background:var(--accent-soft); color:var(--accent); font-weight:600; }
+    .btn-sm:hover { background:var(--accent); color:#050505; }
+    .btn-neg { border-color:rgba(248,113,113,.35); background:rgba(248,113,113,.1); color:#fca5a5; }
+    .btn-neg:hover { background:#f87171; color:#050505; }
+    input, select { height:32px; border-radius:7px; border:1px solid var(--border); background:var(--panel2); color:var(--text); padding:0 10px; font-size:12px; outline:none; }
+    input:focus, select:focus { border-color:var(--accent); }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
+    .kpi-label { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+    .kpi-val { font-size:30px; font-weight:750; margin-top:8px; letter-spacing:-.02em; }
+    .kpi-sub { font-size:11px; color:var(--muted); margin-top:4px; }
+    .row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .pills { display:flex; flex-wrap:wrap; gap:6px; }
+    .filter-pill { height:28px; padding:0 11px; border-radius:999px; border:1px solid var(--border); background:transparent; color:var(--muted); font-size:11px; text-transform:capitalize; }
+    .filter-pill.active { background:var(--accent); color:#050505; border-color:var(--accent); font-weight:700; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:8px 10px 10px 0; border-bottom:1px solid var(--border); }
+    td { padding:12px 10px 12px 0; border-bottom:1px solid rgba(255,255,255,.06); vertical-align:middle; }
+    .avatar { width:30px; height:30px; border-radius:999px; background:var(--accent-soft); color:var(--accent); display:inline-flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; flex-shrink:0; }
+    .plan-badge { display:inline-block; padding:2px 8px; border-radius:999px; background:rgba(255,255,255,.1); font-size:10px; font-weight:600; text-transform:capitalize; }
+    .plan-badge.paid { background:var(--accent-soft); color:var(--accent); }
+    .bar-track { height:7px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden; flex:1; }
+    .bar-fill { height:100%; background:var(--accent); border-radius:999px; }
+    .toast { padding:10px 14px; border-radius:9px; border:1px solid rgba(126,232,90,.4); background:var(--accent-soft); color:var(--accent); font-size:12px; }
+    .err { padding:10px 14px; border-radius:9px; border:1px solid rgba(248,113,113,.45); background:rgba(127,29,29,.22); color:#fecaca; font-size:12px; }
+    .log-list { display:grid; gap:8px; }
+    .log-item { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; border-radius:9px; border:1px solid rgba(255,255,255,.07); background:var(--panel2); font-size:11px; }
+    .code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--accent); background:var(--accent-soft); padding:2px 7px; border-radius:5px; font-size:10px; }
+    .status-dot { width:8px; height:8px; border-radius:999px; display:inline-block; margin-right:6px; }
+    .ok { background:var(--accent); } .off { background:#f87171; }
+    .login-wrap { max-width:410px; margin:14vh auto; text-align:center; }
+    .sys-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">ROOMY ADMIN CONSOLE</div>
-    <div class="row">
-      <span id="whoami" class="muted"></span>
-      <button id="refreshBtn" class="btn hidden" type="button">Refresh</button>
-      <button id="logoutBtn" class="btn hidden" type="button">Sign out</button>
-    </div>
-  </header>
-
   <section id="loginView" class="login-wrap card">
-    <h1 style="margin:0 0 6px;font-size:18px;">Operator Sign In</h1>
-    <p class="muted" style="margin:0 0 18px;">Standalone backend console — separate from the RoomY website.</p>
-    <div id="loginError" class="err hidden" style="margin-bottom:12px;"></div>
-    <div id="loginForm" style="display:grid;gap:10px;">
-      <button class="btn btn-primary" type="button" id="googleBtn" style="display:flex;align-items:center;justify-content:center;gap:8px;height:40px;">
-        Continue with Google (Gmail)
-      </button>
-      <p class="muted" style="text-align:center;font-size:11px;margin:4px 0 0;">Gmail-only operator sign-in.</p>
-    </div>
+    <div class="brand-title" style="margin-bottom:8px;">ROOMY ADMIN</div>
+    <h1 style="margin:0 0 6px;font-size:20px;">Operator Console</h1>
+    <p class="muted" style="margin:0 0 22px;">Gmail-only access for allowlisted operators.</p>
+    <div id="loginError" class="err hidden" style="margin-bottom:14px;text-align:left;"></div>
+    <button class="btn btn-primary" type="button" id="googleBtn" style="width:100%;height:42px;font-size:13px;">
+      Continue with Google (Gmail)
+    </button>
   </section>
 
-  <main id="appView" class="hidden">
-    <div id="toast" class="toast hidden"></div>
-    <div id="appError" class="err hidden"></div>
-
-    <section class="kpis">
-      <div class="card"><div class="kpi-label">Total Users</div><div id="kpiUsers" class="kpi-val">—</div></div>
-      <div class="card"><div class="kpi-label">Active Paid</div><div id="kpiPaid" class="kpi-val">—</div></div>
-      <div class="card"><div class="kpi-label">Total Projects</div><div id="kpiProjects" class="kpi-val">—</div></div>
-      <div class="card"><div class="kpi-label">AI Credits Used</div><div id="kpiCredits" class="kpi-val">—</div></div>
-    </section>
-
-    <section class="card">
-      <div class="row" style="margin-bottom:14px;">
-        <h2 style="margin:0;font-size:15px;">Customers, Seats &amp; Credits</h2>
-        <form id="searchForm" class="row">
-          <input id="searchInput" type="text" placeholder="Search email or name..." style="width:220px;" />
-          <button class="btn" type="submit">Filter</button>
-        </form>
+  <div id="appView" class="shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-title">ROOMY</span>
+        <span class="brand-badge">ADMIN</span>
       </div>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr><th>Customer</th><th>Plan / Status</th><th>AI Credits</th><th>Adjust Credits</th><th>Plan / Stripe Seats</th></tr>
-          </thead>
-          <tbody id="usersBody"></tbody>
-        </table>
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="overview" type="button">Overview</button>
+        <button class="nav-btn" data-tab="customers" type="button"><span>Customers</span><span id="navCustCount" class="muted"></span></button>
+        <button class="nav-btn" data-tab="logs" type="button">Audit Logs</button>
+        <button class="nav-btn" data-tab="system" type="button">System Status</button>
+      </nav>
+      <div class="side-foot">
+        <div id="whoami" class="muted" style="word-break:break-all;"></div>
+        <button id="logoutBtn" class="btn" type="button">Sign out</button>
       </div>
-    </section>
+    </aside>
 
-    <section class="card">
-      <h2 style="margin:0 0 12px;font-size:15px;">Recent Security Audit Logs</h2>
-      <div id="logsList" class="logs"></div>
-    </section>
-  </main>
+    <div>
+      <header class="topbar">
+        <div id="pageTitle" class="page-title">Overview</div>
+        <div class="row">
+          <span id="liveBadge" class="muted" style="font-size:11px;display:inline-flex;align-items:center;"><span class="status-dot ok"></span>Live · auto-syncs every 15s</span>
+          <button id="refreshBtn" class="btn" type="button">Refresh</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="toast" class="toast hidden"></div>
+        <div id="appError" class="err hidden"></div>
+
+        <!-- OVERVIEW TAB -->
+        <section id="tab-overview" style="display:grid;gap:20px;">
+          <div class="kpis">
+            <div class="card"><div class="kpi-label">Customers</div><div id="kpiUsers" class="kpi-val">—</div><div class="kpi-sub">Admin accounts excluded</div></div>
+            <div class="card"><div class="kpi-label">Active Paid</div><div id="kpiPaid" class="kpi-val">—</div><div class="kpi-sub">Active / trialing subscriptions</div></div>
+            <div class="card"><div class="kpi-label">Projects</div><div id="kpiProjects" class="kpi-val">—</div><div class="kpi-sub">Saved rooms &amp; scenes</div></div>
+            <div class="card"><div class="kpi-label">AI Credits Used</div><div id="kpiCredits" class="kpi-val">—</div><div id="kpiBonus" class="kpi-sub">0 bonus granted</div></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+            <div class="card">
+              <h2 style="margin:0 0 14px;font-size:14px;">Customers by Plan</h2>
+              <div id="planBars" style="display:grid;gap:10px;"></div>
+            </div>
+            <div class="card">
+              <div class="row" style="margin-bottom:12px;">
+                <h2 style="margin:0;font-size:14px;">Latest Activity</h2>
+                <button class="btn" type="button" onclick="switchTab('logs')" style="height:26px;font-size:11px;">View all</button>
+              </div>
+              <div id="recentLogs" class="log-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- CUSTOMERS TAB -->
+        <section id="tab-customers" class="card hidden" style="display:grid;gap:14px;">
+          <div class="row">
+            <div class="pills" id="planFilterPills"></div>
+            <form id="searchForm" class="row">
+              <input id="searchInput" type="text" placeholder="Search email or name..." style="width:230px;" />
+              <button class="btn btn-primary" type="submit">Search</button>
+            </form>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Plan / Status</th>
+                  <th>AI Credits</th>
+                  <th>Adjust Bonus</th>
+                  <th>Plan, Seats &amp; Delete</th>
+                </tr>
+              </thead>
+              <tbody id="usersBody"></tbody>
+            </table>
+          </div>
+          <div class="muted">Admin accounts in <code class="code">ADMIN_EMAILS</code> are automatically hidden from this customer list.</div>
+        </section>
+
+        <!-- AUDIT LOGS TAB -->
+        <section id="tab-logs" class="card hidden" style="display:grid;gap:12px;">
+          <div class="row">
+            <h2 style="margin:0;font-size:15px;">Security &amp; Admin Audit Logs</h2>
+            <input id="logFilterInput" type="text" placeholder="Filter action or email..." style="width:220px;" />
+          </div>
+          <div id="logsList" class="log-list"></div>
+        </section>
+
+        <!-- SYSTEM TAB -->
+        <section id="tab-system" class="card hidden" style="display:grid;gap:14px;">
+          <h2 style="margin:0;font-size:15px;">Environment &amp; Integration Health</h2>
+          <div id="sysGrid" class="sys-grid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <script>
     const TOKEN_KEY = "roomy_admin_console_token";
     const EMAIL_KEY = "roomy_admin_console_email";
     const PLANS = ["free", "pro", "studio", "team", "team_plus", "enterprise"];
+    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", logs:"Audit Logs", system:"System Status" };
     const el = (id) => document.getElementById(id);
+
+    let state = { tab: "overview", planFilter: "all", query: "", logs: [], system: {} };
+    let pollTimer = null;
+
+    function startPolling() {
+      stopPolling();
+      pollTimer = setInterval(() => {
+        if (!document.hidden && sessionStorage.getItem(TOKEN_KEY)) {
+          loadData(true);
+        }
+      }, 15000);
+    }
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
 
     function showToast(msg) {
       el("toast").textContent = msg;
       el("toast").classList.remove("hidden");
-      setTimeout(() => el("toast").classList.add("hidden"), 4000);
+      setTimeout(() => el("toast").classList.add("hidden"), 3800);
+    }
+
+    function switchTab(tab) {
+      state.tab = tab;
+      el("pageTitle").textContent = TAB_TITLES[tab] || tab;
+      for (const b of document.querySelectorAll(".nav-btn")) {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      }
+      for (const t of ["overview", "customers", "logs", "system"]) {
+        el("tab-" + t).classList.toggle("hidden", t !== tab);
+      }
     }
 
     function setAuthed(token, email) {
@@ -242,17 +352,16 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         sessionStorage.setItem(EMAIL_KEY, email || "");
         el("loginView").classList.add("hidden");
         el("appView").classList.remove("hidden");
-        el("refreshBtn").classList.remove("hidden");
-        el("logoutBtn").classList.remove("hidden");
         el("whoami").textContent = email || "";
+        buildPlanPills();
         loadData();
+        startPolling();
       } else {
+        stopPolling();
         sessionStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(EMAIL_KEY);
         el("loginView").classList.remove("hidden");
         el("appView").classList.add("hidden");
-        el("refreshBtn").classList.add("hidden");
-        el("logoutBtn").classList.add("hidden");
         el("whoami").textContent = "";
       }
     }
@@ -276,22 +385,80 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       return data;
     }
 
-    async function loadData(query = "") {
-      el("appError").classList.add("hidden");
+    function buildPlanPills() {
+      const box = el("planFilterPills");
+      box.innerHTML = "";
+      for (const p of ["all", ...PLANS]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "filter-pill" + (state.planFilter === p ? " active" : "");
+        b.textContent = p.replace("_", " ");
+        b.onclick = () => {
+          state.planFilter = p;
+          buildPlanPills();
+          loadUsers();
+        };
+        box.append(b);
+      }
+    }
+
+    async function loadData(silent = false) {
+      if (!silent) el("appError").classList.add("hidden");
       try {
-        const [overview, users] = await Promise.all([
-          apiFetch("/api/admin/overview"),
-          apiFetch("/api/admin/users?q=" + encodeURIComponent(query)),
-        ]);
+        const overview = await apiFetch("/api/admin/overview");
         el("kpiUsers").textContent = overview.metrics.total_users;
+        el("navCustCount").textContent = overview.metrics.total_users;
         el("kpiPaid").textContent = overview.metrics.active_paid;
         el("kpiProjects").textContent = overview.metrics.total_projects;
         el("kpiCredits").textContent = overview.metrics.total_ai_credits_used;
-        renderUsers(users);
-        renderLogs(overview.audit_logs || []);
+        el("kpiBonus").textContent = overview.metrics.total_bonus_credits + " bonus credits granted";
+        state.logs = overview.audit_logs || [];
+        state.system = overview.system || {};
+        renderPlanBars(overview.plan_breakdown || {}, overview.metrics.total_users || 0);
+        renderLogs(el("recentLogs"), state.logs.slice(0, 6));
+        renderLogs(el("logsList"), filterLogs(el("logFilterInput").value));
+        renderSystem(state.system);
+        await loadUsers();
       } catch (err) {
-        el("appError").textContent = err.message;
-        el("appError").classList.remove("hidden");
+        if (!silent) {
+          el("appError").textContent = err.message;
+          el("appError").classList.remove("hidden");
+        }
+      }
+    }
+
+    async function loadUsers() {
+      const params = new URLSearchParams();
+      if (state.query) params.set("q", state.query);
+      if (state.planFilter && state.planFilter !== "all") params.set("plan", state.planFilter);
+      const users = await apiFetch("/api/admin/users?" + params.toString());
+      renderUsers(users);
+    }
+
+    function renderPlanBars(breakdown, total) {
+      const box = el("planBars");
+      box.innerHTML = "";
+      const denom = Math.max(1, total);
+      const entries = PLANS.map((p) => [p, breakdown[p] || 0]).filter(([, c], idx) => c > 0 || idx < 3);
+      for (const [plan, count] of entries) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;gap:10px;font-size:12px;";
+        const lbl = document.createElement("span");
+        lbl.style.cssText = "width:78px;text-transform:capitalize;color:rgba(255,255,255,.78);";
+        lbl.textContent = plan.replace("_", " ");
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        fill.style.width = Math.round((count / denom) * 100) + "%";
+        track.append(fill);
+        const val = document.createElement("span");
+        val.className = "muted";
+        val.style.width = "32px";
+        val.style.textAlign = "right";
+        val.textContent = count;
+        row.append(lbl, track, val);
+        box.append(row);
       }
     }
 
@@ -299,53 +466,86 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const body = el("usersBody");
       body.innerHTML = "";
       if (!users.length) {
-        body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:20px;">No matching users found.</td></tr>';
+        body.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:28px;">No matching customer accounts found.</td></tr>';
         return;
       }
       for (const u of users) {
         const tr = document.createElement("tr");
+
         const tdUser = document.createElement("td");
-        tdUser.innerHTML = '<div style="font-weight:600;"></div><div class="muted"></div>';
-        tdUser.children[0].textContent = u.full_name || "Member";
-        tdUser.children[1].textContent = u.email;
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;align-items:center;gap:10px;";
+        const av = document.createElement("div");
+        av.className = "avatar";
+        av.textContent = (u.full_name || u.email || "?").slice(0, 2).toUpperCase();
+        const txt = document.createElement("div");
+        const name = document.createElement("div");
+        name.style.fontWeight = "600";
+        name.textContent = u.full_name || "Member";
+        const mail = document.createElement("div");
+        mail.className = "muted";
+        mail.textContent = u.email;
+        txt.append(name, mail);
+        wrap.append(av, txt);
+        tdUser.append(wrap);
 
         const tdPlan = document.createElement("td");
         const pill = document.createElement("span");
-        pill.className = "pill";
-        pill.textContent = u.plan;
-        const st = document.createElement("span");
+        pill.className = "plan-badge" + (u.plan !== "free" ? " paid" : "");
+        pill.textContent = u.plan.replace("_", " ");
+        const st = document.createElement("div");
         st.className = "muted";
-        st.textContent = " " + (u.subscription_status || "");
+        st.style.marginTop = "4px";
+        st.textContent = u.subscription_status || "inactive";
         tdPlan.append(pill, st);
 
         const tdCred = document.createElement("td");
-        tdCred.innerHTML = '<span class="muted"></span> · <strong style="color:var(--accent);"></strong>';
-        tdCred.children[0].textContent = u.ai_credits_used + " used";
-        tdCred.children[1].textContent = u.bonus_ai_credits + " bonus";
+        const usedEl = document.createElement("div");
+        usedEl.textContent = u.ai_credits_used + " used";
+        const bonusEl = document.createElement("div");
+        bonusEl.style.cssText = "font-size:11px;color:var(--accent);font-weight:600;margin-top:2px;";
+        bonusEl.textContent = u.bonus_ai_credits + " bonus";
+        tdCred.append(usedEl, bonusEl);
 
         const tdAdj = document.createElement("td");
-        for (const amt of [10, 50, 100]) {
+        const adjWrap = document.createElement("div");
+        adjWrap.style.cssText = "display:flex;align-items:center;gap:4px;flex-wrap:wrap;";
+        for (const amt of [-50, -10, 10, 50, 100]) {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = "btn-sm";
-          b.style.marginRight = "4px";
-          b.textContent = "+" + amt;
+          b.className = "btn-sm" + (amt < 0 ? " btn-neg" : "");
+          b.textContent = (amt > 0 ? "+" : "") + amt;
           b.onclick = async () => {
             try {
               const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits", {
                 method: "POST",
                 body: JSON.stringify({ delta: amt }),
               });
-              tdCred.children[1].textContent = r.bonus_ai_credits + " bonus";
-              showToast("Updated bonus credits to " + r.bonus_ai_credits + ".");
-            } catch (err) {
-              showToast(err.message);
-            }
+              bonusEl.textContent = r.bonus_ai_credits + " bonus";
+              showToast("Updated " + u.email + " bonus credits to " + r.bonus_ai_credits + ".");
+            } catch (err) { showToast(err.message); }
           };
-          tdAdj.append(b);
+          adjWrap.append(b);
         }
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "btn-sm btn-neg";
+        resetBtn.textContent = "Reset 0";
+        resetBtn.onclick = async () => {
+          try {
+            const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits/reset", {
+              method: "POST",
+            });
+            bonusEl.textContent = r.bonus_ai_credits + " bonus";
+            showToast("Reset " + u.email + " bonus credits to 0.");
+          } catch (err) { showToast(err.message); }
+        };
+        adjWrap.append(resetBtn);
+        tdAdj.append(adjWrap);
 
         const tdSeats = document.createElement("td");
+        const sWrap = document.createElement("div");
+        sWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;";
         const seatsInput = document.createElement("input");
         seatsInput.type = "number";
         seatsInput.min = "1";
@@ -353,56 +553,99 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         seatsInput.placeholder = "Seats";
         seatsInput.style.width = "68px";
         seatsInput.style.height = "28px";
-        seatsInput.style.marginRight = "6px";
 
         const sel = document.createElement("select");
         sel.style.height = "28px";
         for (const p of PLANS) {
           const opt = document.createElement("option");
           opt.value = p;
-          opt.textContent = p;
+          opt.textContent = p.replace("_", " ");
           if (p === u.plan) opt.selected = true;
           sel.append(opt);
         }
-        sel.onchange = async () => {
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "btn-sm";
+        saveBtn.style.height = "28px";
+        saveBtn.textContent = "Save";
+        saveBtn.onclick = async () => {
           try {
             const rawSeats = seatsInput.value.trim();
-            const parsed = rawSeats ? Math.max(1, Math.min(500, Math.round(Number(rawSeats)))) : undefined;
+            const parsed = rawSeats ? Math.max(1, Math.min(500, Math.round(Number(rawSeats)))) : null;
             const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/plan", {
               method: "POST",
-              body: JSON.stringify({ plan: sel.value, subscription_status: "active", stripe_seats: parsed || null }),
+              body: JSON.stringify({ plan: sel.value, subscription_status: "active", stripe_seats: parsed }),
             });
-            pill.textContent = r.plan;
-            st.textContent = " " + r.subscription_status;
+            pill.textContent = r.plan.replace("_", " ");
+            pill.className = "plan-badge" + (r.plan !== "free" ? " paid" : "");
+            st.textContent = r.subscription_status + (r.stripe_seats ? " · " + r.stripe_seats + " seats" : "");
+            if (r.stripe_seats) seatsInput.value = String(r.stripe_seats);
             showToast(r.message || "Plan updated.");
-          } catch (err) {
-            showToast(err.message);
-          }
+            loadData(true);
+          } catch (err) { showToast(err.message); }
         };
-        tdSeats.append(seatsInput, sel);
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-sm btn-neg";
+        delBtn.style.height = "28px";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = async () => {
+          if (!window.confirm("Permanently delete account " + u.email + " and their projects?")) return;
+          try {
+            const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id), {
+              method: "DELETE",
+            });
+            showToast(r.message || "Deleted " + u.email + ".");
+            loadData();
+          } catch (err) { showToast(err.message); }
+        };
+        sWrap.append(seatsInput, sel, saveBtn, delBtn);
+        tdSeats.append(sWrap);
+
         tr.append(tdUser, tdPlan, tdCred, tdAdj, tdSeats);
         body.append(tr);
       }
     }
 
-    function renderLogs(logs) {
-      const box = el("logsList");
+    function filterLogs(term) {
+      const q = (term || "").trim().toLowerCase();
+      if (!q) return state.logs;
+      return state.logs.filter((l) =>
+        (l.action || "").toLowerCase().includes(q) ||
+        (l.actor || "").toLowerCase().includes(q) ||
+        (l.target || "").toLowerCase().includes(q) ||
+        JSON.stringify(l.metadata || {}).toLowerCase().includes(q)
+      );
+    }
+
+    function renderLogs(box, logs) {
       box.innerHTML = "";
       if (!logs.length) {
-        box.innerHTML = '<div class="muted">No audit events recorded yet.</div>';
+        box.innerHTML = '<div class="muted">No matching audit events.</div>';
         return;
       }
       for (const l of logs) {
         const div = document.createElement("div");
         div.className = "log-item";
         const left = document.createElement("div");
+        left.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+        const actor = document.createElement("span");
+        actor.style.cssText = "font-weight:600;color:#fff;";
+        actor.textContent = l.actor || "system";
         const code = document.createElement("span");
         code.className = "code";
         code.textContent = l.action;
+        left.append(actor, code);
+        if (l.target && l.target !== l.actor) {
+          const tgt = document.createElement("span");
+          tgt.style.cssText = "color:rgba(255,255,255,.78);";
+          tgt.textContent = "→ " + l.target;
+          left.append(tgt);
+        }
         const meta = document.createElement("span");
         meta.className = "muted";
-        meta.textContent = " " + JSON.stringify(l.metadata || {});
-        left.append(code, meta);
+        meta.textContent = JSON.stringify(l.metadata || {});
+        left.append(meta);
         const right = document.createElement("span");
         right.className = "muted";
         right.textContent = new Date(l.created_at).toLocaleString();
@@ -411,11 +654,44 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       }
     }
 
+    function renderSystem(sys) {
+      const items = [
+        ["Allowlisted Admins", sys.admin_count > 0, (sys.admin_count || 0) + " configured"],
+        ["Supabase Auth", Boolean(sys.supabase_configured), sys.supabase_configured ? "Connected" : "Missing env"],
+        ["Stripe Billing", Boolean(sys.stripe_enabled), sys.stripe_enabled ? "Live / Enabled" : "Disabled"],
+        ["Gemini AI Scene Builder", Boolean(sys.gemini_configured), sys.gemini_configured ? "Key configured" : "Not configured"],
+        ["Supabase Service Role", Boolean(sys.service_role_configured), sys.service_role_configured ? "Configured" : "Not set (needed for Auth deletion)"],
+      ];
+      const box = el("sysGrid");
+      box.innerHTML = "";
+      for (const [title, ok, note] of items) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.padding = "16px";
+        const top = document.createElement("div");
+        top.style.cssText = "display:flex;align-items:center;font-weight:600;font-size:13px;";
+        const dot = document.createElement("span");
+        dot.className = "status-dot " + (ok ? "ok" : "off");
+        top.append(dot, document.createTextNode(title));
+        const sub = document.createElement("div");
+        sub.className = "muted";
+        sub.style.marginTop = "6px";
+        sub.textContent = note;
+        card.append(top, sub);
+        box.append(card);
+      }
+    }
+
+    for (const b of document.querySelectorAll(".nav-btn")) {
+      b.onclick = () => switchTab(b.dataset.tab);
+    }
     el("searchForm").onsubmit = (e) => {
       e.preventDefault();
-      loadData(el("searchInput").value.trim());
+      state.query = el("searchInput").value.trim();
+      loadUsers();
     };
-    el("refreshBtn").onclick = () => loadData(el("searchInput").value.trim());
+    el("logFilterInput").oninput = () => renderLogs(el("logsList"), filterLogs(el("logFilterInput").value));
+    el("refreshBtn").onclick = () => loadData();
     el("logoutBtn").onclick = () => setAuthed(null, null);
 
     el("googleBtn").onclick = async () => {
@@ -423,22 +699,15 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       try {
         const res = await fetch("/api/admin/auth-config");
         const cfg = await res.json().catch(() => ({}));
-        if (!cfg.supabase_url) {
-          throw new Error("Google sign-in is not configured on this backend.");
-        }
+        if (!cfg.supabase_url) throw new Error("Google sign-in is not configured on this backend.");
         const redirectTo = window.location.origin + "/admin";
-        const url =
-          cfg.supabase_url +
-          "/auth/v1/authorize?provider=google&redirect_to=" +
-          encodeURIComponent(redirectTo);
-        window.location.href = url;
+        window.location.href = cfg.supabase_url + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(redirectTo);
       } catch (err) {
         el("loginError").textContent = err.message;
         el("loginError").classList.remove("hidden");
       }
     };
 
-    // Capture Supabase Google OAuth implicit callback token from URL hash.
     if (window.location.hash && window.location.hash.includes("access_token=")) {
       const params = new URLSearchParams(window.location.hash.slice(1));
       const hashToken = params.get("access_token");
@@ -499,46 +768,155 @@ class UpdatePlanRequest(BaseModel):
     stripe_seats: int | None = Field(default=None, ge=1, le=500)
 
 
+def _supabase_admin_headers() -> dict[str, str]:
+    """Build service-role headers for Supabase Admin REST API calls."""
+    key = settings.supabase_service_role_key.strip()
+    return {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+    }
+
+
+def _fetch_supabase_user_map() -> dict[str, dict[str, Any]]:
+    """Fetch live plan/status/is_admin metadata from Supabase when service role key is set."""
+    if not (settings.supabase_url.strip() and settings.supabase_service_role_key.strip()):
+        return {}
+    base = settings.supabase_url.rstrip("/")
+    result: dict[str, dict[str, Any]] = {}
+    try:
+        with httpx.Client(timeout=8.0) as client:
+            prof_res = client.get(
+                f"{base}/rest/v1/profiles?select=id,email,full_name,is_admin",
+                headers=_supabase_admin_headers(),
+            )
+            sub_res = client.get(
+                f"{base}/rest/v1/subscriptions?select=user_id,plan,status,stripe_customer_id,stripe_subscription_id",
+                headers=_supabase_admin_headers(),
+            )
+            if prof_res.status_code == 200:
+                for p in prof_res.json():
+                    email = str(p.get("email") or "").strip().lower()
+                    if email:
+                        result[email] = {
+                            "supabase_id": p.get("id"),
+                            "full_name": p.get("full_name"),
+                            "is_admin": bool(p.get("is_admin")),
+                        }
+            if sub_res.status_code == 200:
+                subs_by_uid = {str(s.get("user_id")): s for s in sub_res.json() if s.get("user_id")}
+                for info in result.values():
+                    sub = subs_by_uid.get(str(info.get("supabase_id")))
+                    if sub:
+                        info["plan"] = sub.get("plan")
+                        info["subscription_status"] = sub.get("status")
+                        info["stripe_customer_id"] = sub.get("stripe_customer_id")
+                        info["stripe_subscription_id"] = sub.get("stripe_subscription_id")
+    except httpx.HTTPError:
+        return {}
+    return result
+
+
+def _merge_supabase_state(rows: list[dict[str, Any]], sb_map: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Overlay live Supabase subscription plan/status and admin flag onto SQLite user rows."""
+    merged: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        email = str(item.get("email") or "").strip().lower()
+        sb = sb_map.get(email)
+        if sb:
+            if sb.get("plan"):
+                item["plan"] = sb["plan"]
+            if sb.get("subscription_status"):
+                item["subscription_status"] = sb["subscription_status"]
+            if sb.get("stripe_customer_id"):
+                item["stripe_customer_id"] = sb["stripe_customer_id"]
+            if sb.get("stripe_subscription_id"):
+                item["stripe_subscription_id"] = sb["stripe_subscription_id"]
+            item["is_admin"] = bool(sb.get("is_admin"))
+            item["supabase_id"] = sb.get("supabase_id")
+        else:
+            item["is_admin"] = False
+        merged.append(item)
+    return merged
+
+
 @router.get("/overview")
 def admin_overview(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
-    """Return top-level KPI metrics and the 50 most recent PII-redacted security audit logs."""
+    """Return customer KPI metrics (excluding admin accounts), plan breakdown, and recent audit logs."""
+    admin_emails = set(settings.admin_email_list)
+    sb_map = _fetch_supabase_user_map()
+
     with get_connection() as conn:
-        user_stats = conn.execute(
-            """
-            SELECT
-                COUNT(*) AS total_users,
-                SUM(CASE WHEN subscription_status IN ('active', 'trialing') AND plan != 'free' THEN 1 ELSE 0 END) AS active_paid,
-                COALESCE(SUM(ai_credits_used), 0) AS total_ai_credits_used,
-                COALESCE(SUM(bonus_ai_credits), 0) AS total_bonus_credits
-            FROM users
-            """
-        ).fetchone()
+        all_rows = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, email, full_name, plan, subscription_status,
+                       stripe_customer_id, stripe_subscription_id,
+                       ai_credits_used, bonus_ai_credits, uploads_used
+                FROM users
+                """
+            ).fetchall()
+        ]
         project_count = conn.execute("SELECT COUNT(*) AS cnt FROM projects").fetchone()
         audit_rows = conn.execute(
             """
-            SELECT id, user_id, action, metadata_json, created_at
-            FROM security_audit_logs
-            ORDER BY created_at DESC
-            LIMIT 50
+            SELECT a.id, a.user_id, a.action, a.metadata_json, a.created_at,
+                   u.email AS target_user_email
+            FROM security_audit_logs a
+            LEFT JOIN users u ON u.id = a.user_id
+            ORDER BY a.created_at DESC
+            LIMIT 100
             """
         ).fetchall()
 
+    customers = [
+        r
+        for r in _merge_supabase_state(all_rows, sb_map)
+        if str(r.get("email") or "").strip().lower() not in admin_emails and not r.get("is_admin")
+    ]
+    plan_counts: dict[str, int] = {}
+    active_paid = 0
+    total_used = 0
+    total_bonus = 0
+    for c in customers:
+        p = str(c.get("plan") or "free")
+        plan_counts[p] = plan_counts.get(p, 0) + 1
+        if str(c.get("subscription_status") or "") in ("active", "trialing") and p != "free":
+            active_paid += 1
+        total_used += int(c.get("ai_credits_used") or 0)
+        total_bonus += int(c.get("bonus_ai_credits") or 0)
+
     return {
         "metrics": {
-            "total_users": int(user_stats["total_users"] or 0),
-            "active_paid": int(user_stats["active_paid"] or 0),
+            "total_users": len(customers),
+            "active_paid": active_paid,
             "total_projects": int(project_count["cnt"] or 0),
-            "total_ai_credits_used": int(user_stats["total_ai_credits_used"] or 0),
-            "total_bonus_credits": int(user_stats["total_bonus_credits"] or 0),
+            "total_ai_credits_used": total_used,
+            "total_bonus_credits": total_bonus,
+        },
+        "plan_breakdown": plan_counts,
+        "system": {
+            "admin_count": len(admin_emails),
+            "supabase_configured": settings.supabase_configured,
+            "supabase_synced": bool(sb_map),
+            "stripe_enabled": bool(settings.stripe_enabled and settings.stripe_secret_key),
+            "gemini_configured": bool(settings.gemini_api_key.strip()),
+            "service_role_configured": bool(settings.supabase_service_role_key.strip()),
         },
         "audit_logs": [
-            {
-                "id": r["id"],
-                "user_id": r["user_id"],
-                "action": r["action"],
-                "metadata": parse_json_field(r["metadata_json"], {}),
-                "created_at": r["created_at"],
-            }
+            (
+                lambda meta, target_email: {
+                    "id": r["id"],
+                    "user_id": r["user_id"],
+                    "action": r["action"],
+                    "actor": meta.get("admin_email") or meta.get("email") or target_email or "system",
+                    "target": meta.get("target_email") or meta.get("deleted_email") or target_email or "",
+                    "metadata": meta,
+                    "created_at": r["created_at"],
+                }
+            )(parse_json_field(r["metadata_json"], {}), r["target_user_email"])
             for r in audit_rows
         ],
     }
@@ -547,25 +925,123 @@ def admin_overview(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]
 @router.get("/users")
 def admin_list_users(
     q: str = Query(default="", max_length=120),
+    plan: str = Query(default="", max_length=32),
+    include_admins: bool = Query(default=False),
     _: dict[str, Any] = Depends(require_admin),
 ) -> list[dict[str, Any]]:
-    """List customer accounts filtered by optional email/name substring."""
+    """List customer accounts overlaid with live Supabase plan/status, excluding admins by default."""
+    admin_emails = set(settings.admin_email_list)
+    sb_map = _fetch_supabase_user_map()
     term = f"%{q.strip().lower()}%"
     with get_connection() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, email, full_name, plan, subscription_status,
-                   stripe_customer_id, stripe_subscription_id,
-                   ai_credits_used, bonus_ai_credits, uploads_used,
-                   created_at, updated_at
-            FROM users
-            WHERE LOWER(email) LIKE ? OR LOWER(full_name) LIKE ?
-            ORDER BY created_at DESC
-            LIMIT 200
-            """,
-            (term, term),
-        ).fetchall()
-    return [dict(r) for r in rows]
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                """
+                SELECT id, email, full_name, plan, subscription_status,
+                       stripe_customer_id, stripe_subscription_id,
+                       ai_credits_used, bonus_ai_credits, uploads_used,
+                       created_at, updated_at
+                FROM users
+                WHERE LOWER(email) LIKE ? OR LOWER(full_name) LIKE ?
+                ORDER BY created_at DESC
+                LIMIT 250
+                """,
+                (term, term),
+            ).fetchall()
+        ]
+
+    merged = _merge_supabase_state(rows, sb_map)
+    clean_plan = plan.strip().lower()
+    result: list[dict[str, Any]] = []
+    for item in merged:
+        email = str(item.get("email") or "").strip().lower()
+        if not include_admins and (email in admin_emails or item.get("is_admin")):
+            continue
+        if clean_plan and clean_plan != "all" and str(item.get("plan") or "").lower() != clean_plan:
+            continue
+        result.append(item)
+    return result
+
+
+@router.post("/users/{user_id}/credits/reset")
+def admin_reset_credits(
+    user_id: str,
+    admin: dict[str, Any] = Depends(require_admin),
+) -> dict[str, Any]:
+    """Reset a user's bonus AI credits back to 0 and record an audit log entry."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT id, email, bonus_ai_credits FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="User not found.")
+        prev_bonus = int(row["bonus_ai_credits"] or 0)
+        conn.execute(
+            "UPDATE users SET bonus_ai_credits = 0, updated_at = ? WHERE id = ?",
+            (utc_now_iso(), user_id),
+        )
+        conn.commit()
+
+    log_security_event(
+        user_id=user_id,
+        action="admin_credits_reset",
+        metadata={
+            "admin_email": admin.get("email"),
+            "target_email": row["email"],
+            "previous_bonus": prev_bonus,
+            "new_bonus": 0,
+        },
+    )
+    return {"user_id": user_id, "bonus_ai_credits": 0}
+
+
+@router.delete("/users/{user_id}")
+def admin_delete_user(
+    user_id: str,
+    admin: dict[str, Any] = Depends(require_admin),
+) -> dict[str, Any]:
+    """Delete a customer account from SQLite and (when configured) Supabase Auth."""
+    with get_connection() as conn:
+        row = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="User not found.")
+        target_email = str(row["email"] or "").strip().lower()
+        if target_email in settings.admin_email_list or user_id == admin.get("id"):
+            raise HTTPException(status_code=400, detail="Admin accounts cannot be deleted from the console.")
+        conn.execute("DELETE FROM projects WHERE owner_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.commit()
+
+    supabase_deleted = False
+    if settings.supabase_url.strip() and settings.supabase_service_role_key.strip():
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                resp = client.delete(
+                    f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}",
+                    headers=_supabase_admin_headers(),
+                )
+                supabase_deleted = resp.status_code in (200, 204)
+        except httpx.HTTPError:
+            supabase_deleted = False
+
+    log_security_event(
+        user_id=None,
+        action="admin_user_deleted",
+        metadata={
+            "admin_email": admin.get("email"),
+            "deleted_email": target_email,
+            "supabase_deleted": supabase_deleted,
+        },
+    )
+    return {
+        "deleted": True,
+        "email": target_email,
+        "supabase_deleted": supabase_deleted,
+        "message": (
+            f"Deleted {target_email} from backend and Supabase Auth."
+            if supabase_deleted
+            else f"Deleted {target_email} from backend DB. Set SUPABASE_SERVICE_ROLE_KEY to also delete from Supabase Auth."
+        ),
+    }
 
 
 @router.post("/users/{user_id}/credits")
@@ -589,7 +1065,12 @@ def admin_adjust_credits(
     log_security_event(
         user_id=user_id,
         action="admin_credits_adjusted",
-        metadata={"admin_email": admin.get("email"), "delta": payload.delta, "new_bonus": next_bonus},
+        metadata={
+            "admin_email": admin.get("email"),
+            "target_email": row["email"],
+            "delta": payload.delta,
+            "new_bonus": next_bonus,
+        },
     )
     return {"user_id": user_id, "bonus_ai_credits": next_bonus}
 
@@ -646,6 +1127,7 @@ def admin_update_plan(
         action="admin_plan_updated",
         metadata={
             "admin_email": admin.get("email"),
+            "target_email": row["email"],
             "plan": payload.plan,
             "status": payload.subscription_status,
             "stripe_seats": payload.stripe_seats,
@@ -656,6 +1138,11 @@ def admin_update_plan(
         "user_id": user_id,
         "plan": payload.plan,
         "subscription_status": payload.subscription_status,
+        "stripe_seats": payload.stripe_seats,
         "stripe_updated": stripe_updated,
-        "message": stripe_note or "Plan updated.",
+        "message": stripe_note or (
+            f"Plan updated to {payload.plan} ({payload.stripe_seats} seats)."
+            if payload.stripe_seats
+            else f"Plan updated to {payload.plan}."
+        ),
     }
