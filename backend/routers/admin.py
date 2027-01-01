@@ -27,7 +27,7 @@ console_router = APIRouter(tags=["admin-console"])
 
 
 def _ensure_subadmins_table() -> None:
-    """Create the sub_admins table if it does not yet exist."""
+    """Create the sub_admins and admin_user_overrides tables if they do not yet exist."""
     with get_connection() as conn:
         conn.execute(
             """
@@ -38,7 +38,28 @@ def _ensure_subadmins_table() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admin_user_overrides (
+                user_id TEXT PRIMARY KEY,
+                custom_seats INTEGER,
+                custom_price_gbp REAL,
+                updated_by TEXT,
+                updated_at TEXT
+            )
+            """
+        )
         conn.commit()
+
+
+def _get_overrides_map() -> dict[str, dict[str, Any]]:
+    """Return custom seat/price overrides keyed by user_id."""
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT user_id, custom_seats, custom_price_gbp, updated_by, updated_at FROM admin_user_overrides"
+        ).fetchall()
+    return {str(r["user_id"]): dict(r) for r in rows}
 
 
 def _list_subadmin_emails() -> list[dict[str, str]]:
@@ -371,6 +392,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     const TOKEN_KEY = "roomy_admin_console_token";
     const EMAIL_KEY = "roomy_admin_console_email";
     const PLANS = ["free", "pro", "studio", "team", "team_plus", "enterprise"];
+    const STATUSES = ["active", "trialing", "past_due", "paused", "canceled", "inactive"];
     const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
     const el = (id) => document.getElementById(id);
 
@@ -583,7 +605,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         const st = document.createElement("div");
         st.className = "muted";
         st.style.marginTop = "4px";
-        st.textContent = u.subscription_status || "inactive";
+        const metaParts = [u.subscription_status || "inactive"];
+        if (u.custom_seats) metaParts.push(u.custom_seats + " seats");
+        if (u.custom_price_gbp != null) metaParts.push("£" + Number(u.custom_price_gbp).toLocaleString("en-GB") + "/mo");
+        st.textContent = metaParts.join(" · ");
         tdPlan.append(pill, st);
 
         const tdCred = document.createElement("td");
@@ -628,6 +653,28 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           } catch (err) { showToast(err.message); }
         };
         adjWrap.append(resetBtn);
+        const customInput = document.createElement("input");
+        customInput.type = "number";
+        customInput.placeholder = "+/-";
+        customInput.style.cssText = "width:64px;height:26px;font-size:11px;padding:0 6px;";
+        const applyBtn = document.createElement("button");
+        applyBtn.type = "button";
+        applyBtn.className = "btn-sm";
+        applyBtn.textContent = "Apply";
+        applyBtn.onclick = async () => {
+          const delta = Math.round(Number(customInput.value));
+          if (!Number.isFinite(delta) || delta === 0) return;
+          try {
+            const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits", {
+              method: "POST",
+              body: JSON.stringify({ delta }),
+            });
+            bonusEl.textContent = r.bonus_ai_credits + " bonus";
+            customInput.value = "";
+            showToast("Updated " + u.email + " bonus credits to " + r.bonus_ai_credits + ".");
+          } catch (err) { showToast(err.message); }
+        };
+        adjWrap.append(customInput, applyBtn);
         tdAdj.append(adjWrap);
 
         const tdSeats = document.createElement("td");
@@ -638,8 +685,28 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         seatsInput.min = "1";
         seatsInput.max = "500";
         seatsInput.placeholder = "Seats";
-        seatsInput.style.width = "68px";
+        if (u.custom_seats) seatsInput.value = String(u.custom_seats);
+        seatsInput.style.width = "64px";
         seatsInput.style.height = "28px";
+
+        const priceInput = document.createElement("input");
+        priceInput.type = "number";
+        priceInput.min = "0";
+        priceInput.step = "0.01";
+        priceInput.placeholder = "£/mo";
+        if (u.custom_price_gbp != null) priceInput.value = String(u.custom_price_gbp);
+        priceInput.style.width = "74px";
+        priceInput.style.height = "28px";
+
+        const statusSel = document.createElement("select");
+        statusSel.style.height = "28px";
+        for (const sVal of STATUSES) {
+          const opt = document.createElement("option");
+          opt.value = sVal;
+          opt.textContent = sVal;
+          if (sVal === (u.subscription_status || "inactive")) opt.selected = true;
+          statusSel.append(opt);
+        }
 
         const sel = document.createElement("select");
         sel.style.height = "28px";
@@ -658,15 +725,24 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         saveBtn.onclick = async () => {
           try {
             const rawSeats = seatsInput.value.trim();
-            const parsed = rawSeats ? Math.max(1, Math.min(500, Math.round(Number(rawSeats)))) : null;
+            const parsedSeats = rawSeats ? Math.max(1, Math.min(500, Math.round(Number(rawSeats)))) : null;
+            const rawPrice = priceInput.value.trim();
+            const parsedPrice = rawPrice !== "" ? Math.max(0, Number(rawPrice)) : null;
             const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/plan", {
               method: "POST",
-              body: JSON.stringify({ plan: sel.value, subscription_status: "active", stripe_seats: parsed }),
+              body: JSON.stringify({
+                plan: sel.value,
+                subscription_status: statusSel.value,
+                stripe_seats: parsedSeats,
+                custom_price_gbp: parsedPrice,
+              }),
             });
             pill.textContent = r.plan.replace("_", " ");
             pill.className = "plan-badge" + (r.plan !== "free" ? " paid" : "");
-            st.textContent = r.subscription_status + (r.stripe_seats ? " · " + r.stripe_seats + " seats" : "");
-            if (r.stripe_seats) seatsInput.value = String(r.stripe_seats);
+            const nextParts = [r.subscription_status];
+            if (r.stripe_seats) nextParts.push(r.stripe_seats + " seats");
+            if (r.custom_price_gbp != null) nextParts.push("£" + Number(r.custom_price_gbp).toLocaleString("en-GB") + "/mo");
+            st.textContent = nextParts.join(" · ");
             showToast(r.message || "Plan updated.");
             loadData(true);
           } catch (err) { showToast(err.message); }
@@ -687,9 +763,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
               loadData();
             } catch (err) { showToast(err.message); }
           };
-          sWrap.append(seatsInput, sel, saveBtn, delBtn);
+          sWrap.append(seatsInput, priceInput, statusSel, sel, saveBtn, delBtn);
         } else {
-          sWrap.append(seatsInput, sel, saveBtn);
+          sWrap.append(seatsInput, priceInput, statusSel, sel, saveBtn);
         }
         tdSeats.append(sWrap);
 
@@ -993,6 +1069,7 @@ class UpdatePlanRequest(BaseModel):
     plan: str = Field(min_length=2, max_length=32)
     subscription_status: str = Field(default="active", min_length=2, max_length=32)
     stripe_seats: int | None = Field(default=None, ge=1, le=500)
+    custom_price_gbp: float | None = Field(default=None, ge=0, le=100000)
 
 
 def _supabase_admin_headers() -> dict[str, str]:
@@ -1187,6 +1264,7 @@ def admin_list_users(
         ]
 
     merged = _merge_supabase_state(rows, sb_map)
+    overrides = _get_overrides_map()
     clean_plan = plan.strip().lower()
     result: list[dict[str, Any]] = []
     for item in merged:
@@ -1195,6 +1273,10 @@ def admin_list_users(
             continue
         if clean_plan and clean_plan != "all" and str(item.get("plan") or "").lower() != clean_plan:
             continue
+        ov = overrides.get(str(item.get("id")))
+        if ov:
+            item["custom_seats"] = ov.get("custom_seats")
+            item["custom_price_gbp"] = ov.get("custom_price_gbp")
         result.append(item)
     return result
 
@@ -1351,11 +1433,34 @@ def admin_update_plan(
         except Exception as exc:
             stripe_note = f"Stripe seat update skipped: {exc}"
 
+    allowed_statuses = {"active", "trialing", "past_due", "paused", "canceled", "inactive"}
+    clean_status = payload.subscription_status.strip().lower()
+    if clean_status not in allowed_statuses:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Status must be one of: {', '.join(sorted(allowed_statuses))}",
+        )
+
+    _ensure_subadmins_table()
+    now_iso = utc_now_iso()
     with get_connection() as conn:
         conn.execute(
             "UPDATE users SET plan = ?, subscription_status = ?, updated_at = ? WHERE id = ?",
-            (payload.plan, payload.subscription_status, utc_now_iso(), user_id),
+            (payload.plan, clean_status, now_iso, user_id),
         )
+        if payload.stripe_seats is not None or payload.custom_price_gbp is not None:
+            conn.execute(
+                """
+                INSERT INTO admin_user_overrides (user_id, custom_seats, custom_price_gbp, updated_by, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    custom_seats = COALESCE(excluded.custom_seats, admin_user_overrides.custom_seats),
+                    custom_price_gbp = COALESCE(excluded.custom_price_gbp, admin_user_overrides.custom_price_gbp),
+                    updated_by = excluded.updated_by,
+                    updated_at = excluded.updated_at
+                """,
+                (user_id, payload.stripe_seats, payload.custom_price_gbp, str(admin.get("email") or ""), now_iso),
+            )
         conn.commit()
 
     log_security_event(
@@ -1366,20 +1471,23 @@ def admin_update_plan(
             "actor_role": admin.get("_admin_role"),
             "target_email": row["email"],
             "plan": payload.plan,
-            "status": payload.subscription_status,
+            "status": clean_status,
             "stripe_seats": payload.stripe_seats,
+            "custom_price_gbp": payload.custom_price_gbp,
             "stripe_updated": stripe_updated,
         },
     )
+    parts = [f"Plan: {payload.plan} ({clean_status})"]
+    if payload.stripe_seats is not None:
+        parts.append(f"{payload.stripe_seats} seats")
+    if payload.custom_price_gbp is not None:
+        parts.append(f"£{payload.custom_price_gbp:,.2f}/mo")
     return {
         "user_id": user_id,
         "plan": payload.plan,
-        "subscription_status": payload.subscription_status,
+        "subscription_status": clean_status,
         "stripe_seats": payload.stripe_seats,
+        "custom_price_gbp": payload.custom_price_gbp,
         "stripe_updated": stripe_updated,
-        "message": stripe_note or (
-            f"Plan updated to {payload.plan} ({payload.stripe_seats} seats)."
-            if payload.stripe_seats
-            else f"Plan updated to {payload.plan}."
-        ),
+        "message": stripe_note or ("Updated — " + " · ".join(parts)),
     }
