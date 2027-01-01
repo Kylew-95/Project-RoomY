@@ -326,6 +326,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       <nav class="nav">
         <button class="nav-btn active" data-tab="overview" type="button">Overview</button>
         <button class="nav-btn" data-tab="customers" type="button"><span>Customers</span><span id="navCustCount" class="muted"></span></button>
+        <button class="nav-btn" data-tab="teams" type="button"><span>Teams</span><span id="navTeamCount" class="muted"></span></button>
         <button class="nav-btn hidden" id="navSubAdmins" data-tab="subadmins" type="button"><span>Sub-Admins</span><span id="navSubCount" class="muted"></span></button>
         <button class="nav-btn" data-tab="logs" type="button">Audit Logs</button>
         <button class="nav-btn" data-tab="system" type="button">System Status</button>
@@ -399,6 +400,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           <div class="muted">Admin accounts in <code class="code">ADMIN_EMAILS</code> are automatically hidden from this customer list.</div>
         </section>
 
+        <!-- TEAMS TAB -->
+        <section id="tab-teams" class="card hidden" style="display:grid;gap:14px;">
+          <h2 style="margin:0;font-size:15px;">Teams &amp; Memberships (Supabase)</h2>
+          <div id="teamsList" style="display:grid;gap:12px;"></div>
+        </section>
+
         <!-- SUB-ADMINS TAB (Owner Admin only) -->
         <section id="tab-subadmins" class="card hidden" style="display:grid;gap:16px;">
           <div class="row">
@@ -437,10 +444,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     const EMAIL_KEY = "roomy_admin_console_email";
     const PLANS = ["free", "pro", "studio", "team", "team_plus", "enterprise"];
     const STATUSES = ["active", "trialing", "past_due", "paused", "canceled", "inactive"];
-    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
+    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", teams:"Teams & Memberships", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
     const el = (id) => document.getElementById(id);
 
-    let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [] };
+    let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [], teams: [] };
     let pollTimer = null;
 
     function startPolling() {
@@ -468,7 +475,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       for (const b of document.querySelectorAll(".nav-btn")) {
         b.classList.toggle("active", b.dataset.tab === tab);
       }
-      for (const t of ["overview", "customers", "subadmins", "logs", "system"]) {
+      for (const t of ["overview", "customers", "teams", "subadmins", "logs", "system"]) {
         el("tab-" + t).classList.toggle("hidden", t !== tab);
       }
     }
@@ -563,9 +570,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         state.system = overview.system || {};
         state.role = (overview.current_admin && overview.current_admin.role) || "sub_admin";
         state.subAdmins = overview.sub_admins || [];
+        state.teams = overview.teams || [];
         el("navSubAdmins").classList.toggle("hidden", state.role !== "owner");
         el("navSubCount").textContent = state.subAdmins.length || "";
+        el("navTeamCount").textContent = state.teams.length || "";
         el("whoami").textContent = ((overview.current_admin && overview.current_admin.email) || "") + (state.role === "owner" ? " (Owner)" : " (Sub-Admin)");
+        renderTeams(state.teams);
         renderSubAdmins(state.subAdmins);
         renderPlanBars(overview.plan_breakdown || {}, overview.metrics.total_users || 0);
         renderLogs(el("recentLogs"), state.logs.slice(0, 6));
@@ -639,6 +649,23 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         mail.className = "muted";
         mail.textContent = u.email;
         txt.append(name, mail);
+        if ((u.teams && u.teams.length) || (u.sources && u.sources.length)) {
+          const tags = document.createElement("div");
+          tags.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;";
+          for (const tm of (u.teams || [])) {
+            const tb = document.createElement("span");
+            tb.className = "plan-badge paid";
+            tb.textContent = tm.name + " (" + tm.role + ")";
+            tags.append(tb);
+          }
+          for (const src of (u.sources || [])) {
+            const sb = document.createElement("span");
+            sb.className = "plan-badge";
+            sb.textContent = src;
+            tags.append(sb);
+          }
+          txt.append(tags);
+        }
         wrap.append(av, txt);
         tdUser.append(wrap);
 
@@ -650,8 +677,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         st.className = "muted";
         st.style.marginTop = "4px";
         const metaParts = [u.subscription_status || "inactive"];
-        if (u.custom_seats) metaParts.push(u.custom_seats + " seats");
-        if (u.custom_price_gbp != null) metaParts.push("£" + Number(u.custom_price_gbp).toLocaleString("en-GB") + "/mo");
+        const liveSeats = u.custom_seats != null ? u.custom_seats : u.stripe_seats_live;
+        if (liveSeats) metaParts.push(liveSeats + " seats");
+        const livePrice = u.custom_price_gbp != null ? u.custom_price_gbp : u.stripe_amount_gbp;
+        if (livePrice != null) metaParts.push("£" + Number(livePrice).toLocaleString("en-GB") + "/mo");
         st.textContent = metaParts.join(" · ");
         tdPlan.append(pill, st);
 
@@ -818,6 +847,47 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       }
     }
 
+    function renderTeams(teams) {
+      const box = el("teamsList");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!teams.length) {
+        box.innerHTML = '<div class="muted">No Supabase teams loaded yet. Ensure SUPABASE_SERVICE_ROLE_KEY is set on Railway.</div>';
+        return;
+      }
+      for (const t of teams) {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.cssText = "padding:16px;background:var(--panel2);display:grid;gap:10px;";
+        const top = document.createElement("div");
+        top.className = "row";
+        const title = document.createElement("div");
+        title.style.cssText = "font-weight:700;font-size:14px;";
+        title.textContent = t.name;
+        const badge = document.createElement("span");
+        badge.className = "plan-badge paid";
+        badge.textContent = t.plan.replace("_", " ") + " · " + (t.members || []).length + " / " + t.seat_limit + " seats";
+        top.append(title, badge);
+        card.append(top);
+        const list = document.createElement("div");
+        list.className = "log-list";
+        for (const m of (t.members || [])) {
+          const row = document.createElement("div");
+          row.className = "log-item";
+          row.style.background = "var(--panel)";
+          const left = document.createElement("span");
+          left.textContent = (m.full_name ? m.full_name + " · " : "") + m.email;
+          const right = document.createElement("span");
+          right.className = "plan-badge";
+          right.textContent = m.role + " · " + m.status;
+          row.append(left, right);
+          list.append(row);
+        }
+        card.append(list);
+        box.append(card);
+      }
+    }
+
     function renderSubAdmins(list) {
       const box = el("subAdminsList");
       if (!box) return;
@@ -921,7 +991,8 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const items = [
         ["Allowlisted Admins", sys.admin_count > 0, (sys.admin_count || 0) + " configured"],
         ["Supabase Auth", Boolean(sys.supabase_configured), sys.supabase_configured ? "Connected" : "Missing env"],
-        ["Stripe Billing", Boolean(sys.stripe_enabled), sys.stripe_enabled ? "Live / Enabled" : "Disabled"],
+        ["Supabase Live Sync", Boolean(sys.supabase_synced), sys.supabase_synced ? "Profiles, teams & subs synced" : "Set SUPABASE_SERVICE_ROLE_KEY"],
+        ["Stripe Live Sync", Boolean(sys.stripe_synced), sys.stripe_synced ? "Customers & subs synced" : (sys.stripe_enabled ? "Key set, 0 customers yet" : "Set STRIPE_SECRET_KEY")],
         ["Gemini AI Scene Builder", Boolean(sys.gemini_configured), sys.gemini_configured ? "Key configured" : "Not configured"],
         ["Supabase Service Role", Boolean(sys.service_role_configured), sys.service_role_configured ? "Configured" : "Not set (needed for Auth deletion)"],
       ];
@@ -1127,77 +1198,264 @@ def _supabase_admin_headers() -> dict[str, str]:
     }
 
 
-def _fetch_supabase_user_map() -> dict[str, dict[str, Any]]:
-    """Fetch live plan/status/is_admin metadata from Supabase when service role key is set."""
+def _fetch_supabase_state() -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Fetch live profiles, subscriptions, teams, and team_members from Supabase when service role key is set."""
     if not (settings.supabase_url.strip() and settings.supabase_service_role_key.strip()):
-        return {}
+        return {}, []
     base = settings.supabase_url.rstrip("/")
-    result: dict[str, dict[str, Any]] = {}
+    users_by_email: dict[str, dict[str, Any]] = {}
+    users_by_id: dict[str, dict[str, Any]] = {}
+    teams_out: list[dict[str, Any]] = []
     try:
-        with httpx.Client(timeout=8.0) as client:
-            prof_res = client.get(
-                f"{base}/rest/v1/profiles?select=id,email,full_name,is_admin",
-                headers=_supabase_admin_headers(),
-            )
+        with httpx.Client(timeout=10.0) as client:
+            headers = _supabase_admin_headers()
+            prof_res = client.get(f"{base}/rest/v1/profiles?select=id,email,full_name,is_admin,created_at", headers=headers)
             sub_res = client.get(
                 f"{base}/rest/v1/subscriptions?select=user_id,plan,status,stripe_customer_id,stripe_subscription_id",
-                headers=_supabase_admin_headers(),
+                headers=headers,
+            )
+            teams_res = client.get(
+                f"{base}/rest/v1/teams?select=id,name,owner_id,plan,seat_limit,stripe_subscription_id,created_at",
+                headers=headers,
+            )
+            tm_res = client.get(
+                f"{base}/rest/v1/team_members?select=id,team_id,user_id,invited_email,role,status",
+                headers=headers,
             )
             if prof_res.status_code == 200:
                 for p in prof_res.json():
                     email = str(p.get("email") or "").strip().lower()
-                    if email:
-                        result[email] = {
-                            "supabase_id": p.get("id"),
-                            "full_name": p.get("full_name"),
-                            "is_admin": bool(p.get("is_admin")),
-                        }
+                    uid = str(p.get("id") or "")
+                    if not email:
+                        continue
+                    entry = {
+                        "supabase_id": uid,
+                        "email": email,
+                        "full_name": p.get("full_name") or "",
+                        "is_admin": bool(p.get("is_admin")),
+                        "created_at": p.get("created_at") or utc_now_iso(),
+                        "teams": [],
+                    }
+                    users_by_email[email] = entry
+                    if uid:
+                        users_by_id[uid] = entry
             if sub_res.status_code == 200:
-                subs_by_uid = {str(s.get("user_id")): s for s in sub_res.json() if s.get("user_id")}
-                for info in result.values():
-                    sub = subs_by_uid.get(str(info.get("supabase_id")))
-                    if sub:
-                        info["plan"] = sub.get("plan")
-                        info["subscription_status"] = sub.get("status")
-                        info["stripe_customer_id"] = sub.get("stripe_customer_id")
-                        info["stripe_subscription_id"] = sub.get("stripe_subscription_id")
+                for s in sub_res.json():
+                    entry = users_by_id.get(str(s.get("user_id") or ""))
+                    if entry:
+                        entry["plan"] = s.get("plan")
+                        entry["subscription_status"] = s.get("status")
+                        entry["stripe_customer_id"] = s.get("stripe_customer_id")
+                        entry["stripe_subscription_id"] = s.get("stripe_subscription_id")
+
+            teams_by_id: dict[str, dict[str, Any]] = {}
+            if teams_res.status_code == 200:
+                for t in teams_res.json():
+                    tid = str(t.get("id") or "")
+                    team_obj = {
+                        "id": tid,
+                        "name": t.get("name") or "Team",
+                        "owner_id": t.get("owner_id"),
+                        "plan": t.get("plan") or "team",
+                        "seat_limit": int(t.get("seat_limit") or 0),
+                        "stripe_subscription_id": t.get("stripe_subscription_id"),
+                        "created_at": t.get("created_at") or "",
+                        "members": [],
+                    }
+                    teams_by_id[tid] = team_obj
+                    teams_out.append(team_obj)
+
+            if tm_res.status_code == 200:
+                for m in tm_res.json():
+                    tid = str(m.get("team_id") or "")
+                    team_obj = teams_by_id.get(tid)
+                    m_email = str(m.get("invited_email") or "").strip().lower()
+                    m_uid = str(m.get("user_id") or "")
+                    user_entry = users_by_id.get(m_uid) or users_by_email.get(m_email)
+                    member_info = {
+                        "email": m_email or (user_entry.get("email") if user_entry else ""),
+                        "full_name": (user_entry.get("full_name") if user_entry else "") or "",
+                        "role": m.get("role") or "member",
+                        "status": m.get("status") or "pending",
+                    }
+                    if team_obj is not None:
+                        team_obj["members"].append(member_info)
+                        if user_entry is not None:
+                            user_entry["teams"].append({
+                                "id": tid,
+                                "name": team_obj["name"],
+                                "plan": team_obj["plan"],
+                                "seat_limit": team_obj["seat_limit"],
+                                "role": member_info["role"],
+                                "status": member_info["status"],
+                            })
     except httpx.HTTPError:
+        return {}, []
+    return users_by_email, teams_out
+
+
+def _fetch_stripe_map() -> dict[str, dict[str, Any]]:
+    """Fetch live customers and subscriptions from Stripe keyed by lowercase email."""
+    if not settings.stripe_secret_key.strip():
         return {}
-    return result
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        import stripe
+
+        stripe.api_key = settings.stripe_secret_key
+        custs = stripe.Customer.list(limit=100)
+        cust_by_id: dict[str, dict[str, Any]] = {}
+        for c in custs.auto_paging_iter():
+            email = str(getattr(c, "email", None) or "").strip().lower()
+            cid = str(getattr(c, "id", "") or "")
+            if not email:
+                continue
+            entry = {
+                "stripe_customer_id": cid,
+                "stripe_name": getattr(c, "name", None) or "",
+                "stripe_subscription_id": None,
+                "stripe_status": None,
+                "stripe_seats": None,
+                "stripe_amount_gbp": None,
+            }
+            out[email] = entry
+            if cid:
+                cust_by_id[cid] = entry
+        subs = stripe.Subscription.list(status="all", limit=100)
+        for s in subs.auto_paging_iter():
+            cid = str(getattr(s, "customer", "") or "")
+            entry = cust_by_id.get(cid)
+            if not entry:
+                continue
+            entry["stripe_subscription_id"] = str(getattr(s, "id", "") or "")
+            entry["stripe_status"] = str(getattr(s, "status", "") or "")
+            items = ((s.get("items") or {}).get("data")) or []
+            total_qty = 0
+            total_minor = 0
+            for it in items:
+                qty = int(it.get("quantity") or 1)
+                price = it.get("price") or {}
+                unit_amt = int(price.get("unit_amount") or 0)
+                total_qty += qty
+                total_minor += unit_amt * qty
+            if total_qty:
+                entry["stripe_seats"] = total_qty
+            if total_minor:
+                entry["stripe_amount_gbp"] = round(total_minor / 100.0, 2)
+    except Exception:
+        return {}
+    return out
 
 
-def _merge_supabase_state(rows: list[dict[str, Any]], sb_map: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """Overlay live Supabase subscription plan/status and admin flag onto SQLite user rows."""
-    merged: list[dict[str, Any]] = []
-    for row in rows:
+def _build_unified_users(
+    sqlite_rows: list[dict[str, Any]],
+    sb_map: dict[str, dict[str, Any]],
+    stripe_map: dict[str, dict[str, Any]],
+    overrides: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Merge SQLite users, Supabase profiles/subscriptions/teams, and Stripe customers by email."""
+    by_email: dict[str, dict[str, Any]] = {}
+
+    for row in sqlite_rows:
         item = dict(row)
         email = str(item.get("email") or "").strip().lower()
-        sb = sb_map.get(email)
-        if sb:
-            if sb.get("plan"):
-                item["plan"] = sb["plan"]
-            if sb.get("subscription_status"):
-                item["subscription_status"] = sb["subscription_status"]
-            if sb.get("stripe_customer_id"):
-                item["stripe_customer_id"] = sb["stripe_customer_id"]
-            if sb.get("stripe_subscription_id"):
-                item["stripe_subscription_id"] = sb["stripe_subscription_id"]
-            item["is_admin"] = bool(sb.get("is_admin"))
-            item["supabase_id"] = sb.get("supabase_id")
+        if not email:
+            continue
+        item["sources"] = ["db"]
+        item["teams"] = []
+        item["is_admin"] = False
+        by_email[email] = item
+
+    for email, sb in sb_map.items():
+        if email in by_email:
+            item = by_email[email]
+            item["sources"].append("supabase")
         else:
-            item["is_admin"] = False
-        merged.append(item)
-    return merged
+            item = {
+                "id": sb.get("supabase_id") or email,
+                "email": email,
+                "full_name": sb.get("full_name") or "",
+                "plan": sb.get("plan") or "free",
+                "subscription_status": sb.get("subscription_status") or "inactive",
+                "stripe_customer_id": sb.get("stripe_customer_id"),
+                "stripe_subscription_id": sb.get("stripe_subscription_id"),
+                "ai_credits_used": 0,
+                "bonus_ai_credits": 0,
+                "uploads_used": 0,
+                "created_at": sb.get("created_at") or "",
+                "updated_at": sb.get("created_at") or "",
+                "sources": ["supabase"],
+                "teams": [],
+                "is_admin": bool(sb.get("is_admin")),
+            }
+            by_email[email] = item
+        if sb.get("plan"):
+            item["plan"] = sb["plan"]
+        if sb.get("subscription_status"):
+            item["subscription_status"] = sb["subscription_status"]
+        if sb.get("stripe_customer_id"):
+            item["stripe_customer_id"] = sb["stripe_customer_id"]
+        if sb.get("stripe_subscription_id"):
+            item["stripe_subscription_id"] = sb["stripe_subscription_id"]
+        if sb.get("full_name") and not item.get("full_name"):
+            item["full_name"] = sb["full_name"]
+        item["is_admin"] = bool(sb.get("is_admin"))
+        item["supabase_id"] = sb.get("supabase_id")
+        item["teams"] = sb.get("teams") or []
+
+    for email, st in stripe_map.items():
+        if email in by_email:
+            item = by_email[email]
+            item["sources"].append("stripe")
+        else:
+            item = {
+                "id": st.get("stripe_customer_id") or email,
+                "email": email,
+                "full_name": st.get("stripe_name") or "",
+                "plan": "free",
+                "subscription_status": st.get("stripe_status") or "inactive",
+                "stripe_customer_id": st.get("stripe_customer_id"),
+                "stripe_subscription_id": st.get("stripe_subscription_id"),
+                "ai_credits_used": 0,
+                "bonus_ai_credits": 0,
+                "uploads_used": 0,
+                "created_at": "",
+                "updated_at": "",
+                "sources": ["stripe"],
+                "teams": [],
+                "is_admin": False,
+            }
+            by_email[email] = item
+        if st.get("stripe_customer_id"):
+            item["stripe_customer_id"] = st["stripe_customer_id"]
+        if st.get("stripe_subscription_id"):
+            item["stripe_subscription_id"] = st["stripe_subscription_id"]
+        if st.get("stripe_status"):
+            item["stripe_status"] = st["stripe_status"]
+        if st.get("stripe_seats") is not None:
+            item["stripe_seats_live"] = st["stripe_seats"]
+        if st.get("stripe_amount_gbp") is not None:
+            item["stripe_amount_gbp"] = st["stripe_amount_gbp"]
+
+    for item in by_email.values():
+        ov = overrides.get(str(item.get("id")))
+        if ov:
+            item["custom_seats"] = ov.get("custom_seats")
+            item["custom_price_gbp"] = ov.get("custom_price_gbp")
+
+    return sorted(by_email.values(), key=lambda x: str(x.get("created_at") or ""), reverse=True)
 
 
 @router.get("/overview")
 def admin_overview(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
-    """Return customer KPI metrics (excluding admin accounts), plan breakdown, and recent audit logs."""
+    """Return customer KPI metrics (unified across SQLite, Supabase & Stripe), teams, and audit logs."""
     admin_emails = set(settings.admin_email_list)
     sub_admins = _list_subadmin_emails()
     sub_admin_emails = {s["email"].strip().lower() for s in sub_admins}
     all_operator_emails = admin_emails | sub_admin_emails
-    sb_map = _fetch_supabase_user_map()
+    sb_map, sb_teams = _fetch_supabase_state()
+    stripe_map = _fetch_stripe_map()
+    overrides = _get_overrides_map()
 
     with get_connection() as conn:
         all_rows = [
@@ -1234,7 +1492,7 @@ def admin_overview(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, 
 
     customers = [
         r
-        for r in _merge_supabase_state(all_rows, sb_map)
+        for r in _build_unified_users(all_rows, sb_map, stripe_map, overrides)
         if str(r.get("email") or "").strip().lower() not in all_operator_emails and not r.get("is_admin")
     ]
     plan_counts: dict[str, int] = {}
@@ -1263,11 +1521,13 @@ def admin_overview(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, 
             "total_bonus_credits": total_bonus,
         },
         "plan_breakdown": plan_counts,
+        "teams": sb_teams,
         "system": {
             "admin_count": len(admin_emails),
             "supabase_configured": settings.supabase_configured,
             "supabase_synced": bool(sb_map),
-            "stripe_enabled": bool(settings.stripe_enabled and settings.stripe_secret_key),
+            "stripe_enabled": bool(settings.stripe_secret_key.strip()),
+            "stripe_synced": bool(stripe_map),
             "gemini_configured": bool(settings.gemini_api_key.strip()),
             "service_role_configured": bool(settings.supabase_service_role_key.strip()),
         },
@@ -1310,10 +1570,11 @@ def admin_list_users(
     include_admins: bool = Query(default=False),
     _: dict[str, Any] = Depends(require_admin),
 ) -> list[dict[str, Any]]:
-    """List customer accounts overlaid with live Supabase plan/status, excluding admins by default."""
+    """List customer accounts merged across SQLite, Supabase, and Stripe, excluding admins by default."""
     admin_emails = set(settings.admin_email_list) | {s["email"].strip().lower() for s in _list_subadmin_emails()}
-    sb_map = _fetch_supabase_user_map()
-    term = f"%{q.strip().lower()}%"
+    sb_map, _ = _fetch_supabase_state()
+    stripe_map = _fetch_stripe_map()
+    q_clean = q.strip().lower()
     with get_connection() as conn:
         rows = [
             dict(r)
@@ -1324,28 +1585,24 @@ def admin_list_users(
                        ai_credits_used, bonus_ai_credits, uploads_used,
                        created_at, updated_at
                 FROM users
-                WHERE LOWER(email) LIKE ? OR LOWER(full_name) LIKE ?
                 ORDER BY created_at DESC
                 LIMIT 250
-                """,
-                (term, term),
+                """
             ).fetchall()
         ]
 
-    merged = _merge_supabase_state(rows, sb_map)
-    overrides = _get_overrides_map()
+    merged = _build_unified_users(rows, sb_map, stripe_map, _get_overrides_map())
     clean_plan = plan.strip().lower()
     result: list[dict[str, Any]] = []
     for item in merged:
         email = str(item.get("email") or "").strip().lower()
+        name = str(item.get("full_name") or "").strip().lower()
         if not include_admins and (email in admin_emails or item.get("is_admin")):
+            continue
+        if q_clean and q_clean not in email and q_clean not in name:
             continue
         if clean_plan and clean_plan != "all" and str(item.get("plan") or "").lower() != clean_plan:
             continue
-        ov = overrides.get(str(item.get("id")))
-        if ov:
-            item["custom_seats"] = ov.get("custom_seats")
-            item["custom_price_gbp"] = ov.get("custom_price_gbp")
         result.append(item)
     return result
 
