@@ -49,6 +49,49 @@ def _ensure_subadmins_table() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admin_activity_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                actor_email TEXT,
+                actor_role TEXT,
+                target_email TEXT,
+                metadata_json TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
+def _log_admin_event(
+    *,
+    action: str,
+    actor_email: str | None = None,
+    actor_role: str | None = None,
+    target_email: str | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Record an unmasked admin/access event strictly for the protected Owner/Admin console."""
+    import json
+
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_activity_logs (action, actor_email, actor_role, target_email, metadata_json, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                action,
+                (actor_email or "").strip().lower() or None,
+                actor_role,
+                (target_email or "").strip().lower() or None,
+                json.dumps(metadata or {}),
+                utc_now_iso(),
+            ),
+        )
         conn.commit()
 
 
@@ -133,6 +176,7 @@ def admin_login(payload: AdminLoginRequest) -> dict[str, Any]:
             action="admin_login_denied",
             metadata={"email": email},
         )
+        _log_admin_event(action="admin_login_denied", actor_email=email, metadata={"reason": "not_allowlisted"})
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="This email is not authorized to access the Admin Console.",
@@ -971,6 +1015,7 @@ def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> d
             action="admin_access_denied",
             metadata={"email": email},
         )
+        _log_admin_event(action="admin_access_denied", actor_email=email, metadata={"reason": "unauthorized_gmail_or_email"})
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have permission to access the Admin Dashboard.",
@@ -1167,6 +1212,15 @@ def admin_overview(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, 
             ).fetchall()
         ]
         project_count = conn.execute("SELECT COUNT(*) AS cnt FROM projects").fetchone()
+        _ensure_subadmins_table()
+        admin_log_rows = conn.execute(
+            """
+            SELECT id, action, actor_email, actor_role, target_email, metadata_json, created_at
+            FROM admin_activity_logs
+            ORDER BY id DESC
+            LIMIT 100
+            """
+        ).fetchall()
         audit_rows = conn.execute(
             """
             SELECT a.id, a.user_id, a.action, a.metadata_json, a.created_at,
@@ -1217,20 +1271,35 @@ def admin_overview(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, 
             "gemini_configured": bool(settings.gemini_api_key.strip()),
             "service_role_configured": bool(settings.supabase_service_role_key.strip()),
         },
-        "audit_logs": [
-            (
-                lambda meta, target_email: {
-                    "id": r["id"],
-                    "user_id": r["user_id"],
+        "audit_logs": (
+            [
+                {
+                    "id": f"adm-{r['id']}",
+                    "user_id": None,
                     "action": r["action"],
-                    "actor": meta.get("admin_email") or meta.get("email") or target_email or "system",
-                    "target": meta.get("target_email") or meta.get("deleted_email") or target_email or "",
-                    "metadata": meta,
+                    "actor": r["actor_email"] or "unknown",
+                    "actor_role": r["actor_role"] or "",
+                    "target": r["target_email"] or "",
+                    "metadata": parse_json_field(r["metadata_json"], {}),
                     "created_at": r["created_at"],
                 }
-            )(parse_json_field(r["metadata_json"], {}), r["target_user_email"])
-            for r in audit_rows
-        ],
+                for r in admin_log_rows
+            ]
+            + [
+                (
+                    lambda meta, target_email: {
+                        "id": r["id"],
+                        "user_id": r["user_id"],
+                        "action": r["action"],
+                        "actor": meta.get("admin_email") or meta.get("email") or target_email or "system",
+                        "target": meta.get("target_email") or meta.get("deleted_email") or target_email or "",
+                        "metadata": meta,
+                        "created_at": r["created_at"],
+                    }
+                )(parse_json_field(r["metadata_json"], {}), r["target_user_email"])
+                for r in audit_rows
+            ]
+        )[:100],
     }
 
 
@@ -1308,6 +1377,13 @@ def admin_reset_credits(
             "new_bonus": 0,
         },
     )
+    _log_admin_event(
+        action="admin_credits_reset",
+        actor_email=admin.get("email"),
+        actor_role=admin.get("_admin_role"),
+        target_email=row["email"],
+        metadata={"previous_bonus": prev_bonus, "new_bonus": 0},
+    )
     return {"user_id": user_id, "bonus_ai_credits": 0}
 
 
@@ -1349,6 +1425,13 @@ def admin_delete_user(
             "supabase_deleted": supabase_deleted,
         },
     )
+    _log_admin_event(
+        action="admin_user_deleted",
+        actor_email=admin.get("email"),
+        actor_role=admin.get("_admin_role"),
+        target_email=target_email,
+        metadata={"supabase_deleted": supabase_deleted},
+    )
     return {
         "deleted": True,
         "email": target_email,
@@ -1389,6 +1472,13 @@ def admin_adjust_credits(
             "delta": payload.delta,
             "new_bonus": next_bonus,
         },
+    )
+    _log_admin_event(
+        action="admin_credits_adjusted",
+        actor_email=admin.get("email"),
+        actor_role=admin.get("_admin_role"),
+        target_email=row["email"],
+        metadata={"delta": payload.delta, "new_bonus": next_bonus},
     )
     return {"user_id": user_id, "bonus_ai_credits": next_bonus}
 
@@ -1470,6 +1560,19 @@ def admin_update_plan(
             "admin_email": admin.get("email"),
             "actor_role": admin.get("_admin_role"),
             "target_email": row["email"],
+            "plan": payload.plan,
+            "status": clean_status,
+            "stripe_seats": payload.stripe_seats,
+            "custom_price_gbp": payload.custom_price_gbp,
+            "stripe_updated": stripe_updated,
+        },
+    )
+    _log_admin_event(
+        action="admin_plan_updated",
+        actor_email=admin.get("email"),
+        actor_role=admin.get("_admin_role"),
+        target_email=row["email"],
+        metadata={
             "plan": payload.plan,
             "status": clean_status,
             "stripe_seats": payload.stripe_seats,
