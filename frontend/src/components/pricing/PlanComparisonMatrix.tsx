@@ -54,7 +54,7 @@ const COMPARISON_SECTIONS: ComparisonSection[] = [
       { label: "3D Viewport & Side Elevations", starter: true, pro: true, team: true, teamPlus: true, business: true },
       { label: "Curved Walls, Windows & Floors", starter: true, pro: true, team: true, teamPlus: true, business: true },
       { label: "Physical Extendable 3D Ruler", starter: true, pro: true, team: true, teamPlus: true, business: true },
-      { label: "Multi-Level Floors & Assemblies", starter: true, pro: true, team: true, teamPlus: true, business: true },
+      { label: "Multi-Level Floors & Levels", starter: false, pro: "Up to 3 levels", team: "Unlimited", teamPlus: "Unlimited", business: "Unlimited" },
       { label: "Stock Interior & Exterior Assets", starter: "Core", pro: "Full Library", team: "Full Library", teamPlus: "Shared Library", business: "Full + Custom" },
       { label: "Procedural & Roofing Materials", starter: "Basic", pro: "All 15+", team: "All 15+", teamPlus: "Shared Library", business: "Shared Library" },
       { label: "Version History & Room Templates", starter: false, pro: false, team: false, teamPlus: true, business: true },
@@ -85,7 +85,7 @@ const COMPARISON_SECTIONS: ComparisonSection[] = [
       { label: "Team Workspaces & Seats", starter: false, pro: false, team: "2–25 seats", teamPlus: "2–25 seats", business: "Custom seats" },
       { label: "Role Permissions", starter: false, pro: false, team: "Owner / Member", teamPlus: "Admin / Designer / Viewer", business: "Custom RBAC" },
       { label: "Branded Moodboards & 360° Links", starter: false, pro: false, team: "Read-only", teamPlus: true, business: true },
-      { label: "Live Collaboration", starter: false, pro: false, team: "Planned", teamPlus: "Planned", business: "Included (Planned)" },
+      { label: "Live Collaboration", starter: false, pro: false, team: true, teamPlus: true, business: true },
     ],
   },
   {

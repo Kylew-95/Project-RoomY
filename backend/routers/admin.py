@@ -355,7 +355,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           <div class="kpis">
             <div class="card"><div class="kpi-label">Customers</div><div id="kpiUsers" class="kpi-val">—</div><div class="kpi-sub">Admin accounts excluded</div></div>
             <div class="card"><div class="kpi-label">Active Paid</div><div id="kpiPaid" class="kpi-val">—</div><div class="kpi-sub">Active / trialing subscriptions</div></div>
-            <div class="card"><div class="kpi-label">Projects</div><div id="kpiProjects" class="kpi-val">—</div><div class="kpi-sub">Saved rooms &amp; scenes</div></div>
+            <div class="card"><div class="kpi-label">Teams</div><div id="kpiTeams" class="kpi-val">—</div><div id="kpiTeamMembers" class="kpi-sub">Active team workspaces</div></div>
             <div class="card"><div class="kpi-label">AI Credits Used</div><div id="kpiCredits" class="kpi-val">—</div><div id="kpiBonus" class="kpi-sub">0 bonus granted</div></div>
           </div>
 
@@ -563,7 +563,9 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         el("kpiUsers").textContent = overview.metrics.total_users;
         el("navCustCount").textContent = overview.metrics.total_users;
         el("kpiPaid").textContent = overview.metrics.active_paid;
-        el("kpiProjects").textContent = overview.metrics.total_projects;
+        el("kpiTeams").textContent = (overview.teams || []).length;
+        const totalTeamMembers = (overview.teams || []).reduce((acc, t) => acc + ((t.members || []).length), 0);
+        el("kpiTeamMembers").textContent = totalTeamMembers + " total members";
         el("kpiCredits").textContent = overview.metrics.total_ai_credits_used;
         el("kpiBonus").textContent = overview.metrics.total_bonus_credits + " bonus credits granted";
         state.logs = overview.audit_logs || [];
@@ -602,7 +604,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       const box = el("planBars");
       box.innerHTML = "";
       const denom = Math.max(1, total);
-      const entries = PLANS.map((p) => [p, breakdown[p] || 0]).filter(([, c], idx) => c > 0 || idx < 3);
+      const entries = PLANS.map((p) => [p, breakdown[p] || 0]);
       for (const [plan, count] of entries) {
         const row = document.createElement("div");
         row.style.cssText = "display:flex;align-items:center;gap:10px;font-size:12px;";
@@ -704,7 +706,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             try {
               const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits", {
                 method: "POST",
-                body: JSON.stringify({ delta: amt }),
+                body: JSON.stringify({ delta: amt, email: u.email }),
               });
               bonusEl.textContent = r.bonus_ai_credits + " bonus";
               showToast("Updated " + u.email + " bonus credits to " + r.bonus_ai_credits + ".");
@@ -720,6 +722,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           try {
             const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits/reset", {
               method: "POST",
+              body: JSON.stringify({ email: u.email }),
             });
             bonusEl.textContent = r.bonus_ai_credits + " bonus";
             showToast("Reset " + u.email + " bonus credits to 0.");
@@ -740,7 +743,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           try {
             const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id) + "/credits", {
               method: "POST",
-              body: JSON.stringify({ delta }),
+              body: JSON.stringify({ delta, email: u.email }),
             });
             bonusEl.textContent = r.bonus_ai_credits + " bonus";
             customInput.value = "";
@@ -808,6 +811,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
                 subscription_status: statusSel.value,
                 stripe_seats: parsedSeats,
                 custom_price_gbp: parsedPrice,
+                email: u.email,
               }),
             });
             pill.textContent = r.plan.replace("_", " ");
@@ -852,13 +856,14 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       if (!box) return;
       box.innerHTML = "";
       if (!teams.length) {
-        box.innerHTML = '<div class="muted">No Supabase teams loaded yet. Ensure SUPABASE_SERVICE_ROLE_KEY is set on Railway.</div>';
+        box.innerHTML = '<div class="muted">No Supabase teams loaded yet. Ensure SUPABASE_SERVICE_ROLE_KEY is deployed on Railway.</div>';
         return;
       }
+      const roleRank = { owner: 0, admin: 1, editor: 2, designer: 3, member: 4, viewer: 5 };
       for (const t of teams) {
         const card = document.createElement("div");
         card.className = "card";
-        card.style.cssText = "padding:16px;background:var(--panel2);display:grid;gap:10px;";
+        card.style.cssText = "padding:16px;background:var(--panel2);display:grid;gap:12px;";
         const top = document.createElement("div");
         top.className = "row";
         const title = document.createElement("div");
@@ -869,21 +874,60 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         badge.textContent = t.plan.replace("_", " ") + " · " + (t.members || []).length + " / " + t.seat_limit + " seats";
         top.append(title, badge);
         card.append(top);
-        const list = document.createElement("div");
-        list.className = "log-list";
-        for (const m of (t.members || [])) {
+
+        const sorted = [...(t.members || [])].sort((a, b) => (roleRank[a.role] ?? 9) - (roleRank[b.role] ?? 9));
+        const owners = sorted.filter((m) => m.role === "owner");
+        const under = sorted.filter((m) => m.role !== "owner");
+
+        const ownerSection = document.createElement("div");
+        ownerSection.style.cssText = "display:grid;gap:6px;";
+        const ownerLbl = document.createElement("div");
+        ownerLbl.className = "muted";
+        ownerLbl.style.cssText = "font-size:10px;text-transform:uppercase;letter-spacing:.08em;";
+        ownerLbl.textContent = "Team Owner";
+        ownerSection.append(ownerLbl);
+        for (const o of owners) {
           const row = document.createElement("div");
           row.className = "log-item";
-          row.style.background = "var(--panel)";
+          row.style.cssText = "background:var(--accent-soft);border-color:rgba(126,232,90,.35);";
           const left = document.createElement("span");
-          left.textContent = (m.full_name ? m.full_name + " · " : "") + m.email;
+          left.style.fontWeight = "600";
+          left.textContent = (o.full_name ? o.full_name + " · " : "") + o.email;
           const right = document.createElement("span");
-          right.className = "plan-badge";
-          right.textContent = m.role + " · " + m.status;
+          right.className = "plan-badge paid";
+          right.textContent = "owner · " + o.status;
           row.append(left, right);
-          list.append(row);
+          ownerSection.append(row);
         }
-        card.append(list);
+        card.append(ownerSection);
+
+        const membersSection = document.createElement("div");
+        membersSection.style.cssText = "display:grid;gap:6px;padding-left:18px;border-left:2px solid rgba(126,232,90,.28);margin-left:8px;";
+        const memLbl = document.createElement("div");
+        memLbl.className = "muted";
+        memLbl.style.cssText = "font-size:10px;text-transform:uppercase;letter-spacing:.08em;";
+        memLbl.textContent = "Members under owner (" + under.length + ")";
+        membersSection.append(memLbl);
+        if (!under.length) {
+          const empty = document.createElement("div");
+          empty.className = "muted";
+          empty.textContent = "No additional team members yet.";
+          membersSection.append(empty);
+        } else {
+          for (const m of under) {
+            const row = document.createElement("div");
+            row.className = "log-item";
+            row.style.background = "var(--panel)";
+            const left = document.createElement("span");
+            left.textContent = (m.full_name ? m.full_name + " · " : "") + m.email;
+            const right = document.createElement("span");
+            right.className = "plan-badge";
+            right.textContent = m.role + " · " + m.status;
+            row.append(left, right);
+            membersSection.append(row);
+          }
+        }
+        card.append(membersSection);
         box.append(card);
       }
     }
@@ -1179,6 +1223,11 @@ def admin_kick_sub_admin(
 
 class AdjustCreditsRequest(BaseModel):
     delta: int = Field(ge=-10000, le=10000)
+    email: str | None = Field(default=None, max_length=254)
+
+
+class ResetCreditsRequest(BaseModel):
+    email: str | None = Field(default=None, max_length=254)
 
 
 class UpdatePlanRequest(BaseModel):
@@ -1186,6 +1235,79 @@ class UpdatePlanRequest(BaseModel):
     subscription_status: str = Field(default="active", min_length=2, max_length=32)
     stripe_seats: int | None = Field(default=None, ge=1, le=500)
     custom_price_gbp: float | None = Field(default=None, ge=0, le=100000)
+    email: str | None = Field(default=None, max_length=254)
+
+
+def _resolve_or_sync_sqlite_user(user_id: str, email_hint: str | None = None) -> dict[str, Any] | None:
+    """Find a user in SQLite by id/email, or auto-create from Supabase/Stripe so admin actions never 404."""
+    clean_email = (email_hint or "").strip().lower()
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row and clean_email:
+            row = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (clean_email,)).fetchone()
+        if row:
+            return dict(row)
+
+    # Pull from Supabase / Stripe and materialize locally so credits/plan/overrides persist cleanly
+    sb_map, _ = _fetch_supabase_state()
+    sb_match = sb_map.get(clean_email) if clean_email else None
+    if not sb_match:
+        for info in sb_map.values():
+            if str(info.get("supabase_id") or "") == user_id:
+                sb_match = info
+                break
+
+    if sb_match:
+        email = str(sb_match.get("email") or clean_email).strip().lower()
+        uid = str(sb_match.get("supabase_id") or user_id)
+        now = utc_now_iso()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (
+                    id, email, full_name, password_hash, plan, subscription_status,
+                    stripe_customer_id, stripe_subscription_id,
+                    ai_credits_used, bonus_ai_credits, uploads_used, created_at, updated_at
+                )
+                VALUES (?, ?, ?, '', ?, ?, ?, ?, 0, 0, 0, ?, ?)
+                ON CONFLICT(email) DO NOTHING
+                """,
+                (
+                    uid,
+                    email,
+                    str(sb_match.get("full_name") or ""),
+                    str(sb_match.get("plan") or "free"),
+                    str(sb_match.get("subscription_status") or "inactive"),
+                    sb_match.get("stripe_customer_id"),
+                    sb_match.get("stripe_subscription_id"),
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+            created = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
+            if created:
+                return dict(created)
+
+    if clean_email:
+        now = utc_now_iso()
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO users (
+                    id, email, full_name, password_hash, plan, subscription_status,
+                    ai_credits_used, bonus_ai_credits, uploads_used, created_at, updated_at
+                )
+                VALUES (?, ?, '', '', 'free', 'inactive', 0, 0, 0, ?, ?)
+                ON CONFLICT(email) DO NOTHING
+                """,
+                (user_id, clean_email, now, now),
+            )
+            conn.commit()
+            created = conn.execute("SELECT * FROM users WHERE LOWER(email) = ?", (clean_email,)).fetchone()
+            if created:
+                return dict(created)
+    return None
 
 
 def _supabase_admin_headers() -> dict[str, str]:
@@ -1612,22 +1734,24 @@ def admin_list_users(
 @router.post("/users/{user_id}/credits/reset")
 def admin_reset_credits(
     user_id: str,
+    payload: ResetCreditsRequest | None = None,
     admin: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, Any]:
     """Reset a user's bonus AI credits back to 0 and record an audit log entry."""
+    row = _resolve_or_sync_sqlite_user(user_id, payload.email if payload else None)
+    if not row:
+        raise HTTPException(status_code=404, detail="User not found.")
+    real_id = str(row["id"])
+    prev_bonus = int(row.get("bonus_ai_credits") or 0)
     with get_connection() as conn:
-        row = conn.execute("SELECT id, email, bonus_ai_credits FROM users WHERE id = ?", (user_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="User not found.")
-        prev_bonus = int(row["bonus_ai_credits"] or 0)
         conn.execute(
             "UPDATE users SET bonus_ai_credits = 0, updated_at = ? WHERE id = ?",
-            (utc_now_iso(), user_id),
+            (utc_now_iso(), real_id),
         )
         conn.commit()
 
     log_security_event(
-        user_id=user_id,
+        user_id=real_id,
         action="admin_credits_reset",
         metadata={
             "admin_email": admin.get("email"),
@@ -1643,7 +1767,7 @@ def admin_reset_credits(
         target_email=row["email"],
         metadata={"previous_bonus": prev_bonus, "new_bonus": 0},
     )
-    return {"user_id": user_id, "bonus_ai_credits": 0}
+    return {"user_id": real_id, "bonus_ai_credits": 0}
 
 
 @router.delete("/users/{user_id}")
@@ -1710,19 +1834,20 @@ def admin_adjust_credits(
     admin: dict[str, Any] = Depends(require_admin),
 ) -> dict[str, Any]:
     """Adjust a user's bonus AI credits balance and record an audit log entry."""
+    row = _resolve_or_sync_sqlite_user(user_id, payload.email)
+    if not row:
+        raise HTTPException(status_code=404, detail="User not found.")
+    real_id = str(row["id"])
+    next_bonus = max(0, int(row.get("bonus_ai_credits") or 0) + payload.delta)
     with get_connection() as conn:
-        row = conn.execute("SELECT id, email, bonus_ai_credits FROM users WHERE id = ?", (user_id,)).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="User not found.")
-        next_bonus = max(0, int(row["bonus_ai_credits"] or 0) + payload.delta)
         conn.execute(
             "UPDATE users SET bonus_ai_credits = ?, updated_at = ? WHERE id = ?",
-            (next_bonus, utc_now_iso(), user_id),
+            (next_bonus, utc_now_iso(), real_id),
         )
         conn.commit()
 
     log_security_event(
-        user_id=user_id,
+        user_id=real_id,
         action="admin_credits_adjusted",
         metadata={
             "admin_email": admin.get("email"),
@@ -1739,7 +1864,7 @@ def admin_adjust_credits(
         target_email=row["email"],
         metadata={"delta": payload.delta, "new_bonus": next_bonus},
     )
-    return {"user_id": user_id, "bonus_ai_credits": next_bonus}
+    return {"user_id": real_id, "bonus_ai_credits": next_bonus}
 
 
 @router.post("/users/{user_id}/plan")
@@ -1753,13 +1878,10 @@ def admin_update_plan(
     if payload.plan not in allowed_plans:
         raise HTTPException(status_code=400, detail=f"Plan must be one of: {', '.join(sorted(allowed_plans))}")
 
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT id, email, stripe_subscription_id FROM users WHERE id = ?",
-            (user_id,),
-        ).fetchone()
-        if not row:
-            raise HTTPException(status_code=404, detail="User not found.")
+    row = _resolve_or_sync_sqlite_user(user_id, payload.email)
+    if not row:
+        raise HTTPException(status_code=404, detail="User not found.")
+    user_id = str(row["id"])
 
     stripe_updated = False
     stripe_note = ""
