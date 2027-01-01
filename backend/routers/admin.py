@@ -26,11 +26,55 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 console_router = APIRouter(tags=["admin-console"])
 
 
+def _ensure_subadmins_table() -> None:
+    """Create the sub_admins table if it does not yet exist."""
+    with get_connection() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS admin_subadmins (
+                email TEXT PRIMARY KEY,
+                added_by TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
+def _list_subadmin_emails() -> list[dict[str, str]]:
+    """Return all active sub-admin records ordered newest first."""
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT email, added_by, created_at FROM admin_subadmins ORDER BY created_at DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def _get_admin_role(email: str) -> str | None:
+    """Return 'owner' for ADMIN_EMAILS, 'sub_admin' for active sub-admins, or None."""
+    clean = email.strip().lower()
+    if not clean or not clean.endswith("@gmail.com"):
+        return None
+    if clean in settings.admin_email_list:
+        return "owner"
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        row = conn.execute("SELECT email FROM admin_subadmins WHERE LOWER(email) = ?", (clean,)).fetchone()
+    return "sub_admin" if row else None
+
+
 class AdminLoginRequest(BaseModel):
     """Credentials payload for direct standalone admin console sign-in."""
 
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=256)
+
+
+class AddSubAdminRequest(BaseModel):
+    """Payload for the Owner Admin to grant sub-admin access."""
+
+    email: str = Field(min_length=5, max_length=254)
 
 
 @router.get("/auth-config")
@@ -61,7 +105,8 @@ def admin_login(payload: AdminLoginRequest) -> dict[str, Any]:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only Gmail accounts are allowed to sign in to the Admin Console.",
         )
-    if email not in allowlist:
+    role = _get_admin_role(email)
+    if not role:
         log_security_event(
             user_id=None,
             action="admin_login_denied",
@@ -216,6 +261,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       <nav class="nav">
         <button class="nav-btn active" data-tab="overview" type="button">Overview</button>
         <button class="nav-btn" data-tab="customers" type="button"><span>Customers</span><span id="navCustCount" class="muted"></span></button>
+        <button class="nav-btn hidden" id="navSubAdmins" data-tab="subadmins" type="button"><span>Sub-Admins</span><span id="navSubCount" class="muted"></span></button>
         <button class="nav-btn" data-tab="logs" type="button">Audit Logs</button>
         <button class="nav-btn" data-tab="system" type="button">System Status</button>
       </nav>
@@ -288,6 +334,21 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
           <div class="muted">Admin accounts in <code class="code">ADMIN_EMAILS</code> are automatically hidden from this customer list.</div>
         </section>
 
+        <!-- SUB-ADMINS TAB (Owner Admin only) -->
+        <section id="tab-subadmins" class="card hidden" style="display:grid;gap:16px;">
+          <div class="row">
+            <div>
+              <h2 style="margin:0;font-size:15px;">Sub-Admins</h2>
+              <p class="muted" style="margin:4px 0 0;">Sub-admins can adjust customer credits, plans &amp; seats. Only you (Owner Admin) can add/kick sub-admins or delete accounts.</p>
+            </div>
+          </div>
+          <form id="addSubAdminForm" class="row" style="justify-content:flex-start;">
+            <input id="subAdminEmailInput" type="email" placeholder="name@gmail.com" required style="width:260px;" />
+            <button class="btn btn-primary" type="submit">Make Sub-Admin</button>
+          </form>
+          <div id="subAdminsList" class="log-list"></div>
+        </section>
+
         <!-- AUDIT LOGS TAB -->
         <section id="tab-logs" class="card hidden" style="display:grid;gap:12px;">
           <div class="row">
@@ -310,10 +371,10 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
     const TOKEN_KEY = "roomy_admin_console_token";
     const EMAIL_KEY = "roomy_admin_console_email";
     const PLANS = ["free", "pro", "studio", "team", "team_plus", "enterprise"];
-    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", logs:"Audit Logs", system:"System Status" };
+    const TAB_TITLES = { overview:"Overview", customers:"Customers, Seats & Credits", subadmins:"Sub-Admins", logs:"Audit Logs", system:"System Status" };
     const el = (id) => document.getElementById(id);
 
-    let state = { tab: "overview", planFilter: "all", query: "", logs: [], system: {} };
+    let state = { tab: "overview", role: "sub_admin", planFilter: "all", query: "", logs: [], system: {}, subAdmins: [] };
     let pollTimer = null;
 
     function startPolling() {
@@ -341,7 +402,7 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       for (const b of document.querySelectorAll(".nav-btn")) {
         b.classList.toggle("active", b.dataset.tab === tab);
       }
-      for (const t of ["overview", "customers", "logs", "system"]) {
+      for (const t of ["overview", "customers", "subadmins", "logs", "system"]) {
         el("tab-" + t).classList.toggle("hidden", t !== tab);
       }
     }
@@ -414,6 +475,12 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         el("kpiBonus").textContent = overview.metrics.total_bonus_credits + " bonus credits granted";
         state.logs = overview.audit_logs || [];
         state.system = overview.system || {};
+        state.role = (overview.current_admin && overview.current_admin.role) || "sub_admin";
+        state.subAdmins = overview.sub_admins || [];
+        el("navSubAdmins").classList.toggle("hidden", state.role !== "owner");
+        el("navSubCount").textContent = state.subAdmins.length || "";
+        el("whoami").textContent = ((overview.current_admin && overview.current_admin.email) || "") + (state.role === "owner" ? " (Owner)" : " (Sub-Admin)");
+        renderSubAdmins(state.subAdmins);
         renderPlanBars(overview.plan_breakdown || {}, overview.metrics.total_users || 0);
         renderLogs(el("recentLogs"), state.logs.slice(0, 6));
         renderLogs(el("logsList"), filterLogs(el("logFilterInput").value));
@@ -584,28 +651,84 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
             loadData(true);
           } catch (err) { showToast(err.message); }
         };
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "btn-sm btn-neg";
-        delBtn.style.height = "28px";
-        delBtn.textContent = "Delete";
-        delBtn.onclick = async () => {
-          if (!window.confirm("Permanently delete account " + u.email + " and their projects?")) return;
-          try {
-            const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id), {
-              method: "DELETE",
-            });
-            showToast(r.message || "Deleted " + u.email + ".");
-            loadData();
-          } catch (err) { showToast(err.message); }
-        };
-        sWrap.append(seatsInput, sel, saveBtn, delBtn);
+        if (state.role === "owner") {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn-sm btn-neg";
+          delBtn.style.height = "28px";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = async () => {
+            if (!window.confirm("Permanently delete account " + u.email + " and their projects?")) return;
+            try {
+              const r = await apiFetch("/api/admin/users/" + encodeURIComponent(u.id), {
+                method: "DELETE",
+              });
+              showToast(r.message || "Deleted " + u.email + ".");
+              loadData();
+            } catch (err) { showToast(err.message); }
+          };
+          sWrap.append(seatsInput, sel, saveBtn, delBtn);
+        } else {
+          sWrap.append(seatsInput, sel, saveBtn);
+        }
         tdSeats.append(sWrap);
 
         tr.append(tdUser, tdPlan, tdCred, tdAdj, tdSeats);
         body.append(tr);
       }
     }
+
+    function renderSubAdmins(list) {
+      const box = el("subAdminsList");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!list.length) {
+        box.innerHTML = '<div class="muted">No sub-admins added yet. Add a @gmail.com address above to delegate account adjustments.</div>';
+        return;
+      }
+      for (const s of list) {
+        const div = document.createElement("div");
+        div.className = "log-item";
+        const left = document.createElement("div");
+        left.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;";
+        const mail = document.createElement("span");
+        mail.style.cssText = "font-weight:600;color:#fff;";
+        mail.textContent = s.email;
+        const meta = document.createElement("span");
+        meta.className = "muted";
+        meta.textContent = "added by " + s.added_by + " · " + new Date(s.created_at).toLocaleDateString();
+        left.append(mail, meta);
+        const kickBtn = document.createElement("button");
+        kickBtn.type = "button";
+        kickBtn.className = "btn-sm btn-neg";
+        kickBtn.textContent = "Kick";
+        kickBtn.onclick = async () => {
+          if (!window.confirm("Revoke sub-admin access for " + s.email + "?")) return;
+          try {
+            await apiFetch("/api/admin/sub-admins/" + encodeURIComponent(s.email), { method: "DELETE" });
+            showToast("Kicked sub-admin " + s.email + ".");
+            loadData(true);
+          } catch (err) { showToast(err.message); }
+        };
+        div.append(left, kickBtn);
+        box.append(div);
+      }
+    }
+
+    el("addSubAdminForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = el("subAdminEmailInput").value.trim().toLowerCase();
+      if (!email) return;
+      try {
+        await apiFetch("/api/admin/sub-admins", {
+          method: "POST",
+          body: JSON.stringify({ email }),
+        });
+        el("subAdminEmailInput").value = "";
+        showToast("Added sub-admin " + email + ".");
+        loadData(true);
+      } catch (err) { showToast(err.message); }
+    };
 
     function filterLogs(term) {
       const q = (term || "").trim().toLowerCase();
@@ -737,7 +860,7 @@ def standalone_admin_console() -> HTMLResponse:
 
 
 def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    """Verify the authenticated user's email belongs to the configured ADMIN_EMAILS allowlist."""
+    """Verify the authenticated user is the Owner Admin or an active Sub-Admin."""
     allowlist = settings.admin_email_list
     email = str(current_user.get("email") or "").strip().lower()
     if not allowlist:
@@ -745,7 +868,8 @@ def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> d
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin Dashboard is disabled. Set ADMIN_EMAILS in your backend environment variables.",
         )
-    if not email.endswith("@gmail.com") or email not in allowlist:
+    role = _get_admin_role(email)
+    if not role:
         log_security_event(
             user_id=current_user.get("id"),
             action="admin_access_denied",
@@ -755,7 +879,90 @@ def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> d
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have permission to access the Admin Dashboard.",
         )
-    return current_user
+    enriched = dict(current_user)
+    enriched["_admin_role"] = role
+    return enriched
+
+
+def require_owner_admin(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    """Restrict sensitive actions (sub-admin management & account deletion) to the Owner Admin only."""
+    if admin.get("_admin_role") != "owner":
+        log_security_event(
+            user_id=admin.get("id"),
+            action="admin_owner_required_denied",
+            metadata={"email": admin.get("email")},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the Owner Admin can perform this action.",
+        )
+    return admin
+
+
+@router.get("/sub-admins")
+def admin_list_sub_admins(_: dict[str, Any] = Depends(require_owner_admin)) -> list[dict[str, str]]:
+    """Return all active sub-admins (Owner Admin only)."""
+    return _list_subadmin_emails()
+
+
+@router.post("/sub-admins")
+def admin_add_sub_admin(
+    payload: AddSubAdminRequest,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> dict[str, Any]:
+    """Grant sub-admin access to a Gmail address (Owner Admin only)."""
+    email = payload.email.strip().lower()
+    if not email.endswith("@gmail.com"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Sub-admins must use a @gmail.com address for Google sign-in.",
+        )
+    if email in settings.admin_email_list:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That email is already the Owner Admin.",
+        )
+    _ensure_subadmins_table()
+    now = utc_now_iso()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_subadmins (email, added_by, created_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(email) DO NOTHING
+            """,
+            (email, str(owner.get("email") or ""), now),
+        )
+        conn.commit()
+    log_security_event(
+        user_id=None,
+        action="sub_admin_added",
+        metadata={"admin_email": owner.get("email"), "target_email": email, "actor_role": "owner"},
+    )
+    return {"email": email, "added_by": owner.get("email"), "created_at": now}
+
+
+@router.delete("/sub-admins/{email}")
+def admin_kick_sub_admin(
+    email: str,
+    owner: dict[str, Any] = Depends(require_owner_admin),
+) -> dict[str, Any]:
+    """Revoke sub-admin access immediately (Owner Admin only)."""
+    clean = email.strip().lower()
+    if clean in settings.admin_email_list:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot remove the Owner Admin.")
+    _ensure_subadmins_table()
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM admin_subadmins WHERE LOWER(email) = ?", (clean,))
+        conn.commit()
+    if cur.rowcount == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sub-admin not found.")
+    log_security_event(
+        user_id=None,
+        action="sub_admin_kicked",
+        metadata={"admin_email": owner.get("email"), "target_email": clean, "actor_role": "owner"},
+    )
+    return {"removed": True, "email": clean}
 
 
 class AdjustCreditsRequest(BaseModel):
@@ -842,9 +1049,12 @@ def _merge_supabase_state(rows: list[dict[str, Any]], sb_map: dict[str, dict[str
 
 
 @router.get("/overview")
-def admin_overview(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+def admin_overview(admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     """Return customer KPI metrics (excluding admin accounts), plan breakdown, and recent audit logs."""
     admin_emails = set(settings.admin_email_list)
+    sub_admins = _list_subadmin_emails()
+    sub_admin_emails = {s["email"].strip().lower() for s in sub_admins}
+    all_operator_emails = admin_emails | sub_admin_emails
     sb_map = _fetch_supabase_user_map()
 
     with get_connection() as conn:
@@ -874,7 +1084,7 @@ def admin_overview(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]
     customers = [
         r
         for r in _merge_supabase_state(all_rows, sb_map)
-        if str(r.get("email") or "").strip().lower() not in admin_emails and not r.get("is_admin")
+        if str(r.get("email") or "").strip().lower() not in all_operator_emails and not r.get("is_admin")
     ]
     plan_counts: dict[str, int] = {}
     active_paid = 0
@@ -889,6 +1099,11 @@ def admin_overview(_: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]
         total_bonus += int(c.get("bonus_ai_credits") or 0)
 
     return {
+        "current_admin": {
+            "email": admin.get("email"),
+            "role": admin.get("_admin_role", "sub_admin"),
+        },
+        "sub_admins": sub_admins if admin.get("_admin_role") == "owner" else [],
         "metrics": {
             "total_users": len(customers),
             "active_paid": active_paid,
@@ -930,7 +1145,7 @@ def admin_list_users(
     _: dict[str, Any] = Depends(require_admin),
 ) -> list[dict[str, Any]]:
     """List customer accounts overlaid with live Supabase plan/status, excluding admins by default."""
-    admin_emails = set(settings.admin_email_list)
+    admin_emails = set(settings.admin_email_list) | {s["email"].strip().lower() for s in _list_subadmin_emails()}
     sb_map = _fetch_supabase_user_map()
     term = f"%{q.strip().lower()}%"
     with get_connection() as conn:
@@ -997,9 +1212,9 @@ def admin_reset_credits(
 @router.delete("/users/{user_id}")
 def admin_delete_user(
     user_id: str,
-    admin: dict[str, Any] = Depends(require_admin),
+    admin: dict[str, Any] = Depends(require_owner_admin),
 ) -> dict[str, Any]:
-    """Delete a customer account from SQLite and (when configured) Supabase Auth."""
+    """Delete a customer account from SQLite and (when configured) Supabase Auth (Owner Admin only)."""
     with get_connection() as conn:
         row = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
         if not row:
@@ -1067,6 +1282,7 @@ def admin_adjust_credits(
         action="admin_credits_adjusted",
         metadata={
             "admin_email": admin.get("email"),
+            "actor_role": admin.get("_admin_role"),
             "target_email": row["email"],
             "delta": payload.delta,
             "new_bonus": next_bonus,
@@ -1127,6 +1343,7 @@ def admin_update_plan(
         action="admin_plan_updated",
         metadata={
             "admin_email": admin.get("email"),
+            "actor_role": admin.get("_admin_role"),
             "target_email": row["email"],
             "plan": payload.plan,
             "status": payload.subscription_status,
