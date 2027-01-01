@@ -411,12 +411,11 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       if (token) {
         sessionStorage.setItem(TOKEN_KEY, token);
         sessionStorage.setItem(EMAIL_KEY, email || "");
+        // Keep the entire admin dashboard hidden until /api/admin/overview authorizes this session.
         el("loginView").classList.add("hidden");
-        el("appView").classList.remove("hidden");
-        el("whoami").textContent = email || "";
-        buildPlanPills();
-        loadData();
-        startPolling();
+        el("loginError").classList.add("hidden");
+        el("appView").classList.add("hidden");
+        loadData(false, true);
       } else {
         stopPolling();
         sessionStorage.removeItem(TOKEN_KEY);
@@ -425,6 +424,17 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         el("appView").classList.add("hidden");
         el("whoami").textContent = "";
       }
+    }
+
+    function denyAndLockOut(message) {
+      stopPolling();
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(EMAIL_KEY);
+      el("appView").classList.add("hidden");
+      el("loginView").classList.remove("hidden");
+      el("loginError").textContent = message || "Access denied. This account is not authorized.";
+      el("loginError").classList.remove("hidden");
+      el("whoami").textContent = "";
     }
 
     async function apiFetch(path, opts = {}) {
@@ -438,10 +448,14 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
         },
       });
       if (res.status === 401) {
-        setAuthed(null, null);
-        throw new Error("Session expired. Please sign in again.");
+        denyAndLockOut("Session expired. Please sign in with an authorized Google account.");
+        throw new Error("Session expired.");
       }
       const data = await res.json().catch(() => ({}));
+      if (res.status === 403) {
+        denyAndLockOut(data.detail || "Access denied. This account is not authorized.");
+        throw new Error(data.detail || "Access denied.");
+      }
       if (!res.ok) throw new Error(data.detail || "Request failed.");
       return data;
     }
@@ -463,10 +477,16 @@ _ADMIN_CONSOLE_HTML = """<!doctype html>
       }
     }
 
-    async function loadData(silent = false) {
+    async function loadData(silent = false, initialAuthCheck = false) {
       if (!silent) el("appError").classList.add("hidden");
       try {
         const overview = await apiFetch("/api/admin/overview");
+        if (initialAuthCheck || el("appView").classList.contains("hidden")) {
+          el("loginView").classList.add("hidden");
+          el("appView").classList.remove("hidden");
+          buildPlanPills();
+          startPolling();
+        }
         el("kpiUsers").textContent = overview.metrics.total_users;
         el("navCustCount").textContent = overview.metrics.total_users;
         el("kpiPaid").textContent = overview.metrics.active_paid;
