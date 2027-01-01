@@ -19,22 +19,9 @@ import {
 } from "@/lib/plans";
 import { startCheckout } from "@/lib/stripe";
 import { useAuth } from "@/components/layout/AuthProvider";
+import { PlanComparisonMatrix } from "@/components/pricing/PlanComparisonMatrix";
 
 const TIERS_BY_TAB = PLANS_BY_TAB;
-
-const COMPARISON_ROWS: { feature: string; starter: string; pro: string; studio: string; business: string }[] = [
-  { feature: "2D / 3D Parametric Studio", starter: "Included", pro: "Included", studio: "Included", business: "Included" },
-  { feature: "AI 3D Credits / mo", starter: "0", pro: "15", studio: "50", business: "150+" },
-  { feature: "Direct .glb Uploads / mo", starter: "3", pro: "10", studio: "50", business: "200+" },
-  { feature: "AI Renders (Replicate)", starter: "—", pro: "HD", studio: "4K", business: "Unlimited 4K" },
-  { feature: "Plan Upload → 3D (Gemini)", starter: "—", pro: "Included", studio: "Included", business: "Included" },
-  { feature: "Custom Materials & Textures", starter: "Basic", pro: "Library", studio: "Unlimited", business: "Shared Library" },
-  { feature: "URL → 3D Product Conversion", starter: "—", pro: "Included", studio: "Priority", business: "Priority + API" },
-  { feature: "Live Collaboration", starter: "—", pro: "—", studio: "Planned", business: "Included (Planned)" },
-  { feature: "360° Panorama / Walkthrough", starter: "—", pro: "—", studio: "Planned", business: "Included (Planned)" },
-  { feature: "Branded Profile & Moodboards", starter: "—", pro: "—", studio: "Planned", business: "Included (Planned)" },
-  { feature: "Training Sessions", starter: "—", pro: "—", studio: "—", business: "Included" },
-];
 
 export default function PricingPage() {
   const router = useRouter();
@@ -307,34 +294,23 @@ export default function PricingPage() {
       </div>
 
       <p className="mt-4 text-center text-xs text-muted-foreground">
-        All prices shown include VAT.
+        All prices shown include VAT.{" "}
+        <a href="#compare-plans" className="text-[#7ee85a] underline-offset-4 hover:underline">
+          Compare all features ↓
+        </a>
       </p>
 
-      {/* Feature comparison table */}
-      <div className="mt-16 overflow-x-auto rounded-xl border border-white/10 bg-card/50">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-muted-foreground">
-              <th className="px-4 py-3 font-medium">Tools & Features</th>
-              <th className="px-4 py-3 font-medium">Starter</th>
-              <th className="px-4 py-3 font-medium text-[#7ee85a]">Pro</th>
-              <th className="px-4 py-3 font-medium">Studio / Team</th>
-              <th className="px-4 py-3 font-medium">Business</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-white/5">
-            {COMPARISON_ROWS.map((row) => (
-              <tr key={row.feature}>
-                <td className="px-4 py-2.5 font-medium">{row.feature}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{row.starter}</td>
-                <td className="px-4 py-2.5 font-medium text-foreground">{row.pro}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{row.studio}</td>
-                <td className="px-4 py-2.5 text-muted-foreground">{row.business}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* Supabase-style grouped feature comparison matrix */}
+      <PlanComparisonMatrix
+        cycle={cycle}
+        onSelectPlan={(planId) => {
+          if (planId === "free") {
+            router.push(user ? "/dashboard" : "/auth/signup");
+            return;
+          }
+          void handleSelectPlan(planId);
+        }}
+      />
     </div>
   );
 }
